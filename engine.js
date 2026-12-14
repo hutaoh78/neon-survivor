@@ -149,11 +149,18 @@
     }
     function dropGem(x, y, v, kind) {
       if (S.gems.length >= MAX_GEMS) {
+        // 达到上限：回收离玩家最远的经验宝石，把它的经验并入本次掉落（经验守恒，且总在击杀点可见）
         if (kind === 'heart') return;
-        let t = S.gems[(rand() * S.gems.length) | 0];
-        if (t.kind === 'heart') t = S.gems.find(g => g.kind !== 'heart') || t;
-        if (t.kind !== 'heart') t.v += v;
-        return;
+        let fi = -1, fd = -1;
+        for (let i = 0; i < S.gems.length; i++) {
+          const g = S.gems[i];
+          if (g.kind === 'heart') continue;
+          const d = (g.x - P.x) ** 2 + (g.y - P.y) ** 2;
+          if (d > fd) { fd = d; fi = i; }
+        }
+        if (fi < 0) return;
+        v += S.gems[fi].v;
+        S.gems.splice(fi, 1);
       }
       S.gems.push({ x: x + rr(-10, 10), y: y + rr(-10, 10), v, kind: kind || 'xp', mag: false, spd: 0, t: rr(0, 6) });
     }
