@@ -104,10 +104,12 @@
 
       <div id="rosterList" class="roster-list"></div>
       <div id="heroDetail" class="hero-detail"></div>
+      <div id="modeRow" class="mode-row"></div>
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
-        <button id="galleryBtn" class="cyber-btn ghost">CG & 表情墙</button>
+        <button id="shopBtn" class="cyber-btn ghost">⚡ 强化工坊 (<span id="tokenBadge">0</span>)</button>
+        <button id="galleryBtn" class="cyber-btn ghost">CG & 成就墙</button>
       </div>
 
       <div class="title-foot">
@@ -139,6 +141,7 @@
   <h2>战术暂停</h2>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
     <button id="resumeBtn" class="cyber-btn primary">继续作战<span class="desk-only"> · P</span></button>
+    <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
     <button id="quitBtn" class="cyber-btn ghost">返回整备</button>
   </div>
 </div>
@@ -170,6 +173,7 @@
     </div>
 
     <div id="stats" class="cg-report"></div>
+    <div id="dmgChart" class="dmg-wrap"></div>
 
     <div class="cg-actions">
       <button id="pureCgBtn" class="cyber-btn ghost">👁 全屏纯享 CG</button>
@@ -185,10 +189,33 @@
 <div id="gallery" class="overlay">
   <div class="gal-panel">
     <div class="gal-head">
-      <h2>★ AI 娘档案室 · CG & STICKERS ★</h2>
+      <h2>★ AI 娘档案室 · CG & ACHIEVEMENTS ★</h2>
       <button id="closeGalleryBtn" class="cyber-btn ghost">返回</button>
     </div>
     <div id="galGrid" class="gal-grid"></div>
+    <div class="ach-head">
+      <h3>🏆 成就里程碑</h3>
+      <span id="achSummary" class="token-pill">0 / 8 已解锁</span>
+    </div>
+    <div id="achGrid" class="ach-grid"></div>
+  </div>
+</div>
+
+<!-- Token 永久强化工坊 -->
+<div id="shop" class="overlay">
+  <div class="shop-panel">
+    <div class="shop-head">
+      <h2>⚡ AI 算力永久工坊 · TOKEN LAB</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span id="shopTokens" class="token-pill">⚡ 0 Token</span>
+        <button id="closeShopBtn" class="cyber-btn ghost">返回</button>
+      </div>
+    </div>
+    <div id="shopGrid" class="shop-grid"></div>
+    <div class="shop-foot">
+      <span style="font-size:12px;opacity:.75;">所有局外强化均可免费全额退还重配，随时调整 Build</span>
+      <button id="refundShopBtn" class="cyber-btn ghost">↻ 免费重置并退还 Token</button>
+    </div>
   </div>
 </div>
 
@@ -203,7 +230,7 @@
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autoChoose, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS } = NeonEngine;
+const { createGame, autopilot, autoChoose, calcTokens, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -416,6 +443,7 @@ function shapePath(g, type, r) {
     case 'mini': poly(4, r * 1.1, Math.PI / 4); break;
     case 'charger': g.moveTo(r * 1.35, 0); g.lineTo(-r * 0.9, r * 0.95); g.lineTo(-r * 0.25, 0); g.lineTo(-r * 0.9, -r * 0.95); g.closePath(); break;
     case 'shielder': poly(8, r, Math.PI / 8); g.moveTo(r * 0.55, 0); g.arc(0, 0, r * 0.55, 0, Math.PI * 2); break;
+    case 'goldfish': g.ellipse(0, 0, r * 0.92, r * 0.6, 0, 0, Math.PI * 2); g.moveTo(-r * 0.85, 0); g.lineTo(-r * 1.45, -r * 0.65); g.lineTo(-r * 1.45, r * 0.65); g.closePath(); break;
     case 'boss': for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rad = i % 2 ? r * 0.72 : r * 1.08; i ? g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : g.moveTo(rad, 0); }
                  g.moveTo(r * 0.38, 0); g.arc(0, 0, r * 0.38, 0, Math.PI * 2); break;
   }
@@ -447,7 +475,23 @@ const stars = Array.from({ length: 240 }, () => ({ x: Math.random() * 4000, y: M
 /* ================= AI 娘选择与表情立绘标题 UI ================= */
 let selectedHero = localStorage.getItem('neon_hero') || 'gemini';
 if (!HEROES[selectedHero]) selectedHero = 'gemini';
+let selectedMode = localStorage.getItem('neon_mode') || 'normal';
+if (!GAME_MODES[selectedMode]) selectedMode = 'normal';
+let tokens = Math.max(0, +(localStorage.getItem('neon_tokens') || 0) | 0);
+let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_meta') || '{}') || {}; } catch { return {}; } })();
+let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
+let lowFx = localStorage.getItem('neon_lowfx') === '1';
 let unlockedCGs = new Set(JSON.parse(localStorage.getItem('neon_cgs') || '[]'));
+
+function saveMeta() {
+  localStorage.setItem('neon_tokens', String(tokens));
+  localStorage.setItem('neon_meta', JSON.stringify(metaLevels));
+  localStorage.setItem('neon_achs', JSON.stringify([...unlockedAchs]));
+}
+function updateTokenBadges() {
+  const b = $('tokenBadge'); if (b) b.textContent = tokens;
+  const s = $('shopTokens'); if (s) s.textContent = `⚡ ${tokens} Token`;
+}
 let quoteIdx = 0;
 
 function applyTheme(heroId) {
@@ -495,6 +539,24 @@ function renderRoster() {
     <div><b>专属武器</b> ${hero.weapon} · <b>固有被动「${hero.passiveName}」</b>${hero.passiveDesc}</div>
     <div><b>终极技「${hero.ultName}」</b>${hero.ultDesc}</div>
   `;
+  renderModes();
+  updateTokenBadges();
+}
+
+function renderModes() {
+  $('modeRow').innerHTML = Object.values(GAME_MODES).map(m => `
+    <button type="button" class="mode-pill ${m.id === selectedMode ? 'active' : ''}" data-mode="${m.id}">
+      <span class="mp-n">${m.name}</span>
+      <span class="mp-d">${m.desc}</span>
+    </button>
+  `).join('');
+  $('modeRow').querySelectorAll('.mode-pill').forEach(el => {
+    bindTap(el, () => {
+      selectedMode = el.dataset.mode;
+      localStorage.setItem('neon_mode', selectedMode);
+      renderModes();
+    });
+  });
 }
 
 $('standeeStage').onclick = () => {
@@ -614,7 +676,7 @@ let best = +(localStorage.getItem('neon_best') || 0);
 $('bestT').textContent = best;
 let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, hurtFaceTimer = 0, curHudExpr = '', touchUIOn = false, levelShownAt = 0;
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 
 function showComm(text) {
   const hero = HEROES[game.state.heroId];
@@ -640,7 +702,10 @@ function startGame() {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => setTimeout(resize, 200)).catch(() => {});
   }
   applyTheme(selectedHero);
-  game = createGame({ heroId: selectedHero, spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60 });
+  game = createGame({
+    heroId: selectedHero, gameMode: selectedMode, meta: metaLevels,
+    unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
+  });
   const hero = HEROES[selectedHero];
   curHudExpr = `assets/avatar_${selectedHero}.webp`;
   $('hudAvatar').src = curHudExpr;
@@ -678,18 +743,84 @@ function doReroll() {
   if (game.reroll()) { handleEvents(); renderCards(); }
 }
 
-$('startBtn').onclick = startGame;
-$('againBtn').onclick = startGame;
+bindTap($('startBtn'), startGame);
+bindTap($('againBtn'), startGame);
 bindTap($('resumeBtn'), togglePause);
 bindTap($('quitBtn'), backToTitle);
-$('backTitleBtn').onclick = backToTitle;
+bindTap($('backTitleBtn'), backToTitle);
 bindTap($('rerollBtn'), doReroll);
-$('pureCgBtn').onclick = () => $('over').classList.add('clean');
-$('pureCgRestore').onclick = () => $('over').classList.remove('clean');
+bindTap($('pureCgBtn'), () => $('over').classList.add('clean'));
+bindTap($('pureCgRestore'), () => $('over').classList.remove('clean'));
 
-$('galleryBtn').onclick = () => { renderGallery(); show('gallery'); };
-$('closeGalleryBtn').onclick = () => show('title');
-$('lbClose').onclick = () => show('gallery');
+function updateFxBtn() {
+  $('fxToggleBtn').textContent = lowFx ? '⚡ 特效：流畅省电' : '✨ 特效：高画质';
+}
+updateFxBtn();
+bindTap($('fxToggleBtn'), () => {
+  lowFx = !lowFx;
+  localStorage.setItem('neon_lowfx', lowFx ? '1' : '0');
+  updateFxBtn();
+  toast(lowFx ? '⚡ 已切换流畅省电画质' : '✨ 已切换高画质霓虹特效');
+});
+
+function renderShop() {
+  updateTokenBadges();
+  $('shopGrid').innerHTML = META_SHOP.map(m => {
+    const lv = Math.min(m.max, metaLevels[m.id] | 0);
+    const maxed = lv >= m.max;
+    const cost = maxed ? 0 : m.costs[lv];
+    const dots = Array.from({ length: m.max }, (_, i) => `<span class="${i < lv ? 'on' : ''}"></span>`).join('');
+    return `
+      <div class="shop-card ${maxed ? 'maxed' : ''}">
+        <div class="shop-top">
+          <span class="shop-name">${m.icon} ${m.name}</span>
+          <span class="shop-lv">Lv.${lv} / ${m.max}</span>
+        </div>
+        <div class="shop-desc">${m.desc}</div>
+        <div class="shop-dots">${dots}</div>
+        <button type="button" class="cyber-btn ${maxed || tokens < cost ? 'ghost' : 'primary'} shop-buy" data-mid="${m.id}" ${maxed || tokens < cost ? 'disabled' : ''}>
+          ${maxed ? '已满级 MAX' : `升级 · ⚡ ${cost}`}
+        </button>
+      </div>
+    `;
+  }).join('');
+  $('shopGrid').querySelectorAll('.shop-buy').forEach(btn => {
+    bindTap(btn, () => {
+      const m = META_SHOP.find(x => x.id === btn.dataset.mid);
+      if (!m) return;
+      const lv = metaLevels[m.id] | 0;
+      if (lv >= m.max) return;
+      const cost = m.costs[lv];
+      if (tokens < cost) { toast('Token 不足！多出击几局即可攒够'); return; }
+      tokens -= cost;
+      metaLevels[m.id] = lv + 1;
+      saveMeta();
+      renderShop();
+      AudioSys.sfx('pick');
+    });
+  });
+}
+
+bindTap($('shopBtn'), () => { renderShop(); show('shop'); });
+bindTap($('closeShopBtn'), () => { renderRoster(); show('title'); });
+bindTap($('refundShopBtn'), () => {
+  let refunded = 0;
+  for (const m of META_SHOP) {
+    const lv = Math.min(m.max, metaLevels[m.id] | 0);
+    for (let i = 0; i < lv; i++) refunded += m.costs[i];
+    metaLevels[m.id] = 0;
+  }
+  if (refunded <= 0) { toast('当前暂无已投入的强化等级'); return; }
+  tokens += refunded;
+  saveMeta();
+  renderShop();
+  toast(`已重置全部分配，退还 ⚡ ${refunded} Token!`);
+  AudioSys.sfx('reroll');
+});
+
+bindTap($('galleryBtn'), () => { renderGallery(); show('gallery'); });
+bindTap($('closeGalleryBtn'), () => show('title'));
+bindTap($('lbClose'), () => show('gallery'));
 
 function renderGallery() {
   $('galGrid').innerHTML = Object.values(HEROES).map(h => {
@@ -723,6 +854,17 @@ function renderGallery() {
       show('lightbox');
     };
   });
+  $('achSummary').textContent = `${unlockedAchs.size} / ${ACHIEVEMENTS.length} 已解锁`;
+  $('achGrid').innerHTML = ACHIEVEMENTS.map(a => {
+    const done = unlockedAchs.has(a.id);
+    return `
+      <div class="ach-card ${done ? 'done' : ''}">
+        <div class="ach-top"><span>${a.icon} ${a.name}</span><span>${done ? '✓' : '🔒'}</span></div>
+        <div class="ach-desc">${a.desc}</div>
+        <div class="ach-rew">${done ? '已领取' : '奖励'} +${a.reward} Token</div>
+      </div>
+    `;
+  }).join('');
 }
 
 function toast(msg) { toastMsg = { msg, t: 1.6 }; }
@@ -806,7 +948,19 @@ function gameOver() {
 
   const score = Math.floor(S.score), isBest = score > best;
   if (isBest) { best = score; localStorage.setItem('neon_best', best); $('bestT').textContent = best; }
-  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : '';
+  let bonusAch = 0;
+  for (const a of ACHIEVEMENTS) {
+    if (!unlockedAchs.has(a.id) && a.check(S)) {
+      unlockedAchs.add(a.id);
+      bonusAch += a.reward;
+    }
+  }
+  const earned = calcTokens(S) + bonusAch;
+  tokens += earned;
+  saveMeta();
+  updateTokenBadges();
+
+  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${(GAME_MODES[S.gameMode] || GAME_MODES.normal).name} · +${earned} Token`;
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   const evos = Object.keys(S.upgradeLevels).filter(k => k.startsWith('evo_')).length;
   $('stats').innerHTML = `
@@ -815,9 +969,28 @@ function gameOver() {
     <span>击杀</span><b>${S.kills}</b>
     <span>最高连击</span><b>${S.maxCombo}</b>
     <span>等级</span><b>LV.${S.level}</b>
-    <span>BOSS击破</span><b>${S.bossCount - (S.boss ? 1 : 0)}</b>
+    <span>BOSS击破</span><b>${S.bossesKilled || 0}</b>
     <span>觉醒武装</span><b>${evos} / 5</b>
-    <span>最高分</span><b>${best}</b>
+    <span>获得 Token</span><b>+${earned}</b>
+  `;
+  const DMG_LABELS = {
+    main: '主武器', orbit: '环绕光刃', chain: '思维链雷', nova: '脉冲新星',
+    aegis: '棱镜圣盾', meteor: '算力星陨', ult: '终极技', drone: '浮游Agent',
+  };
+  const entries = Object.entries(S.dmgStats || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const totalDmg = entries.reduce((s, x) => s + x[1], 0) || 1;
+  const maxDmg = entries.length ? entries[0][1] : 1;
+  $('dmgChart').innerHTML = `
+    <div class="dmg-title">
+      <span>📊 本局伤害构成拆解 · 总输出 ${totalDmg >= 10000 ? (totalDmg / 1000).toFixed(1) + 'k' : Math.round(totalDmg)}</span>
+      <span style="color:#ffd166">弹反 ${S.reflectedCount || 0} · 信标 ${S.beaconsDone || 0} · 最高分 ${best}</span>
+    </div>
+    ${entries.slice(0, 5).map(([k, v]) => {
+      const pct = Math.round(v / totalDmg * 100);
+      const wPct = Math.max(4, Math.round(v / maxDmg * 100));
+      const valTxt = v >= 10000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v);
+      return `<div class="dmg-row"><span class="dmg-label">${DMG_LABELS[k] || k}</span><div class="dmg-bar"><div class="dmg-fill" style="width:${wPct}%"></div></div><span class="dmg-val">${valTxt} (${pct}%)</span></div>`;
+    }).join('') || '<div style="font-size:11px;opacity:.65;text-align:center;">暂无伤害记录</div>'}
   `;
   const cgSrc = `assets/defeat_${hid}.webp`;
   $('defeatBg').src = cgSrc;
@@ -843,6 +1016,17 @@ function handleEvents() {
     if (ev.type === 'swarm') banner('虫 潮 来 袭', '#ffb703');
     if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉神秘空投');
     if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; }
+    if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
+    if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
+    if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
+      unlockedAchs.add(ev.id);
+      tokens += ev.reward;
+      saveMeta();
+      updateTokenBadges();
+      banner(`🏆 解锁成就 · ${ev.name}`, '#ffd166');
+      toast(`${ev.icon} ${ev.desc} · +${ev.reward} Token!`);
+      AudioSys.sfx('chest');
+    }
     if (ev.type === 'ult') { showCutin(); showComm(comms.ult); }
     if (ev.type === 'pick' && ev.evo) { banner('★ 武装超限觉醒 ★', '#ffd166'); showComm(comms.evo); }
     if (ev.type === 'hurt') {
@@ -959,7 +1143,8 @@ function render(S, dt) {
 
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#050712'; ctx.fillRect(0, 0, W, H);
-  for (const s of stars) {
+  for (let i = 0; i < stars.length; i += lowFx ? 2 : 1) {
+    const s = stars[i];
     const x = ((s.x - cam.x * s.z) % W + W) % W, y = ((s.y - cam.y * s.z) % H + H) % H;
     ctx.fillStyle = `rgba(175,198,255,${s.z * 1.1})`; ctx.fillRect(x, y, s.s, s.s);
   }
@@ -975,6 +1160,22 @@ function render(S, dt) {
   ctx.save(); ctx.translate(ox, oy); ctx.scale(Z, Z);
   const hw = W / 2 / Z, hh = H / 2 / Z;
   const vis = (x, y, m) => x > cam.x - hw - m && x < cam.x + hw + m && y > cam.y - hh - m && y < cam.y + hh + m;
+
+  // 战中奇点：信号信标占领圈
+  if (S.zone) {
+    const z = S.zone, pct = Math.min(1, z.progress / z.need);
+    ctx.save(); ctx.translate(z.x, z.y);
+    ctx.fillStyle = pct > 0 ? 'rgba(45, 212, 191, 0.14)' : 'rgba(45, 212, 191, 0.06)';
+    ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.72)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, z.r - 6, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#5eead4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px Consolas, monospace';
+    ctx.fillText(`◈ 信标 ${Math.round(pct * 100)}% (${Math.ceil(z.ttl)}s)`, 0, -z.r - 14);
+    ctx.restore();
+  }
 
   // 鲸鱼娘：深海思维链风暴结界
   if (P.sanctuaryTimer > 0) {
@@ -1021,7 +1222,7 @@ function render(S, dt) {
     }
     const col = g.v >= 100 ? '#ffd166' : g.v >= 25 ? '#ff4dff' : g.v >= 5 ? '#4dd2ff' : '#5dff9a';
     const s = g.v >= 100 ? 11 : g.v >= 25 ? 9 : g.v >= 5 ? 7 : 5;
-    ctx.drawImage(glow(col), g.x - s * 2.5, g.y - s * 2.5 + bob, s * 5, s * 5);
+    if (!lowFx) ctx.drawImage(glow(col), g.x - s * 2.5, g.y - s * 2.5 + bob, s * 5, s * 5);
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(g.x, g.y - s + bob); ctx.lineTo(g.x + s * 0.7, g.y + bob); ctx.lineTo(g.x, g.y + s + bob); ctx.lineTo(g.x - s * 0.7, g.y + bob); ctx.fill();
     if (g.v >= 100) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke(); }
   }
@@ -1099,7 +1300,13 @@ function render(S, dt) {
       }
       ctx.restore();
     }
-    if (!e.boss && (e.elite || (e.hp < e.maxHp && e.maxHp > 30))) {
+    if (e.golden) {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 7 + Math.sin(S.time * 10) * 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.textAlign = 'center'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`黄金鱼 ${Math.ceil(e.fleeTimer)}s`, e.x, e.y - e.r - 16);
+    }
+    if (!e.boss && (e.elite || e.golden || (e.hp < e.maxHp && e.maxHp > 30))) {
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2, 3.5);
       ctx.fillStyle = e.elite ? '#ffd166' : e.color;
       ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2 * Math.max(0, e.hp / e.maxHp), 3.5);
@@ -1199,8 +1406,16 @@ function render(S, dt) {
   // 粒子
   for (const p of S.particles) {
     if (!vis(p.x, p.y, 10)) continue;
-    const a = p.life / p.max, s = p.size * (1 + (1 - a) * 1.5) * 3;
-    ctx.globalAlpha = a; ctx.drawImage(glow(p.color), p.x - s, p.y - s, s * 2, s * 2);
+    const a = p.life / p.max;
+    ctx.globalAlpha = a;
+    if (lowFx) {
+      const sz = p.size * 1.8;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+    } else {
+      const s = p.size * (1 + (1 - a) * 1.5) * 3;
+      ctx.drawImage(glow(p.color), p.x - s, p.y - s, s * 2, s * 2);
+    }
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -1255,13 +1470,25 @@ function render(S, dt) {
 
   if (flash > 0) { flash -= dt; ctx.fillStyle = `rgba(255,40,80,${Math.max(0, flash) * 0.45})`; ctx.fillRect(0, 0, W, H); }
 
-  if (S.boss && !S.boss.dead && !vis(S.boss.x, S.boss.y, 0)) {
-    const a = Math.atan2(S.boss.y - cam.y, S.boss.x - cam.x), rx = W / 2 - 42, ry = H / 2 - 42;
+  function drawEdgeArrow(tx, ty, color, label) {
+    if (vis(tx, ty, 0)) return;
+    const a = Math.atan2(ty - cam.y, tx - cam.x), rx = W / 2 - 42, ry = H / 2 - 42;
     const t = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6));
-    ctx.save(); ctx.translate(W / 2 + Math.cos(a) * t, H / 2 + Math.sin(a) * t); ctx.rotate(a);
-    ctx.fillStyle = '#ff006e'; ctx.shadowColor = '#ff006e'; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, 11); ctx.lineTo(-10, -11); ctx.fill(); ctx.restore();
+    const ax = W / 2 + Math.cos(a) * t, ay = H / 2 + Math.sin(a) * t;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = lowFx ? 0 : 12;
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, 10); ctx.lineTo(-9, -10); ctx.fill(); ctx.restore();
+    if (label) {
+      ctx.save(); ctx.fillStyle = color; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, ax, ay + (ay > H / 2 ? -18 : 22)); ctx.restore();
+    }
   }
+  if (S.boss && !S.boss.dead) drawEdgeArrow(S.boss.x, S.boss.y, '#ff006e', 'BOSS');
+  if (S.zone) drawEdgeArrow(S.zone.x, S.zone.y, '#2dd4bf', '信标');
+  const gf = S.enemies.find(e => e.golden && !e.dead);
+  if (gf) drawEdgeArrow(gf.x, gf.y, '#fde047', '黄金鱼');
+  const ch = S.gems.find(g => g.kind === 'chest' && !g.dead);
+  if (ch) drawEdgeArrow(ch.x, ch.y, '#ffd166', '空投');
 
   if (mode === 'play') {
     if (S.boss && !S.boss.dead) {

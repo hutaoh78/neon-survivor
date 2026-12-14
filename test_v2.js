@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autoChoose, HEROES, UPGRADES, EVOLUTIONS } = require('./engine.js');
+const { createGame, autopilot, autoChoose, calcTokens, HEROES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -196,6 +196,85 @@ for (const heroId of Object.keys(HEROES)) {
   if (S5.phase !== 'levelup') fail('chest pickup did not open levelup');
   if (S5.xpNext !== oldNext) fail(`chest altered xpNext ${oldNext} -> ${S5.xpNext}`);
   if (!S5.events.some(e => e.type === 'chest')) fail('chest event missing');
+}
+
+// 10. Game Modes (hyper / bossrush) & calcTokens
+{
+  const gN = createGame({ seed: 60, heroId: 'gemini', gameMode: 'normal' });
+  const gH = createGame({ seed: 60, heroId: 'gemini', gameMode: 'hyper' });
+  if (gH.state.player.speed <= gN.state.player.speed) fail('hyper mode did not boost speed');
+
+  const gBR = createGame({ seed: 61, heroId: 'gemini', gameMode: 'bossrush' });
+  const S = gBR.state;
+  for (let i = 0; i < 45 * 60 && !S.boss; i++) {
+    if (S.phase === 'levelup') { autoChoose(gBR); continue; }
+    gBR.update(DT, autopilot(S));
+  }
+  if (S.bossCount < 1) fail('bossrush did not spawn first boss by 45s');
+
+  const sampleA = { gameMode: 'normal', kills: 500, time: 120, bossesKilled: 1, beaconsDone: 1, goldfishKilled: 0 };
+  const sampleB = Object.assign({}, sampleA, { gameMode: 'bossrush' });
+  if (calcTokens(sampleB) !== calcTokens(sampleA) * 2) fail(`calcTokens bossrush scaling mismatch: ${calcTokens(sampleA)} vs ${calcTokens(sampleB)}`);
+}
+
+// 11. META_SHOP permanent upgrades
+{
+  const base = createGame({ seed: 70, heroId: 'gemini' }).state;
+  const fullMeta = { m_dmg: 5, m_hp: 5, m_speed: 5, m_magnet: 5, m_xp: 5, m_reroll: 5 };
+  const buffed = createGame({ seed: 70, heroId: 'gemini', meta: fullMeta }).state;
+  if (Math.abs(buffed.player.dmg - base.player.dmg * 1.4) > 1e-4) fail('m_dmg +40% mismatch');
+  if (buffed.player.maxHp !== base.player.maxHp + 75) fail('m_hp +75 mismatch');
+  if (buffed.player.shield < 10) fail('m_reroll Lv.5 bonus shield missing');
+  if (buffed.rerolls !== base.rerolls + 5) fail('m_reroll count mismatch');
+  if (buffed.player.magnet <= base.player.magnet) fail('m_magnet mismatch');
+  if (buffed.player.xpGainMult <= base.player.xpGainMult) fail('m_xp mismatch');
+}
+
+// 12. Mid-battle Anomaly (beacon + goldfish), dmgStats & ACHIEVEMENTS
+{
+  const g = createGame({ seed: 80, heroId: 'gemini' });
+  const S = g.state, P = S.player;
+  let beaconSeen = false, beaconDone = false, achSeen = false;
+  for (let i = 0; i < 62 * 60 && S.phase !== 'dead'; i++) {
+    if (S.phase === 'levelup') { autoChoose(g); continue; }
+    let inp = autopilot(S);
+    if (S.zone) {
+      beaconSeen = true;
+      const dx = S.zone.x - P.x, dy = S.zone.y - P.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 25) inp = { mx: dx / d, my: dy / d, dash: inp.dash, shield: inp.shield, ult: inp.ult };
+      else inp = { mx: 0, my: 0, dash: false, shield: true, ult: true };
+    }
+    g.update(DT, inp);
+    for (const ev of S.events) {
+      if (ev.type === 'beaconDone') beaconDone = true;
+      if (ev.type === 'achievement') achSeen = true;
+    }
+  }
+  if (!beaconSeen) fail('beacon anomaly did not spawn around 48s');
+  if (!beaconDone || S.beaconsDone < 1) fail('standing in beacon zone did not complete capture');
+  if (S.dmgStats.main <= 0) fail('dmgStats.main was not recorded');
+
+  // Verify goldfish spawn at 2nd anomaly (96s) and goldfish kill + ach_goldfish
+  const g2 = createGame({ seed: 81, heroId: 'gemini' });
+  const S2 = g2.state;
+  S2.anomalyIdx = 1;
+  S2.anomalyTimer = 0.02;
+  g2.update(DT, {});
+  g2.update(DT, {});
+  const gf = S2.enemies.find(e => e.golden);
+  if (!gf) fail('goldfish anomaly did not spawn golden fish');
+  else {
+    gf.hp = 1;
+    S2.novas.push({ x: gf.x, y: gf.y, r: 40, maxR: 80, dmg: 50, color: '#fde047', src: 'nova', hit: new Set() });
+    for (let k = 0; k < 40 && !gf.dead; k++) g2.update(DT, {});
+    if (S2.goldfishKilled < 1) fail('killing golden fish did not increment goldfishKilled');
+    if (S2.dmgStats.nova <= 0) fail('dmgStats.nova was not recorded');
+    if (!S2.newAchievements.some(a => a.id === 'ach_goldfish')) fail('ach_goldfish did not unlock');
+  }
+  if (!Array.isArray(ACHIEVEMENTS) || ACHIEVEMENTS.length < 8 || META_SHOP.length !== 6 || Object.keys(GAME_MODES).length !== 3) {
+    fail('exported GAME_MODES / META_SHOP / ACHIEVEMENTS shape unexpected');
+  }
+  console.log(`v3_features ok: beacons=${S.beaconsDone} mainDmg=${Math.round(S.dmgStats.main)} achSeen=${achSeen} gfKilled=${S2.goldfishKilled}`);
 }
 
 if (failures.length) {
