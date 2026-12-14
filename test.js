@@ -1,6 +1,6 @@
 'use strict';
 // Plain Node test harness for engine.js (no dependencies). Run: node test.js
-const { createGame, autopilot, autoChoose } = require('./engine.js');
+const { createGame, autopilot, autoChoose, UPGRADES, EVOLUTIONS } = require('./engine.js');
 
 const DT = 1 / 60, MAX_T = 600;
 const failures = [];
@@ -94,7 +94,7 @@ for (const s of [SEEDS[0], SEEDS[2]]) {
   if (g.choose(5) !== false) fail('choose(): out-of-range index should return false');
   // maxed-out upgrade pool -> heal fallback
   const g2 = createGame({ seed: 9 });
-  for (const id of ['dmg', 'rate', 'multi', 'pierce', 'speed', 'hp', 'magnet', 'orbit', 'nova', 'regen', 'chain']) g2.state.upgradeLevels[id] = 99;
+  for (const id of [...UPGRADES.map(u => u.id), ...EVOLUTIONS.map(e => e.id)]) g2.state.upgradeLevels[id] = 99;
   g2.state.xp = g2.state.xpNext; g2.update(DT, { mx: 0, my: 0 });
   if (!g2.state.choices || g2.state.choices.length < 1 || g2.state.choices[0].id !== 'heal') fail('maxed pool: expected heal fallback');
 })();
