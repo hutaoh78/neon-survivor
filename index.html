@@ -561,13 +561,38 @@ btnShield.addEventListener('mousedown', () => { shieldReq = true; });
 btnUlt.addEventListener('touchstart', e => { e.preventDefault(); ultReq = true; }, { passive: false });
 btnUlt.addEventListener('mousedown', () => { ultReq = true; });
 
+function bindInstantTap(el, fn) {
+  let lastTouch = 0;
+  el.addEventListener('touchstart', e => {
+    e.preventDefault(); e.stopPropagation();
+    lastTouch = performance.now();
+    fn(e);
+  }, { passive: false });
+  el.addEventListener('click', e => {
+    if (performance.now() - lastTouch < 500) return;
+    fn(e);
+  });
+}
+function bindTap(el, fn) {
+  let lastTouch = 0;
+  el.addEventListener('touchend', e => {
+    e.preventDefault(); e.stopPropagation();
+    lastTouch = performance.now();
+    fn(e);
+  }, { passive: false });
+  el.addEventListener('click', e => {
+    if (performance.now() - lastTouch < 500) return;
+    fn(e);
+  });
+}
+
 function toggleMute() {
   AudioSys.muted = !AudioSys.muted;
   $('btnMute').textContent = AudioSys.muted ? '🔇' : '🔊';
   toast(AudioSys.muted ? '🔇 声音已静音' : '🔊 声音已开启');
 }
-$('btnPause').onclick = () => togglePause();
-$('btnMute').onclick = () => toggleMute();
+bindInstantTap($('btnPause'), () => togglePause());
+bindInstantTap($('btnMute'), () => toggleMute());
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') togglePause(); });
 
 function readInput() {
@@ -640,7 +665,7 @@ function backToTitle() {
 }
 
 function togglePause() {
-  if (mode === 'play') { mode = 'pause'; show('pause'); }
+  if (mode === 'play') { mode = 'pause'; touch = null; show('pause'); }
   else if (mode === 'pause') { mode = 'play'; show(game.state.phase === 'levelup' ? 'levelup' : null); }
 }
 
@@ -655,10 +680,10 @@ function doReroll() {
 
 $('startBtn').onclick = startGame;
 $('againBtn').onclick = startGame;
-$('resumeBtn').onclick = togglePause;
-$('quitBtn').onclick = backToTitle;
+bindTap($('resumeBtn'), togglePause);
+bindTap($('quitBtn'), backToTitle);
 $('backTitleBtn').onclick = backToTitle;
-$('rerollBtn').onclick = doReroll;
+bindTap($('rerollBtn'), doReroll);
 $('pureCgBtn').onclick = () => $('over').classList.add('clean');
 $('pureCgRestore').onclick = () => $('over').classList.remove('clean');
 
@@ -718,7 +743,7 @@ function renderCards() {
       ${c.hint ? `<div class="hint">${c.hint}</div>` : ''}
     </div>
   `).join('');
-  $('cards').querySelectorAll('.card').forEach(el => el.onclick = () => pick(+el.dataset.i));
+  $('cards').querySelectorAll('.card').forEach(el => bindTap(el, () => pick(+el.dataset.i)));
   const rb = $('rerollBtn');
   rb.textContent = `重构模组 · [F] (剩 ${S.rerolls} 次)`;
   rb.disabled = S.rerolls <= 0;
