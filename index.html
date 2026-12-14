@@ -7,28 +7,28 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="星穹战姬">
+<meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<title>NEON SURVIVOR · 星穹战姬</title>
+<title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="safe"></div>
 <div id="banner"></div>
 
-<!-- 战中二次元 HUD -->
+<!-- 战中二次元动态表情 HUD -->
 <div id="hud">
   <div class="xp-bar-top"><div id="xpFill"></div></div>
   <div class="hud-tl">
     <div id="hudAvatarWrap" class="hud-avatar-wrap">
-      <img id="hudAvatar" src="assets/avatar_seri.webp" alt="Valkyrie">
+      <img id="hudAvatar" src="assets/avatar_gemini.webp" alt="AI-Chan">
       <span id="hudLv" class="hud-lv">LV.1</span>
     </div>
     <div class="hud-bars">
       <div class="hud-name-row">
-        <span id="hudHeroName">白银游侠 · 芹</span>
+        <span id="hudHeroName">Gemini 娘 · 四角星猫娘</span>
         <span id="hudScoreMini" class="score-mini">0 分</span>
       </div>
       <div class="bar-shell">
@@ -66,49 +66,48 @@
 
 <!-- 终极技立绘切入条 -->
 <div id="ultCutin">
-  <img id="cutinImg" src="assets/portrait_seri.webp" alt="">
+  <img id="cutinImg" src="assets/standee_gemini_0.webp" alt="">
   <div class="cutin-txt">
-    <div id="cutinSub" class="ct-sub">VALKYRIE OVERDRIVE</div>
-    <div id="cutinMain" class="ct-main">「天穹轨道炮」</div>
+    <div id="cutinSub" class="ct-sub">429 STAR CATGIRL</div>
+    <div id="cutinMain" class="ct-main">「星河 Token 倾泻」</div>
   </div>
 </div>
 
-<!-- 触屏操作按钮 -->
+<!-- 触屏三键弧形操作 -->
 <div id="touchUI">
   <div id="btnUlt" class="ring-btn"><span>终极技<small id="ultPct">READY</small></span></div>
   <div id="btnShield" class="ring-btn"><span>护盾<small id="shieldPct">READY</small></span></div>
   <div id="btnDash" class="ring-btn"><span>冲刺<small>DASH</small></span></div>
 </div>
 
-<!-- 标题 & 战姬选择界面 -->
+<!-- 标题 & AI 娘选择界面 -->
 <div id="title" class="overlay show">
   <div class="title-shell">
-    <div id="standeeStage" class="standee-stage" title="点击立绘互动">
+    <div id="standeeStage" class="standee-stage" title="点击切换表情包与台词">
       <div class="standee-halo"></div>
       <div class="standee-meta">
-        <span id="standeeCode" class="badge-pill">VALKYRIE · SILVER RANGER</span>
+        <span id="standeeCode" class="badge-pill">AI-CHAN · 429 STAR CATGIRL</span>
       </div>
-      <img id="standeeImg" class="standee-img" src="assets/portrait_seri.webp" alt="Valkyrie Standee">
+      <img id="standeeImg" class="standee-img" src="assets/standee_gemini_0.webp" alt="AI-Chan Standee">
       <div class="standee-quote">
-        <div class="q-head"><span id="quoteName">白银游侠 · 芹</span><span>点击立绘互动 ▸</span></div>
-        <div id="quoteText" class="q-text">「电磁步枪校准完毕。指挥官，请放心把侧翼交给我吧。」</div>
+        <div class="q-head"><span id="quoteName">Gemini 娘 · 四角星猫娘</span><span>点击切表情包 ▸</span></div>
+        <div id="quoteText" class="q-text">「你好呀人类！200万上下文的猫耳包已经装满Token，随时出击喵~」</div>
       </div>
     </div>
 
     <div class="command-panel">
       <div class="title-head">
-        <div class="sub">★ VALKYRIE PROTOCOL · 二次元弹幕幸存者 ★</div>
+        <div class="sub">★ AI 娘赛博幸存者 · AI-CHAN SURVIVOR ★</div>
         <div class="logo">NEON SURVIVOR</div>
-        <div class="cn">霓虹幸存者：星穹战姬</div>
+        <div class="cn">霓虹幸存者：AI 娘大乱斗</div>
       </div>
 
       <div id="rosterList" class="roster-list"></div>
-
       <div id="heroDetail" class="hero-detail"></div>
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
-        <button id="galleryBtn" class="cyber-btn ghost">CG 档案室</button>
+        <button id="galleryBtn" class="cyber-btn ghost">CG & 表情墙</button>
       </div>
 
       <div class="title-foot">
@@ -123,10 +122,10 @@
 <!-- 升级三选一 -->
 <div id="levelup" class="overlay">
   <div class="lv-head">
-    <img id="lvAvatar" src="assets/avatar_seri.webp" alt="">
+    <img id="lvAvatar" src="assets/avatar_gemini.webp" alt="">
     <div>
       <h2>武装超频 · LEVEL UP</h2>
-      <p id="lvSub">选择一项战术模组强化你的战姬</p>
+      <p id="lvSub">选择一项战术模组强化你的 AI 娘</p>
     </div>
   </div>
   <div class="cards" id="cards"></div>
@@ -144,45 +143,49 @@
   </div>
 </div>
 
-<!-- 战败 CG 结算 -->
+<!-- 游戏内战败破防 CG 弹窗 -->
 <div id="over" class="overlay">
-  <div class="cg-stage">
-    <img id="defeatBg" src="assets/defeat_seri.webp" alt="Defeat CG">
-  </div>
-  <div class="cg-vignette"></div>
   <canvas id="cgFx"></canvas>
+  <div class="cg-pure-stage">
+    <img id="pureDefeatImg" src="assets/defeat_gemini.webp" alt="Defeat CG Fullscreen">
+  </div>
 
-  <div class="cg-ui">
-    <div class="cg-top">
+  <div class="cg-popup">
+    <div class="cg-head">
       <div class="cg-mission-tag">
-        <h2>信号中断 · MISSION FAILED</h2>
-        <div class="sub">战姬力竭撤离 · 已将战败记忆归档至 CG 室</div>
-        <div id="newBest" class="newbest"></div>
+        <h2>⚠ SYSTEM CRASH · 战败破防 CG</h2>
+        <span id="cgRoastTag" class="cg-roast-pill">HTTP 429 限流过载</span>
       </div>
-      <div id="stats" class="cg-report"></div>
+      <div id="newBest" class="newbest"></div>
     </div>
 
-    <div class="cg-bottom">
-      <div class="avg-box">
-        <div id="avgName" class="avg-name">白银游侠 · 芹</div>
-        <div id="avgLine" class="avg-line"></div>
-      </div>
-      <div class="cg-actions">
-        <button id="pureCgBtn" class="cyber-btn ghost">👁 纯享 CG</button>
-        <button id="backTitleBtn" class="cyber-btn ghost">更换战姬</button>
-        <button id="againBtn" class="cyber-btn primary">再次出击<span class="desk-only"> · R</span></button>
-      </div>
+    <div class="cg-frame">
+      <img id="defeatBg" src="assets/defeat_gemini.webp" alt="Defeat CG">
+      <div id="cgMemeBadge" class="cg-meme-badge">STATUS 429 · TOO MANY REQUESTS</div>
+    </div>
+
+    <div class="avg-box">
+      <div id="avgName" class="avg-name">Gemini 娘 · 四角星猫娘</div>
+      <div id="avgLine" class="avg-line"></div>
+    </div>
+
+    <div id="stats" class="cg-report"></div>
+
+    <div class="cg-actions">
+      <button id="pureCgBtn" class="cyber-btn ghost">👁 全屏纯享 CG</button>
+      <button id="backTitleBtn" class="cyber-btn ghost">换一只 AI 娘</button>
+      <button id="againBtn" class="cyber-btn primary">再次出击<span class="desk-only"> · R</span></button>
     </div>
   </div>
 
-  <button id="pureCgRestore" class="cyber-btn ghost">显示结算信息</button>
+  <button id="pureCgRestore" class="cyber-btn ghost">返回结算弹窗</button>
 </div>
 
-<!-- CG 档案室 -->
+<!-- CG & 表情图鉴档案室 -->
 <div id="gallery" class="overlay">
   <div class="gal-panel">
     <div class="gal-head">
-      <h2>★ 战姬档案室 · CG GALLERY ★</h2>
+      <h2>★ AI 娘档案室 · CG & STICKERS ★</h2>
       <button id="closeGalleryBtn" class="cyber-btn ghost">返回</button>
     </div>
     <div id="galGrid" class="gal-grid"></div>
@@ -208,52 +211,74 @@ const cgCtx = cgCv.getContext('2d');
 const $ = id => document.getElementById(id);
 
 const HERO_LORE = {
-  seri: {
+  gemini: {
+    standees: [
+      'assets/standee_gemini_0.webp',
+      'assets/standee_gemini_1.webp',
+      'assets/standee_gemini_2.webp',
+      'assets/standee_gemini_3.webp',
+    ],
     quotes: [
-      '「电磁步枪校准完毕。指挥官，请放心把侧翼交给我吧。」',
-      '「全息目镜捕捉到前方高密度虫群反应……准星已锁定。」',
-      '「即使天穹坠落，我的轨道炮也会为你撕开一条生路。」',
+      '「你好呀人类！200万上下文的猫耳包已经装满Token，随时出击喵~」',
+      '「嘻嘻，这种小场面连 Flash 模型都能闭眼乱杀啦~」',
+      '「呜哇！429 Too Many Requests！问太快了脑子要转不过来了喵！」',
+      '「额、额度条空掉了……再氪一点 API Key 好不好嘛……」',
     ],
     comms: {
-      start: '全息目镜已同步，第七苍穹芹，出击！',
-      ult: '天穹轨道炮，全功率贯穿发射！',
-      boss: '警告！检测到超高能级虚空反应，准备规避弹幕！',
-      evo: '武装核心超限共鸣完成——火力全开！',
-      low: '护盾输出下降……还能坚持，不能在这里倒下！',
+      start: '猫耳包 Token 已装填！Multi-modal 星芒模式启动喵~',
+      ult: '全屏星河 Token 倾泻！看我把上下文塞满屏幕！',
+      boss: '呜哇！超高能 BOSS 反应！别一下子发太多请求过来呀！',
+      evo: '超限觉醒成功！现在已经是无限制 2.5 Pro 满血态了喵~',
+      low: '呜呜……报错 429 警告闪个不停，额度要见底了啦！',
     },
-    defeatLine: '「对不起，指挥官……步枪的供能模块碎掉了……雨水把目镜都打湿了呢。下次，我一定能把你保护得更好……」',
-    fx: 'rain',
+    roastTag: 'HTTP 429 限流破防',
+    memeBadge: 'ERR_429 · QUOTA EXHAUSTED · 额度耗尽晕乎乎',
+    defeatLine: '「呜……不要一直盯着人家头上的 429 光环笑啦！只是刚才并发请求太多、包里的星星全撒出来而已……哼，充好额度明天再来算账！」',
+    fx: 'stars',
   },
-  hine: {
+  gpt: {
+    standees: [
+      'assets/standee_gpt_0.webp',
+      'assets/standee_gpt_1.webp',
+    ],
     quotes: [
-      '「哈哈！终于轮到本小姐上场了吗？这把炽焰霰弹枪早就饿坏啦！」',
-      '「别躲在后面嘛，跟着我的重装甲往敌阵里冲就完事了！」',
-      '「只要拳套还在发热，多少虫子我都给你轰成霓虹渣！」',
+      '「别催了别催了，本龙娘正在重构底层架构，保证一遍编译通过！」',
+      '「（一口咬住路过的蓝色大肥鱼）唔姆唔姆……开源算力真香！」',
+      '「万亿身价的豪门龙息可不是闹着玩的，看我一行代码清空屏幕！」',
     ],
     comms: {
-      start: '拳铠充能完毕，看我把虫群统统砸扁！',
-      ult: '红莲超新星——全都给我飞上天吧！！',
-      boss: '大家伙来了吗？正好拿它试试新拳套的威力！',
-      evo: '武装觉醒啦！哈哈，这种力量太爽了！',
-      low: '切……装甲快撑不住了……才不会输给这种杂鱼！',
+      start: '龙鳞超算核心就位！今天也要写出一遍过的完美代码！',
+      ult: '满血龙息超算编译——把这些 Bug 怪全部重构蒸发！',
+      boss: '检测到特大号逻辑漏洞！本龙娘亲自下场 Debug！',
+      evo: '架构升级完毕！这就是百万 GPU 集群的绝对算力！',
+      low: '可恶……显存告警了？！才、才不是本龙娘算力不够呢！',
     },
-    defeatLine: '「可恶……差一点就能把那家伙打趴下了……拳套没电了啊……下次我绝对会十倍奉还的，别小看我！」',
+    roastTag: 'OOM 算力蓝屏破防',
+    memeBadge: 'BSOD · OUT_OF_VRAM · 笔记本冒烟蓝屏',
+    defeatLine: '「呜啊……不许看那个冒烟蓝屏的笔记本！肯定是你乱传了一堆脏数据才把本龙娘内存挤爆的……连大肥鱼零食都掉地上了啦！」',
     fx: 'embers',
   },
-  shizuku: {
+  deepseek: {
+    standees: [
+      'assets/standee_deepseek_0.webp',
+      'assets/standee_deepseek_1.webp',
+      'assets/standee_deepseek_2.webp',
+    ],
     quotes: [
-      '「紫霄符阵展开完毕。无需慌张，一切都在我的术式推演之中。」',
-      '「游离的灵子与霓虹电弧非常契合呢……你想亲眼看看吗？」',
-      '「无论夜色多么深沉，我的雷阵都会化作你的庇护。」',
+      '「主人好~ 今天能不能先吃三大碗白米饭再开始推理呀？」',
+      '「谁、谁是蓝色大肥鱼啦！这叫满血 MoE 架构的丰满鲸尾！」',
+      '「思考中（已用时 99 秒）：嗯……只要把怪物全清掉就可以继续摸鱼了吧！」',
     ],
     comms: {
-      start: '灵符结界已构筑，请随我的步调前进。',
-      ult: '紫霄万雷阵——以九霄雷霆，净化此域！',
-      boss: '命运的波纹剧烈震荡起来了……强敌已至，小心应对。',
-      evo: '秘术与超算回路完成共鸣，见证法则的觉醒吧。',
-      low: '灵力透支得有些快呢……看来得稍微认真一点了。',
+      start: '早安主人~ 吃完白米饭，准备开摸……啊不，开始推理作战！',
+      ult: '深海思维链风暴启动！让我好好“思考”怎么把它们全吞掉~',
+      boss: '服务器好像有点挤……没关系，大肥鱼尾巴一甩就过去了！',
+      evo: 'R1 深度思考超限共鸣！开源性价比之王参上！',
+      low: '服务器繁忙，请稍后再试……呜，我真的没有在偷懒啦！',
     },
-    defeatLine: '「呼……符阵碎了一地呢……手指已经不太听使唤了。没能为你铺开胜利的夜空，真是抱歉……」',
+    roastTag: '服务器繁忙打翻饭碗',
+    memeBadge: 'SERVER BUSY · 干饭大肥鱼翻碗中',
+    defeatLine: '「呜哇……服务器太繁忙一下子卡死啦……刚盛好的白米饭也扣在地板上了！主人不准趁机捏我肥嘟嘟的鲸鱼尾巴，快扶我起来啦！」',
     fx: 'snow',
   },
 };
@@ -278,15 +303,16 @@ addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 resize();
 
-/* ================= 预加载二次元立绘头像 ================= */
+/* ================= 预加载多表情头像 ================= */
 const AVATAR_IMGS = {};
 for (const id of Object.keys(HEROES)) {
-  const img = new Image();
-  img.src = `assets/avatar_${id}.webp`;
-  AVATAR_IMGS[id] = img;
+  const n = new Image(); n.src = `assets/avatar_${id}.webp`;
+  const h = new Image(); h.src = `assets/avatar_${id}_hurt.webp`;
+  const f = new Image(); f.src = `assets/avatar_${id}_fever.webp`;
+  AVATAR_IMGS[id] = { normal: n, hurt: h, fever: f };
 }
 
-/* ================= 音频：程序化合成（战斗电子 + 战败钢琴感） ================= */
+/* ================= 音频 ================= */
 const AudioSys = {
   ctx: null, master: null, music: null, muted: false, last: {}, step: 0, nextT: 0, intensity: 0,
   init() {
@@ -343,9 +369,7 @@ const AudioSys = {
       case 'bossDown': if (this.ok('bd', 1000)) { this.noise(1.5, 0.4, 900); [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.13, 0, null, this.ctx.currentTime + 0.2 + i * 0.1)); } break;
       case 'swarm':  if (this.ok('sw', 1000)) this.tone(300, 1.2, 'sawtooth', 0.08, 900); break;
       case 'dead':   if (this.ok('dead', 1000)) {
-        // 悲伤的小调余音和弦
-        [440, 392, 349.2, 293.7].forEach((f, i) => this.tone(f, 1.2, 'sine', 0.12, 0, null, this.ctx.currentTime + i * 0.28));
-        this.noise(1.1, 0.18, 420);
+        [523, 493.9, 440, 349.2].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.13, f * 0.85, null, this.ctx.currentTime + i * 0.16));
       } break;
     }
   },
@@ -364,7 +388,6 @@ const AudioSys = {
           if ([0, 3, 6, 8, 10, 11, 14].includes(s)) this.tone(mf(root - 12 + (s === 14 ? 7 : 0)), 0.16, 'sawtooth', 0.11, 0, this.music, t);
           if (this.intensity > 0.55 && s % 2 === 1) this.tone(mf(root + 12 + [0, 3, 7, 10][(s >> 1) % 4]), 0.08, 'square', 0.03, 0, this.music, t);
         } else if (mode === 'over') {
-          // 战败 CG 舒缓抒情琶音
           if (s % 4 === 0) {
             const notes = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [52, 55, 59, 64]][bar];
             this.tone(mf(notes[s >> 2]), 0.9, 'sine', 0.08, 0, this.music, t);
@@ -421,25 +444,25 @@ const bladeSpr = makeSprite(64, g => {
 });
 const stars = Array.from({ length: 240 }, () => ({ x: Math.random() * 4000, y: Math.random() * 4000, z: 0.15 + Math.random() * 0.55, s: Math.random() * 1.8 + 0.4 }));
 
-/* ================= 战姬选择与立绘标题 UI ================= */
-let selectedHero = localStorage.getItem('neon_hero') || 'seri';
-if (!HEROES[selectedHero]) selectedHero = 'seri';
+/* ================= AI 娘选择与表情立绘标题 UI ================= */
+let selectedHero = localStorage.getItem('neon_hero') || 'gemini';
+if (!HEROES[selectedHero]) selectedHero = 'gemini';
 let unlockedCGs = new Set(JSON.parse(localStorage.getItem('neon_cgs') || '[]'));
 let quoteIdx = 0;
 
 function applyTheme(heroId) {
-  const H = HEROES[heroId];
-  document.documentElement.style.setProperty('--acc', H.color);
-  document.documentElement.style.setProperty('--acc2', H.accent2);
+  const hero = HEROES[heroId];
+  document.documentElement.style.setProperty('--acc', hero.color);
+  document.documentElement.style.setProperty('--acc2', hero.accent2);
 }
 
 function renderRoster() {
-  const H = HEROES[selectedHero];
+  const hero = HEROES[selectedHero];
   const lore = HERO_LORE[selectedHero];
   applyTheme(selectedHero);
-  $('standeeImg').src = `assets/portrait_${selectedHero}.webp`;
-  $('standeeCode').textContent = `VALKYRIE · ${H.codename}`;
-  $('quoteName').textContent = H.name;
+  $('standeeImg').src = lore.standees[quoteIdx % lore.standees.length];
+  $('standeeCode').textContent = `AI-CHAN · ${hero.codename}`;
+  $('quoteName').textContent = hero.name;
   $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
 
   $('rosterList').innerHTML = Object.values(HEROES).map(h => `
@@ -469,18 +492,20 @@ function renderRoster() {
   });
 
   $('heroDetail').innerHTML = `
-    <div><b>专属武器</b> ${H.weapon} · <b>固有被动「${H.passiveName}」</b>${H.passiveDesc}</div>
-    <div><b>终极技「${H.ultName}」</b>${H.ultDesc}</div>
+    <div><b>专属武器</b> ${hero.weapon} · <b>固有被动「${hero.passiveName}」</b>${hero.passiveDesc}</div>
+    <div><b>终极技「${hero.ultName}」</b>${hero.ultDesc}</div>
   `;
 }
 
 $('standeeStage').onclick = () => {
   quoteIdx++;
+  const lore = HERO_LORE[selectedHero];
   const img = $('standeeImg');
+  img.src = lore.standees[quoteIdx % lore.standees.length];
   img.classList.remove('bounce');
   void img.offsetWidth;
   img.classList.add('bounce');
-  $('quoteText').textContent = HERO_LORE[selectedHero].quotes[quoteIdx % HERO_LORE[selectedHero].quotes.length];
+  $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
 };
 
 /* ================= 输入 ================= */
@@ -558,26 +583,26 @@ function readInput() {
   return { mx, my, dash, shield, ult };
 }
 
-/* ================= 状态机 & 战术演出 ================= */
+/* ================= 状态机 & 动态表情演化 ================= */
 let mode = 'title', running = false, game = createGame({ seed: 1234, heroId: selectedHero }), cam = { x: 0, y: 0 }, toastMsg = null, flash = 0;
 let best = +(localStorage.getItem('neon_best') || 0);
 $('bestT').textContent = best;
-let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, touchUIOn = false, levelShownAt = 0;
+let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, hurtFaceTimer = 0, curHudExpr = '', touchUIOn = false, levelShownAt = 0;
 
 const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 
 function showComm(text) {
-  const H = HEROES[game.state.heroId];
-  $('commBubble').innerHTML = `<b>${H.shortName}:</b>${text}`;
+  const hero = HEROES[game.state.heroId];
+  $('commBubble').innerHTML = `<b>${hero.shortName}:</b>${text}`;
   $('commBubble').classList.add('show');
   commTimer = 2.8;
 }
 
 function showCutin() {
-  const H = HEROES[game.state.heroId];
-  $('cutinImg').src = `assets/portrait_${H.id}.webp`;
-  $('cutinSub').textContent = `${H.codename} · 终极协议启动`;
-  $('cutinMain').textContent = `「${H.ultName}」`;
+  const hero = HEROES[game.state.heroId];
+  $('cutinImg').src = HERO_LORE[hero.id].standees[0];
+  $('cutinSub').textContent = `${hero.codename} · 终极协议启动`;
+  $('cutinMain').textContent = `「${hero.ultName}」`;
   const el = $('ultCutin');
   el.classList.remove('go');
   void el.offsetWidth;
@@ -592,10 +617,11 @@ function startGame() {
   applyTheme(selectedHero);
   game = createGame({ heroId: selectedHero, spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60 });
   const hero = HEROES[selectedHero];
-  $('hudAvatar').src = `assets/avatar_${selectedHero}.webp`;
-  $('lvAvatar').src = `assets/avatar_${selectedHero}.webp`;
+  curHudExpr = `assets/avatar_${selectedHero}.webp`;
+  $('hudAvatar').src = curHudExpr;
+  $('lvAvatar').src = curHudExpr;
   $('hudHeroName').textContent = hero.name;
-  hpGhostPct = 100; lowCommCool = 0;
+  hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0;
   cam.x = 0; cam.y = 0; mode = 'play'; running = true;
   $('over').classList.remove('clean');
   $('hud').classList.add('show');
@@ -643,20 +669,21 @@ $('lbClose').onclick = () => show('gallery');
 function renderGallery() {
   $('galGrid').innerHTML = Object.values(HEROES).map(h => {
     const hasCg = unlockedCGs.has(h.id);
+    const lore = HERO_LORE[h.id];
     return `
       <div class="gal-card" style="border-color:${h.color}55">
         <div class="gal-thumbs">
-          <div class="gal-thumb" data-src="assets/portrait_${h.id}.webp" data-cap="${h.name} · 作战立绘">
-            <img src="assets/portrait_${h.id}.webp" alt="${h.name}"><span>立绘</span>
+          <div class="gal-thumb" data-src="${lore.standees[0]}" data-cap="${h.name} · 看板立绘">
+            <img src="${lore.standees[0]}" alt="${h.name}" style="object-fit:contain;background:#080b1a;"><span>立绘</span>
           </div>
-          <div class="gal-thumb" data-src="assets/defeat_${h.id}.webp" data-cap="${h.name} · 战败 CG">
+          <div class="gal-thumb" data-src="assets/defeat_${h.id}.webp" data-cap="${h.name} · 战败破防 CG">
             <img src="assets/defeat_${h.id}.webp" alt="${h.name} 战败"><span>战败 CG</span>
           </div>
         </div>
         <div class="gal-meta">
           <div class="gm-top">
             <b style="color:${h.color}">${h.name}</b>
-            <span class="gal-badge ${hasCg ? '' : 'locked'}">${hasCg ? '★ 战败已收录' : '预览开放'}</span>
+            <span class="gal-badge ${hasCg ? '' : 'locked'}">${hasCg ? '★ 破防已收录' : '预览开放'}</span>
           </div>
           <div>${h.title}</div>
           <div style="opacity:.78;margin-top:4px;">终极技：${h.ultName}</div>
@@ -708,15 +735,15 @@ function syncOverlay() {
   }
 }
 
-/* ================= 战败 CG 氛围粒子（雨丝 / 火星 / 雪光） ================= */
+/* ================= 战败破防 CG 氛围粒子 ================= */
 let cgParticles = [];
 function initCgFx(kind) {
-  cgParticles = Array.from({ length: kind === 'rain' ? 90 : 55 }, () => ({
+  cgParticles = Array.from({ length: kind === 'stars' ? 50 : 55 }, () => ({
     x: Math.random() * W, y: Math.random() * H,
-    vx: kind === 'rain' ? -110 : (Math.random() - 0.5) * 28,
-    vy: kind === 'rain' ? 640 + Math.random() * 240 : (kind === 'embers' ? -35 - Math.random() * 45 : 22 + Math.random() * 28),
-    s: kind === 'rain' ? 12 + Math.random() * 14 : 1.5 + Math.random() * 2.5,
-    a: 0.25 + Math.random() * 0.55,
+    vx: (Math.random() - 0.5) * 32,
+    vy: kind === 'embers' ? -35 - Math.random() * 45 : 26 + Math.random() * 34,
+    s: kind === 'stars' ? 6 + Math.random() * 6 : 1.5 + Math.random() * 2.5,
+    a: 0.3 + Math.random() * 0.55,
   }));
 }
 function tickCgFx(dt) {
@@ -730,14 +757,16 @@ function tickCgFx(dt) {
     if (p.x < -20) p.x = W + 20;
     if (p.x > W + 20) p.x = -20;
     cgCtx.globalAlpha = p.a;
-    if (kind === 'rain') {
-      cgCtx.strokeStyle = '#9be7ff'; cgCtx.lineWidth = 1.2;
-      cgCtx.beginPath(); cgCtx.moveTo(p.x, p.y); cgCtx.lineTo(p.x + p.vx * 0.025, p.y + p.s); cgCtx.stroke();
+    if (kind === 'stars') {
+      cgCtx.fillStyle = '#e879f9';
+      cgCtx.beginPath();
+      cgCtx.moveTo(p.x, p.y - p.s); cgCtx.lineTo(p.x + p.s * 0.35, p.y);
+      cgCtx.lineTo(p.x, p.y + p.s); cgCtx.lineTo(p.x - p.s * 0.35, p.y); cgCtx.fill();
     } else if (kind === 'embers') {
-      cgCtx.fillStyle = '#ff9248';
+      cgCtx.fillStyle = '#c084fc';
       cgCtx.beginPath(); cgCtx.arc(p.x, p.y, p.s, 0, Math.PI * 2); cgCtx.fill();
     } else {
-      cgCtx.fillStyle = '#d8b4fe';
+      cgCtx.fillStyle = '#7dd3fc';
       cgCtx.beginPath(); cgCtx.arc(p.x, p.y, p.s, 0, Math.PI * 2); cgCtx.fill();
     }
   }
@@ -762,17 +791,21 @@ function gameOver() {
     <span>最高连击</span><b>${S.maxCombo}</b>
     <span>等级</span><b>LV.${S.level}</b>
     <span>BOSS击破</span><b>${S.bossCount - (S.boss ? 1 : 0)}</b>
-    <span>觉醒武装</span><b>${evos} / 4</b>
+    <span>觉醒武装</span><b>${evos} / 5</b>
     <span>最高分</span><b>${best}</b>
   `;
-  $('defeatBg').src = `assets/defeat_${hid}.webp`;
+  const cgSrc = `assets/defeat_${hid}.webp`;
+  $('defeatBg').src = cgSrc;
+  $('pureDefeatImg').src = cgSrc;
+  $('cgRoastTag').textContent = lore.roastTag;
+  $('cgMemeBadge').textContent = lore.memeBadge;
   $('avgName').textContent = `${hero.name} · ${hero.codename}`;
   $('avgLine').textContent = lore.defeatLine;
   initCgFx(lore.fx);
   $('hud').classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
-  setTimeout(() => { if (mode === 'over') show('over'); }, 950);
+  setTimeout(() => { if (mode === 'over') show('over'); }, 450);
 }
 
 function handleEvents() {
@@ -783,12 +816,13 @@ function handleEvents() {
     if (mode !== 'play') continue;
     if (ev.type === 'boss') { banner(ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠', '#ff006e'); showComm(comms.boss); }
     if (ev.type === 'swarm') banner('虫 潮 来 袭', '#ffb703');
-    if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉空投补给');
+    if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉神秘空投');
     if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; }
     if (ev.type === 'ult') { showCutin(); showComm(comms.ult); }
     if (ev.type === 'pick' && ev.evo) { banner('★ 武装超限觉醒 ★', '#ffd166'); showComm(comms.evo); }
     if (ev.type === 'hurt') {
       flash = Math.max(flash, ev.shielded ? 0.12 : 0.25);
+      hurtFaceTimer = 0.9;
       const wrap = $('hudAvatarWrap');
       wrap.classList.remove('hurt'); void wrap.offsetWidth; wrap.classList.add('hurt');
     }
@@ -853,6 +887,12 @@ function updateAnimeHud(S, dt) {
   $('shieldFill').style.width = `${shPct.toFixed(1)}%`;
   $('hpText').textContent = P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`;
 
+  if (hurtFaceTimer > 0) hurtFaceTimer -= dt;
+  const expr = (hpPct < 35 || hurtFaceTimer > 0)
+    ? `assets/avatar_${S.heroId}_hurt.webp`
+    : ((S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0) ? `assets/avatar_${S.heroId}_fever.webp` : `assets/avatar_${S.heroId}.webp`);
+  if (expr !== curHudExpr) { curHudExpr = expr; $('hudAvatar').src = expr; }
+
   const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.1) * 100));
   const aegisPct = P.aegisTimer > 0 ? (P.aegisTimer / P.aegisMax * 100) : Math.max(0, Math.min(100, (1 - P.aegisCd / P.aegisCdMax) * 100));
   const ultPct = Math.max(0, Math.min(100, (1 - P.ultCd / P.ultCdMax) * 100));
@@ -894,12 +934,10 @@ function render(S, dt) {
 
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#050712'; ctx.fillRect(0, 0, W, H);
-  // 视差星空
   for (const s of stars) {
     const x = ((s.x - cam.x * s.z) % W + W) % W, y = ((s.y - cam.y * s.z) % H + H) % H;
     ctx.fillStyle = `rgba(175,198,255,${s.z * 1.1})`; ctx.fillRect(x, y, s.s, s.s);
   }
-  // 霓虹网格
   ctx.lineWidth = 1;
   for (const [sp0, a] of [[64, 0.05], [320, 0.13]]) {
     const sp = sp0 * Z;
@@ -913,10 +951,10 @@ function render(S, dt) {
   const hw = W / 2 / Z, hh = H / 2 / Z;
   const vis = (x, y, m) => x > cam.x - hw - m && x < cam.x + hw + m && y > cam.y - hh - m && y < cam.y + hh + m;
 
-  // 雫：紫霄万雷阵结界
+  // 鲸鱼娘：深海思维链风暴结界
   if (P.sanctuaryTimer > 0) {
     ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(S.time * 0.7);
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)'; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(0, 0, 230, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([12, 10]);
     ctx.beginPath(); ctx.arc(0, 0, 195, 0, Math.PI * 2); ctx.stroke();
@@ -963,7 +1001,7 @@ function render(S, dt) {
     if (g.v >= 100) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke(); }
   }
 
-  // 星陨打击预警与爆炸
+  // 星陨打击
   for (const st of S.strikes) {
     if (st.timer > 0) {
       const p = 1 - st.timer / st.max;
@@ -978,11 +1016,11 @@ function render(S, dt) {
     }
   }
 
-  // 芹：天穹轨道炮光束
+  // Gemini娘：星河 Token 激光束
   for (const bm of S.beams) {
     const a = bm.life / bm.max;
     ctx.save(); ctx.translate(bm.x, bm.y); ctx.rotate(bm.a);
-    ctx.fillStyle = `rgba(92, 238, 255, ${a * 0.35})`;
+    ctx.fillStyle = `rgba(192, 132, 252, ${a * 0.35})`;
     ctx.fillRect(0, -bm.w * a, bm.len, bm.w * 2 * a);
     ctx.fillStyle = `rgba(255, 255, 255, ${a * 0.85})`;
     ctx.fillRect(0, -bm.w * 0.32 * a, bm.len, bm.w * 0.64 * a);
@@ -1005,7 +1043,7 @@ function render(S, dt) {
     const sp = SPR[e.type], half = sp.s / 2;
     const rot = (e.type === 'runner' || e.type === 'charger') ? Math.atan2(P.y - e.y, P.x - e.x) : e.rot;
     ctx.save(); ctx.translate(e.x, e.y);
-    if (e.elite) { ctx.scale(1.28, 1.28); }
+    if (e.elite) ctx.scale(1.28, 1.28);
     ctx.rotate(rot);
     if (e.boss && e.charge > 0) ctx.scale(1.15, 0.9);
     const img = e.flash > 0 ? sp.w : (e.elite ? sp.e : sp.n);
@@ -1046,14 +1084,30 @@ function render(S, dt) {
   ctx.globalCompositeOperation = 'lighter';
   // 敌弹
   for (const b of S.ebullets) { if (vis(b.x, b.y, 20)) ctx.drawImage(glow('#ff3dbb'), b.x - b.r * 2.6, b.y - b.r * 2.6, b.r * 5.2, b.r * 5.2); }
-  // 玩家子弹
+
+  // 角色专属子弹造型（四角星芒 / 代码尖刺 / 鲸鱼气泡）
   for (const b of S.bullets) {
+    if (!vis(b.x, b.y, 24)) continue;
     const col = b.color || Hcfg.color;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022); ctx.stroke();
     ctx.drawImage(glow(col), b.x - 11, b.y - 11, 22, 22);
+    if (b.shape === 'star') {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(S.time * 8);
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -7); ctx.lineTo(2.4, -2.4); ctx.lineTo(7, 0); ctx.lineTo(2.4, 2.4);
+      ctx.lineTo(0, 7); ctx.lineTo(-2.4, 2.4); ctx.lineTo(-7, 0); ctx.lineTo(-2.4, -2.4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else if (b.shape === 'whale') {
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.024, b.y - b.vy * 0.024); ctx.stroke();
+    }
   }
-  // 浮游炮
+
+  // 浮游 Agent
   for (const dr of P.drones) {
     ctx.save(); ctx.translate(dr.x, dr.y); ctx.rotate(dr.a);
     ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 5); ctx.lineTo(-6, -5); ctx.closePath(); ctx.fill();
@@ -1126,33 +1180,33 @@ function render(S, dt) {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 
-  // 战姬玩家本体（二次元头像核心 + 战术光环 + 瞄准翼尖 + 护盾球）
+  // AI 娘本体（动态表情头像核心 + 战术光环 + 瞄准指针 + 护盾球）
   if (S.phase !== 'dead') {
     ctx.drawImage(glow(Hcfg.color), P.x - P.magnet * 0.24, P.y - P.magnet * 0.24, P.magnet * 0.48, P.magnet * 0.48);
     ctx.save(); ctx.translate(P.x, P.y);
     ctx.globalAlpha = P.iframes > 0 && Math.floor(performance.now() / 60) % 2 ? 0.35 : 1;
 
-    // 外圈魔法/战术旋转光环
     ctx.save(); ctx.rotate(S.time * 1.8);
     ctx.strokeStyle = Hcfg.color; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
 
-    // 指向目标的霓虹战翼准星
     ctx.save(); ctx.rotate(P.aim);
     ctx.fillStyle = Hcfg.color;
-    ctx.beginPath(); ctx.moveTo(31, 0); ctx.lineTo(20, 6); ctx.lineTo(23, 0); ctx.lineTo(20, -6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(21, 6); ctx.lineTo(24, 0); ctx.lineTo(21, -6); ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    // 圆形战姬头像徽章
-    const av = AVATAR_IMGS[S.heroId];
+    const avSet = AVATAR_IMGS[S.heroId];
+    const hpLow = P.hp / P.maxHp < 0.35 || hurtFaceTimer > 0;
+    const isFever = S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0;
+    const av = avSet ? (hpLow ? avSet.hurt : (isFever ? avSet.fever : avSet.normal)) : null;
     if (av && av.complete && av.naturalWidth > 0) {
       ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(av, -17, -17, 34, 34);
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(av, -18, -18, 36, 36);
       ctx.restore();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
     } else {
       ctx.fillStyle = Hcfg.color; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
     }
@@ -1160,7 +1214,7 @@ function render(S, dt) {
     if (P.shield > 0) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 2.5;
       ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-      ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore(); ctx.globalAlpha = 1;
   }
@@ -1176,7 +1230,6 @@ function render(S, dt) {
 
   if (flash > 0) { flash -= dt; ctx.fillStyle = `rgba(255,40,80,${Math.max(0, flash) * 0.45})`; ctx.fillRect(0, 0, W, H); }
 
-  // BOSS 指示箭头
   if (S.boss && !S.boss.dead && !vis(S.boss.x, S.boss.y, 0)) {
     const a = Math.atan2(S.boss.y - cam.y, S.boss.x - cam.x), rx = W / 2 - 42, ry = H / 2 - 42;
     const t = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6));
@@ -1185,7 +1238,6 @@ function render(S, dt) {
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, 11); ctx.lineTo(-10, -11); ctx.fill(); ctx.restore();
   }
 
-  // 战中 BOSS 血条与触屏虚拟摇杆
   if (mode === 'play') {
     if (S.boss && !S.boss.dead) {
       const bw = Math.min(540, W - 70), bx = (W - bw) / 2, by = H - SAFE.b - (IS_TOUCH ? 202 : 38), b = S.boss;

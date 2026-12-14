@@ -1,4 +1,4 @@
-/* NEON SURVIVOR: VALKYRIE PROTOCOL — 纯逻辑引擎（无 DOM 依赖，可在浏览器与 Node 中运行，可确定性复现） */
+/* NEON SURVIVOR: AI-CHAN SURVIVOR — 纯逻辑引擎（无 DOM 依赖，可在浏览器与 Node 中运行，可确定性复现） */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NeonEngine = factory();
@@ -14,43 +14,48 @@
     };
   }
 
+  const HERO_ALIASES = { seri: 'gemini', hine: 'gpt', shizuku: 'deepseek' };
+
   const HEROES = {
-    seri: {
-      id: 'seri', name: '白银游侠 · 芹', shortName: '芹', en: 'SERI', codename: 'SILVER RANGER',
-      title: '第七苍穹机动部队 · 首席狙击手',
-      color: '#5ceeff', accent2: '#38bdf8',
-      weapon: '穿甲电磁步枪', passiveName: '战术锁定', passiveDesc: '冲刺后 1.5 秒内射速 +35%，天生穿甲 2 名敌人',
-      ultName: '天穹轨道炮', ultDesc: '释放贯穿全屏的高能轨道炮并齐射 18 枚追踪等离子飞弹',
+    gemini: {
+      id: 'gemini', name: 'Gemini 娘 · 四角星猫娘', shortName: 'Gemini娘', en: 'GEMINI', codename: '429 STAR CATGIRL',
+      title: 'Google 多模态星芒看板娘 · 哈基米',
+      color: '#c084fc', accent2: '#f472b6', bulletShape: 'star',
+      weapon: '多模态四角星芒', passiveName: '百万上下文手提包',
+      passiveDesc: '拾取范围 +25%，冲刺切换 Flash 高速推理（1.5 秒内射速 +35%），天生穿甲 2 名敌人',
+      ultName: '星河 Token 倾泻', ultDesc: '从猫耳包倾泻全屏星芒激光束并齐射 18 枚异色瞳追踪四角星，清空周围弹幕',
       stats: {
         hp: 100, speed: 240, dmg: 14, fireInterval: 0.32, multishot: 1, pierce: 2,
         bulletSpeed: 740, spread: 0.09, bulletLife: 1.15, splashR: 0, critChance: 0.22, critMult: 2.2,
-        ultCdMax: 16, homing: 0, knockMult: 1, dmgTakenMult: 1,
+        magnet: 118, ultCdMax: 16, homing: 0, knockMult: 1, dmgTakenMult: 1, xpGainMult: 1,
       },
       startUpgrades: {},
     },
-    hine: {
-      id: 'hine', name: '绯红重装 · 绯音', shortName: '绯音', en: 'HINE', codename: 'CRIMSON VANGUARD',
-      title: '炽焰突击连 · 重甲破阵手',
-      color: '#ff6b4a', accent2: '#fbbf24',
-      weapon: '爆裂重型霰弹炮', passiveName: '炽热拳铠', passiveDesc: '减伤 15%，弹丸末段爆破溅射；冲刺触发炽热震荡波',
-      ultName: '红莲超新星', ultDesc: '引爆超新星清场破弹，迸发熔岩破片并获得 45 点能量护盾',
+    gpt: {
+      id: 'gpt', name: 'GPT 娘 · 白紫魔龙姬', shortName: 'GPT龙娘', en: 'GPT', codename: 'CODEX DRAGON PRINCESS',
+      title: 'OpenAI 豪门算力白龙娘 · 全栈架构师',
+      color: '#a78bfa', accent2: '#fde047', bulletShape: 'code',
+      weapon: '</> 龙威代码洪流', passiveName: '万亿算力龙鳞',
+      passiveDesc: '龙鳞减伤 15%，代码弹末段触发编译爆破溅射；冲刺释放重构震荡波',
+      ultName: '满血龙息超算编译', ultDesc: '引爆万亿算力超新星清场破弹，迸发 8 道龙威代码枪并获得 45 点龙鳞护盾',
       stats: {
         hp: 135, speed: 215, dmg: 11.5, fireInterval: 0.50, multishot: 5, pierce: 1,
         bulletSpeed: 580, spread: 0.16, bulletLife: 0.72, splashR: 36, critChance: 0.14, critMult: 2.0,
-        ultCdMax: 15, homing: 0, knockMult: 1.85, dmgTakenMult: 0.85,
+        magnet: 95, ultCdMax: 15, homing: 0, knockMult: 1.85, dmgTakenMult: 0.85, xpGainMult: 1,
       },
       startUpgrades: {},
     },
-    shizuku: {
-      id: 'shizuku', name: '紫电符师 · 雫', shortName: '雫', en: 'SHIZUKU', codename: 'VIOLET ARCANIST',
-      title: '霓虹秘术局 · 符阵首席执行官',
-      color: '#c084fc', accent2: '#818cf8',
-      weapon: '追踪爆裂灵符阵', passiveName: '雷鸣结界', passiveDesc: '灵符命中附带范围爆裂，初始自带环绕光刃与高概率连锁闪电',
-      ultName: '紫霄万雷阵', ultDesc: '展开 4.5 秒追随雷阵，减速敌人、湮灭弹幕并降下天雷轰击',
+    deepseek: {
+      id: 'deepseek', name: 'DeepSeek 娘 · 蓝色大肥鱼', shortName: '鲸鱼娘', en: 'DEEPSEEK', codename: 'BLUE WHALE MAID R1',
+      title: '开源摸鱼天才女仆 · 干饭大肥鱼',
+      color: '#38bdf8', accent2: '#7dd3fc', bulletShape: 'whale',
+      weapon: 'R1 深度思考气泡', passiveName: '开源性价比之王',
+      passiveDesc: '经验获取效率 +15%，气泡命中范围炸裂，初始自带小肥鱼光刃与高概率思维链闪电',
+      ultName: '深海思维链风暴', ultDesc: '展开 4.5 秒追随深海漩涡阵，减速敌群、吞噬弹幕并降下高频推理落雷',
       stats: {
-        hp: 95, speed: 230, dmg: 12.5, fireInterval: 0.38, multishot: 2, pierce: 0,
+        hp: 100, speed: 232, dmg: 12.5, fireInterval: 0.38, multishot: 2, pierce: 0,
         bulletSpeed: 520, spread: 0.18, bulletLife: 1.3, splashR: 44, critChance: 0.16, critMult: 2.0,
-        ultCdMax: 17, homing: 4.5, knockMult: 1, dmgTakenMult: 1,
+        magnet: 98, ultCdMax: 17, homing: 4.5, knockMult: 1, dmgTakenMult: 1, xpGainMult: 1.15,
       },
       startUpgrades: { chain: 1, orbit: 1 },
     },
@@ -79,12 +84,12 @@
     { id: 'orbit',  icon: '❂', name: '环绕光刃', desc: '增加一把高频高伤旋转光刃',            max: 6, apply: p => { p.orbitCount++; } },
     { id: 'nova',   icon: '✺', name: '脉冲新星', desc: '周期释放冲击波，叠加缩短冷却',        max: 5, apply: p => { p.novaLevel++; p.novaCd = Math.min(p.novaCd, 0.5); } },
     { id: 'regen',  icon: '✚', name: '自修复',   desc: '每秒回复 1 点生命',                  max: 5, apply: p => { p.regen += 1; } },
-    { id: 'chain',  icon: 'ϟ', name: '链式闪电', desc: '命中高概率弹射高伤闪电 (+1 跳)',      max: 4, apply: p => { p.chain++; } },
-    { id: 'drone',  icon: '❖', name: '浮游炮单元', desc: '召唤穿透追踪射击的浮游僚机',        max: 4, apply: p => { p.droneCount++; } },
+    { id: 'chain',  icon: 'ϟ', name: '思维链闪电', desc: '命中高概率弹射高伤闪电 (+1 跳)',    max: 4, apply: p => { p.chain++; } },
+    { id: 'drone',  icon: '❖', name: '浮游 Agent', desc: '召唤穿透追踪射击的迷你僚机',        max: 4, apply: p => { p.droneCount++; } },
     { id: 'shield', icon: '◈', name: '力场护盾', desc: '护盾 +30，3.5 秒脱战再生，破盾震退敌群', max: 4, apply: p => { p.maxShield += 30; p.shield = Math.min(Math.max(p.maxShield, p.shield), p.shield + 30); } },
     { id: 'aegis',  icon: '⛨', name: '反击圣盾', desc: '召唤旋转圣盾护板反弹弹幕并强化【E 棱镜护盾】', max: 5, apply: p => { p.aegisLevel++; p.aegisCdMax = Math.max(5.2, p.aegisCdMax - 0.7); p.maxShield += 15; p.shield = Math.min(Math.max(p.maxShield, p.shield), p.shield + 15); } },
     { id: 'crit',   icon: '✧', name: '弱点解析', desc: '暴击率 +10%，暴击伤害 +25%',        max: 4, apply: p => { p.critChance += 0.10; p.critMult += 0.25; } },
-    { id: 'meteor', icon: '☄', name: '星陨打击', desc: '周期在敌群上空召唤大范围轨道星陨轰炸', max: 5, apply: p => { p.meteorLevel++; p.meteorCd = Math.min(p.meteorCd, 0.6); } },
+    { id: 'meteor', icon: '☄', name: '算力星陨', desc: '周期在敌群上空召唤大范围轨道轰炸',   max: 5, apply: p => { p.meteorLevel++; p.meteorCd = Math.min(p.meteorCd, 0.6); } },
   ];
 
   const EVOLUTIONS = [
@@ -96,7 +101,7 @@
     },
     {
       id: 'evo_storm', icon: '⚡', name: '雷神裁决', rarity: 'evo',
-      desc: '【觉醒武装】链式闪电 +2 跳、触发率 +25%，每 5 击降下雷暴',
+      desc: '【觉醒武装】思维链闪电 +2 跳、触发率 +25%，每 5 击降下雷暴',
       req: { chain: 3, rate: 3 },
       apply: p => { p.evoStorm = true; p.chain += 2; },
     },
@@ -132,7 +137,7 @@
   }
 
   const HEAL_UPGRADE = {
-    id: 'heal', icon: '✚', name: '应急维修',
+    id: 'heal', icon: '✚', name: '白米饭加餐',
     desc: '回复 50% 生命与护盾，全武器伤害 +12%', max: Infinity,
     apply: p => {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5);
@@ -148,7 +153,7 @@
       apply: p => { p.dmg *= 1.18; },
     },
     {
-      id: 'overclock_haste', icon: '⚡', name: '超限急速', rarity: 'overclock', rarityTag: '超限', max: Infinity,
+      id: 'overclock_haste', icon: '⚡', name: '超限急速', rarity: 'overclock', max: Infinity,
       desc: '【超限突破】射速 +12%，护盾与终极技冷却缩短 8%',
       apply: p => { p.fireInterval *= 0.89; p.ultCdMax *= 0.92; p.aegisCdMax *= 0.92; },
     },
@@ -165,13 +170,19 @@
     return Math.floor(1010 + (lv - 30) * 58 + Math.pow(lv - 30, 1.22) * 10);
   }
 
+  function resolveHeroId(raw) {
+    if (HEROES[raw]) return raw;
+    if (HERO_ALIASES[raw]) return HERO_ALIASES[raw];
+    return 'gemini';
+  }
+
   function createGame(opts) {
     opts = opts || {};
     const seed = opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
     const rand = mulberry32(seed);
     const rr = (a, b) => a + (b - a) * rand();
     const spawnRadius = opts.spawnRadius || 760;
-    const heroId = HEROES[opts.heroId] ? opts.heroId : 'seri';
+    const heroId = resolveHeroId(opts.heroId);
     const H = HEROES[heroId];
     const HS = H.stats;
 
@@ -189,8 +200,8 @@
         multishot: HS.multishot, pierce: HS.pierce, bulletSpeed: HS.bulletSpeed,
         spread: HS.spread, bulletLife: HS.bulletLife, splashR: HS.splashR, homing: HS.homing,
         critChance: HS.critChance, critMult: HS.critMult,
-        knockMult: HS.knockMult, dmgTakenMult: HS.dmgTakenMult,
-        magnet: 95, orbitCount: H.startUpgrades.orbit || 0, orbitAngle: 0, blades: [],
+        knockMult: HS.knockMult, dmgTakenMult: HS.dmgTakenMult, xpGainMult: HS.xpGainMult || 1,
+        magnet: HS.magnet || 95, orbitCount: H.startUpgrades.orbit || 0, orbitAngle: 0, blades: [],
         novaLevel: 0, novaCd: 0, regen: 0, chain: H.startUpgrades.chain || 0,
         droneCount: 0, droneCd: 0, drones: [],
         meteorLevel: 0, meteorCd: 0,
@@ -411,7 +422,7 @@
     }
     function chainLightning(from, jumps) {
       const hit = new Set([from.id]);
-      const radius = (S.heroId === 'shizuku' ? 245 : 210) + (P.evoStorm ? 55 : 0);
+      const radius = (S.heroId === 'deepseek' ? 245 : 210) + (P.evoStorm ? 55 : 0);
       const jumpDmg = effDmg() * (0.9 + P.chain * 0.1);
       let cur = from;
       for (let j = 0; j < jumps; j++) {
@@ -424,7 +435,7 @@
         }
         if (!best) break;
         hit.add(best.id);
-        S.bolts.push({ x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, life: 0.18, seed: rand(), color: '#c084fc' });
+        S.bolts.push({ x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, life: 0.18, seed: rand(), color: S.heroId === 'deepseek' ? '#38bdf8' : '#c084fc' });
         damage(best, jumpDmg, 0, 0, false);
         cur = best;
       }
@@ -449,7 +460,7 @@
         S.bullets.push({
           x: ox, y: oy, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
           life: 1.1, pierce: 2, homing: 6.0, dmgMult: 1.7 + P.aegisLevel * 0.3, splashR: 0,
-          color: twin ? '#fde047' : '#2dd4bf', reflected: true, hit: [],
+          shape: H.bulletShape, color: twin ? '#fde047' : '#2dd4bf', reflected: true, hit: [],
         });
       }
     }
@@ -469,10 +480,10 @@
       emit('ult', { heroId: S.heroId });
       const baseD = effDmg();
 
-      if (S.heroId === 'seri') {
+      if (S.heroId === 'gemini') {
         const a = P.aim;
         const len = 900, halfW = 46;
-        S.beams.push({ x: P.x, y: P.y, a, len, w: halfW, life: 0.55, max: 0.55, color: '#5ceeff' });
+        S.beams.push({ x: P.x, y: P.y, a, len, w: halfW, life: 0.55, max: 0.55, color: '#c084fc' });
         const cos = Math.cos(a), sin = Math.sin(a);
         for (const e of S.enemies) {
           if (e.dead) continue;
@@ -487,28 +498,30 @@
           const ma = a + (i / 18 - 0.5) * Math.PI * 1.4;
           S.bullets.push({
             x: P.x, y: P.y, vx: Math.cos(ma) * 580, vy: Math.sin(ma) * 580,
-            life: 1.6, pierce: 1, homing: 6.5, dmgMult: 1.8, splashR: 0, color: '#5ceeff', hit: [],
+            life: 1.6, pierce: 1, homing: 6.5, dmgMult: 1.8, splashR: 0,
+            shape: 'star', color: i % 2 === 0 ? '#f472b6' : '#fde047', hit: [],
           });
         }
         S.ebullets = S.ebullets.filter(b => (b.x - P.x) ** 2 + (b.y - P.y) ** 2 > 240 * 240);
-        burst(P.x, P.y, '#5ceeff', 42, 420);
-      } else if (S.heroId === 'hine') {
-        S.novas.push({ x: P.x, y: P.y, r: 10, maxR: 360, dmg: baseD * 8.5, color: '#ff6b4a', hit: new Set() });
+        burst(P.x, P.y, '#c084fc', 42, 420);
+      } else if (S.heroId === 'gpt') {
+        S.novas.push({ x: P.x, y: P.y, r: 10, maxR: 360, dmg: baseD * 8.5, color: '#a78bfa', hit: new Set() });
         for (let i = 0; i < 8; i++) {
           const a = i / 8 * Math.PI * 2 + 0.2;
           S.bullets.push({
             x: P.x, y: P.y, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620,
-            life: 0.9, pierce: 3, homing: 0, dmgMult: 2.5, splashR: 36, color: '#fbbf24', hit: [],
+            life: 0.9, pierce: 3, homing: 0, dmgMult: 2.5, splashR: 36,
+            shape: 'code', color: '#fde047', hit: [],
           });
         }
         S.ebullets = S.ebullets.filter(b => (b.x - P.x) ** 2 + (b.y - P.y) ** 2 > 340 * 340);
         P.shield = Math.min(Math.max(P.maxShield, P.maxHp * 0.6), P.shield + 45);
-        burst(P.x, P.y, '#ff6b4a', 54, 460);
-      } else if (S.heroId === 'shizuku') {
+        burst(P.x, P.y, '#a78bfa', 54, 460);
+      } else if (S.heroId === 'deepseek') {
         P.sanctuaryTimer = 4.5;
         P.sanctuaryTick = 0;
         S.ebullets = S.ebullets.filter(b => (b.x - P.x) ** 2 + (b.y - P.y) ** 2 > 230 * 230);
-        burst(P.x, P.y, '#c084fc', 48, 380);
+        burst(P.x, P.y, '#38bdf8', 48, 380);
       }
     }
     function evoEligible(ev) {
@@ -584,9 +597,9 @@
 
       if (input.dash && P.dashCd <= 0) {
         P.dashTime = 0.18; P.dashCd = 1.1; P.iframes = Math.max(P.iframes, 0.32);
-        if (S.heroId === 'seri') P.dashBuff = 1.5;
-        if (S.heroId === 'hine') {
-          S.novas.push({ x: P.x, y: P.y, r: 10, maxR: 120, dmg: effDmg() * 2.8, color: '#ff6b4a', hit: new Set() });
+        if (S.heroId === 'gemini') P.dashBuff = 1.5;
+        if (S.heroId === 'gpt') {
+          S.novas.push({ x: P.x, y: P.y, r: 10, maxR: 120, dmg: effDmg() * 2.8, color: '#a78bfa', hit: new Set() });
         }
         emit('dash', {}); burst(P.x, P.y, H.color, 16, 200);
       }
@@ -606,7 +619,7 @@
         P.shield = Math.min(P.maxShield, P.shield + (10 + P.maxShield * 0.18) * dt);
       }
 
-      // 棱镜护盾激活状态（物理斥力 + 灼烧 + 弹幕反弹 + 结束棱镜爆裂）
+      // 棱镜护盾激活状态
       if (P.aegisTimer > 0) {
         P.aegisTimer -= dt;
         const domeR = 56 + (P.evoAegis ? 12 : 0);
@@ -646,7 +659,7 @@
         }
       }
 
-      // 炽天圣盾觉醒：每 3.0s 脉冲
+      // 炽天圣盾觉醒脉冲
       if (P.evoAegis) {
         P.evoAegisPulseCd -= dt;
         if (P.evoAegisPulseCd <= 0) {
@@ -656,7 +669,7 @@
         }
       }
 
-      // 雫：紫霄万雷阵结界
+      // 鲸鱼娘：深海思维链风暴
       if (P.sanctuaryTimer > 0) {
         P.sanctuaryTimer = Math.max(0, P.sanctuaryTimer - dt);
         P.sanctuaryTick -= dt;
@@ -667,7 +680,7 @@
           for (const e of S.enemies) {
             if (e.dead) continue;
             if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 235 * 235) {
-              S.bolts.push({ x1: e.x + rr(-18, 18), y1: e.y - 260, x2: e.x, y2: e.y, life: 0.22, seed: rand(), color: '#c084fc' });
+              S.bolts.push({ x1: e.x + rr(-18, 18), y1: e.y - 260, x2: e.x, y2: e.y, life: 0.22, seed: rand(), color: '#38bdf8' });
               damage(e, effDmg() * 2.4, 0, 0, true);
               if (++hits >= 2) break;
             }
@@ -676,7 +689,7 @@
         }
       }
 
-      // 生成敌人（常规生成控制上限在 SPAWN_CAP=260，防止后期纯怪海刮痧）
+      // 生成敌人
       const rate = Math.min(1.25 + S.time * 0.028, 11.5);
       S.spawnAcc += rate * dt;
       while (S.spawnAcc >= 1) {
@@ -829,19 +842,20 @@
         const n = P.multishot, spread = P.spread;
         for (let i = 0; i < n; i++) {
           const a = P.aim + (i - (n - 1) / 2) * spread;
+          const col = S.heroId === 'gemini' ? ((P.shotCount + i) % 2 === 0 ? '#f472b6' : '#fde047') : H.color;
           S.bullets.push({
             x: P.x, y: P.y, vx: Math.cos(a) * P.bulletSpeed, vy: Math.sin(a) * P.bulletSpeed,
             life: P.bulletLife, pierce: P.pierce, homing: P.homing, dmgMult: 1, splashR: P.splashR,
-            color: H.color, hit: [],
+            shape: H.bulletShape, color: col, hit: [],
           });
         }
         if (P.evoStorm && P.shotCount % 5 === 0) {
-          S.strikes.push({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: effDmg() * 1.9, color: '#c084fc', done: false });
+          S.strikes.push({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: effDmg() * 1.9, color: H.color, done: false });
         }
         emit('shoot', {});
       }
 
-      // 浮游炮单元
+      // 浮游 Agent 单元
       P.drones.length = 0;
       if (P.droneCount > 0) {
         P.droneCd -= dt * rateMult;
@@ -857,7 +871,7 @@
           const a = Math.atan2(dtgt.y - d0.y, dtgt.x - d0.x);
           S.bullets.push({
             x: d0.x, y: d0.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720,
-            life: 0.9, pierce: 1, homing: 3.5, dmgMult: 0.78, splashR: 0, color: '#a5f3fc', hit: [],
+            life: 0.9, pierce: 1, homing: 3.5, dmgMult: 0.78, splashR: 0, shape: H.bulletShape, color: '#a5f3fc', hit: [],
           });
         }
       }
@@ -888,11 +902,11 @@
             const crit = rand() < P.critChance;
             const dmgAmt = baseDmg * (b.dmgMult || 1) * (crit ? P.critMult : 1);
             damage(e, dmgAmt, b.vx * 0.12, b.vy * 0.12, crit);
-            const zapChance = (S.heroId === 'shizuku' ? 0.52 : 0.36) + (P.evoStorm ? 0.25 : 0);
+            const zapChance = (S.heroId === 'deepseek' ? 0.52 : 0.36) + (P.evoStorm ? 0.25 : 0);
             if (P.chain > 0 && rand() < zapChance) chainLightning(e, P.chain + 2);
             const isFinal = b.pierce-- <= 0;
-            if (b.splashR > 0 && (isFinal || S.heroId === 'shizuku')) {
-              const sMult = S.heroId === 'shizuku' ? 0.50 : 0.45;
+            if (b.splashR > 0 && (isFinal || S.heroId === 'deepseek')) {
+              const sMult = S.heroId === 'deepseek' ? 0.50 : 0.45;
               burst(b.x, b.y, b.color || H.color, 5, 130);
               gridQuery(b.x, b.y, b.splashR + 48, tmpSplash);
               for (const se of tmpSplash) {
@@ -934,7 +948,7 @@
         }
       }
 
-      // 旋转圣盾护板（反击圣盾 / 炽天圣盾）
+      // 旋转圣盾护板
       P.aegisPlates.length = 0;
       if (P.aegisLevel > 0 || P.evoAegis) {
         const nPlates = Math.min(4, 1 + Math.floor(P.aegisLevel / 2)) + (P.evoAegis ? 2 : 0);
@@ -999,7 +1013,7 @@
       }
       S.novas = S.novas.filter(n => n.r < n.maxR);
 
-      // 星陨打击
+      // 算力星陨
       if (P.meteorLevel > 0) {
         P.meteorCd -= dt;
         if (P.meteorCd <= 0) {
@@ -1054,20 +1068,20 @@
             emit('heal', {});
           } else if (g.kind === 'magnet_orb') {
             for (const o of S.gems) if (!o.dead && o.kind === 'xp') o.mag = true;
-            floatText(P.x, P.y - 26, '全图磁铁!', '#38bdf8', true);
+            floatText(P.x, P.y - 26, '全图上下文磁吸!', '#38bdf8', true);
             emit('heal', {});
           } else if (g.kind === 'overdrive') {
             P.overdrive = 6.0;
-            floatText(P.x, P.y - 26, '超频暴走!', '#ffd166', true);
+            floatText(P.x, P.y - 26, 'Token 超频暴走!', '#ffd166', true);
             emit('heal', {});
           } else if (g.kind === 'chest') {
             P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.2);
             S.score += 500;
             chestTrigger = true;
-            floatText(P.x, P.y - 28, '补给空投 +500', '#ffd166', true);
+            floatText(P.x, P.y - 28, '神秘空投 +500', '#ffd166', true);
             emit('chest', {});
           } else {
-            S.xp += g.v; emit('pickup', { v: g.v });
+            S.xp += g.v * P.xpGainMult; emit('pickup', { v: g.v });
           }
         }
       }
@@ -1127,7 +1141,7 @@
     return { state: S, update, choose, reroll, rand };
   }
 
-  // 演示 / 测试用自动驾驶：势场避障 + 拾取经验 + 棱镜护盾 + 终极技
+  // 演示 / 测试用自动驾驶
   function autopilot(S) {
     const P = S.player;
     let fx = 0, fy = 0, danger = false;

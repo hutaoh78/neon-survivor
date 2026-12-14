@@ -18,7 +18,11 @@ function checkInvariants(S, tag) {
   return null;
 }
 
-// 1. All 3 heroines 300s simulation + determinism
+// 1. All 3 AI-Chans 300s simulation + determinism + legacy alias fallback
+if (createGame({ heroId: 'seri' }).state.heroId !== 'gemini') fail('legacy alias seri -> gemini failed');
+if (createGame({ heroId: 'hine' }).state.heroId !== 'gpt') fail('legacy alias hine -> gpt failed');
+if (createGame({ heroId: 'shizuku' }).state.heroId !== 'deepseek') fail('legacy alias shizuku -> deepseek failed');
+
 for (const heroId of Object.keys(HEROES)) {
   const runOnce = () => {
     const g = createGame({ seed: 2026, heroId });
@@ -50,7 +54,7 @@ for (const heroId of Object.keys(HEROES)) {
 
 // 2. Late-game XP wall eliminated (600s >= Lv 38)
 {
-  const g = createGame({ seed: 777, heroId: 'seri' });
+  const g = createGame({ seed: 777, heroId: 'gemini' });
   const S = g.state;
   let frames = 0;
   while (S.phase !== 'dead' && S.time < 600 && frames < 600 * 60 + 5000) {
@@ -66,7 +70,7 @@ for (const heroId of Object.keys(HEROES)) {
 
 // 3. Non-Nova viability (240s skipping 'nova', >= 800 kills and survives)
 {
-  const g = createGame({ seed: 888, heroId: 'seri' });
+  const g = createGame({ seed: 888, heroId: 'gemini' });
   const S = g.state;
   let frames = 0;
   while (S.phase !== 'dead' && S.time < 240 && frames < 240 * 60 + 5000) {
@@ -84,23 +88,23 @@ for (const heroId of Object.keys(HEROES)) {
 
 // 4. Hero Ultimate specifics
 {
-  const gSeri = createGame({ seed: 11, heroId: 'seri' });
-  gSeri.state.player.ultCd = 0;
-  gSeri.update(DT, { mx: 0, my: 0, ult: true });
-  if (!gSeri.state.events.some(e => e.type === 'ult')) fail('seri ult event missing');
-  if (gSeri.state.beams.length < 1 || gSeri.state.bullets.length < 18) fail('seri ult missing beam or homing missiles');
-  if (gSeri.state.player.ultCd <= 0) fail('seri ultCd did not reset');
+  const gGem = createGame({ seed: 11, heroId: 'gemini' });
+  gGem.state.player.ultCd = 0;
+  gGem.update(DT, { mx: 0, my: 0, ult: true });
+  if (!gGem.state.events.some(e => e.type === 'ult')) fail('gemini ult event missing');
+  if (gGem.state.beams.length < 1 || gGem.state.bullets.length < 18) fail('gemini ult missing beam or homing missiles');
+  if (gGem.state.player.ultCd <= 0) fail('gemini ultCd did not reset');
 
-  const gHine = createGame({ seed: 12, heroId: 'hine' });
-  gHine.state.player.ultCd = 0;
-  gHine.update(DT, { mx: 0, my: 0, ult: true });
-  if (gHine.state.player.shield < 40) fail(`hine ult shield expected >=40, got ${gHine.state.player.shield}`);
-  if (gHine.state.novas.length < 1) fail('hine ult nova missing');
+  const gGpt = createGame({ seed: 12, heroId: 'gpt' });
+  gGpt.state.player.ultCd = 0;
+  gGpt.update(DT, { mx: 0, my: 0, ult: true });
+  if (gGpt.state.player.shield < 40) fail(`gpt ult shield expected >=40, got ${gGpt.state.player.shield}`);
+  if (gGpt.state.novas.length < 1) fail('gpt ult nova missing');
 
-  const gShi = createGame({ seed: 13, heroId: 'shizuku' });
-  gShi.state.player.ultCd = 0;
-  gShi.update(DT, { mx: 0, my: 0, ult: true });
-  if (gShi.state.player.sanctuaryTimer < 4) fail('shizuku ult sanctuaryTimer not activated');
+  const gDs = createGame({ seed: 13, heroId: 'deepseek' });
+  gDs.state.player.ultCd = 0;
+  gDs.update(DT, { mx: 0, my: 0, ult: true });
+  if (gDs.state.player.sanctuaryTimer < 4) fail('deepseek ult sanctuaryTimer not activated');
 }
 
 // 5. Active Shield Skill (input.shield = true) + reflect + expiry burst
