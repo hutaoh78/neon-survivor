@@ -39,11 +39,13 @@
       </div>
       <div class="sub-bars">
         <div class="mini-bar"><div id="dashBarFill"></div></div>
+        <div class="mini-bar"><div id="aegisBarFill"></div></div>
         <div class="mini-bar"><div id="ultBarFill"></div></div>
       </div>
       <div class="hud-subtxt">
         <span id="hudKills">击杀 0</span>
-        <span id="hudUltState">Q 终极技 40%</span>
+        <span id="hudAegisState">[E] 护盾就绪</span>
+        <span id="hudUltState">[Q] 40%</span>
       </div>
     </div>
   </div>
@@ -74,6 +76,7 @@
 <!-- 触屏操作按钮 -->
 <div id="touchUI">
   <div id="btnUlt" class="ring-btn"><span>终极技<small id="ultPct">READY</small></span></div>
+  <div id="btnShield" class="ring-btn"><span>护盾<small id="shieldPct">READY</small></span></div>
   <div id="btnDash" class="ring-btn"><span>冲刺<small>DASH</small></span></div>
 </div>
 
@@ -109,8 +112,8 @@
       </div>
 
       <div class="title-foot">
-        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>Q</kbd>终极技 · <kbd>1-3</kbd>选牌</span>
-        <span class="touch-only">拖动任意位置移动 · 右下角按钮冲刺与释放终极技</span>
+        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>终极技 · <kbd>1-3</kbd>选牌</span>
+        <span class="touch-only">拖动任意位置移动 · 右下角控制冲刺、护盾与终极技</span>
         <span>最高记录 <b id="bestT">0</b></span>
       </div>
     </div>
@@ -326,6 +329,8 @@ const AudioSys = {
       case 'reroll': if (this.ok('rr', 120)) this.tone(740, 0.15, 'triangle', 0.09, 1180); break;
       case 'hurt':   if (this.ok('hurt', 120)) { this.tone(160, 0.25, 'sawtooth', 0.16, 50); this.noise(0.2, 0.15, 600); } break;
       case 'dash':   if (this.ok('dash', 100)) this.noise(0.18, 0.12, 3000, null, null, 'bandpass'); break;
+      case 'aegis':  if (this.ok('aegis', 150)) [587, 880, 1175].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.11, f * 1.15, null, this.ctx.currentTime + i * 0.04)); break;
+      case 'aegisBurst': if (this.ok('ab', 180)) { this.tone(360, 0.42, 'sine', 0.16, 75); this.noise(0.25, 0.14, 4200, null, null, 'highpass'); } break;
       case 'ult':    if (this.ok('ult', 400)) { [440, 554, 659, 880, 1108].forEach((f, i) => this.tone(f, 0.45, 'sawtooth', 0.1, 0, null, this.ctx.currentTime + i * 0.05)); this.noise(0.4, 0.2, 2400); } break;
       case 'nova':   if (this.ok('nova', 200)) this.tone(220, 0.45, 'sine', 0.15, 55); break;
       case 'zap':    if (this.ok('zap', 80)) this.noise(0.08, 0.08, 6000, null, null, 'highpass'); break;
@@ -480,11 +485,12 @@ $('standeeStage').onclick = () => {
 
 /* ================= 输入 ================= */
 const keys = {};
-let dashReq = false, ultReq = false, touch = null;
+let dashReq = false, shieldReq = false, ultReq = false, touch = null;
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'ShiftLeft') { dashReq = true; if (mode === 'play') e.preventDefault(); }
-  if (e.code === 'KeyQ' || e.code === 'KeyE') { ultReq = true; }
+  if (e.code === 'KeyE') { shieldReq = true; }
+  if (e.code === 'KeyQ') { ultReq = true; }
   if (e.code === 'Enter' && mode === 'title') startGame();
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
@@ -518,10 +524,15 @@ cv.addEventListener('touchmove', e => {
 const endTouch = e => { for (const t of e.changedTouches) if (touch && t.identifier === touch.id) touch = null; };
 cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
 addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  if (e.button === 2 && mode === 'play' && game.state.phase === 'play') { shieldReq = true; }
+});
 
-const btnDash = $('btnDash'), btnUlt = $('btnUlt');
+const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
 btnDash.addEventListener('touchstart', e => { e.preventDefault(); dashReq = true; }, { passive: false });
 btnDash.addEventListener('mousedown', () => { dashReq = true; });
+btnShield.addEventListener('touchstart', e => { e.preventDefault(); shieldReq = true; }, { passive: false });
+btnShield.addEventListener('mousedown', () => { shieldReq = true; });
 btnUlt.addEventListener('touchstart', e => { e.preventDefault(); ultReq = true; }, { passive: false });
 btnUlt.addEventListener('mousedown', () => { ultReq = true; });
 
@@ -542,8 +553,9 @@ function readInput() {
     if (d > 8) { const k = Math.min(d, 60) / 60; mx = dx / d * k; my = dy / d * k; }
   }
   const dash = dashReq; dashReq = false;
+  const shield = shieldReq; shieldReq = false;
   const ult = ultReq; ultReq = false;
-  return { mx, my, dash, ult };
+  return { mx, my, dash, shield, ult };
 }
 
 /* ================= 状态机 & 战术演出 ================= */
@@ -672,7 +684,7 @@ function renderCards() {
   $('cards').innerHTML = S.choices.map((c, i) => `
     <div class="card ${c.rarity || ''}" data-i="${i}">
       <span class="hk">[${i + 1}]</span>
-      <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level)}</span>
+      <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level))}</span>
       <div class="ic">${c.icon}</div>
       <div class="nm">${c.name}</div>
       <div class="ds">${c.desc}</div>
@@ -810,6 +822,11 @@ function loop(now) {
   if (tOn) {
     const dp = Math.max(0, Math.min(1, 1 - S.player.dashCd / 1.1));
     btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
+    const sp = S.player.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - S.player.aegisCd / S.player.aegisCdMax));
+    btnShield.style.setProperty('--p', sp.toFixed(3));
+    btnShield.classList.toggle('ready', sp >= 1 && S.player.aegisTimer <= 0);
+    btnShield.classList.toggle('active', S.player.aegisTimer > 0);
+    $('shieldPct').textContent = S.player.aegisTimer > 0 ? `${S.player.aegisTimer.toFixed(1)}s` : (sp >= 1 ? 'READY' : Math.floor(sp * 100) + '%');
     const up = Math.max(0, Math.min(1, 1 - S.player.ultCd / S.player.ultCdMax));
     btnUlt.style.setProperty('--p', up.toFixed(3)); btnUlt.classList.toggle('ready', up >= 1);
     $('ultPct').textContent = up >= 1 ? 'READY' : Math.floor(up * 100) + '%';
@@ -837,13 +854,19 @@ function updateAnimeHud(S, dt) {
   $('hpText').textContent = P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`;
 
   const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.1) * 100));
+  const aegisPct = P.aegisTimer > 0 ? (P.aegisTimer / P.aegisMax * 100) : Math.max(0, Math.min(100, (1 - P.aegisCd / P.aegisCdMax) * 100));
   const ultPct = Math.max(0, Math.min(100, (1 - P.ultCd / P.ultCdMax) * 100));
   $('dashBarFill').style.width = `${dashPct.toFixed(1)}%`;
+  $('aegisBarFill').style.width = `${aegisPct.toFixed(1)}%`;
+  $('aegisBarFill').classList.toggle('active', P.aegisTimer > 0);
   $('ultBarFill').style.width = `${ultPct.toFixed(1)}%`;
   $('ultBarFill').classList.toggle('ready', ultPct >= 100);
 
   $('hudKills').textContent = `击杀 ${S.kills}`;
-  $('hudUltState').innerHTML = ultPct >= 100 ? '<span class="ult-ready-tag">★ Q 终极技就绪!</span>' : `终极技 ${Math.floor(ultPct)}%`;
+  $('hudAegisState').innerHTML = P.aegisTimer > 0
+    ? '<span class="aegis-ready-tag">⛨ 棱镜展开</span>'
+    : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
+  $('hudUltState').innerHTML = ultPct >= 100 ? '<span class="ult-ready-tag">★ [Q] 终极技就绪</span>' : `[Q] ${Math.floor(ultPct)}%`;
 
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   $('hudTime').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -933,9 +956,11 @@ function render(S, dt) {
       ctx.fillStyle = '#fff3b0'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('★', g.x, g.y + 1 + bob); continue;
     }
-    const col = g.v >= 25 ? '#ff4dff' : g.v >= 5 ? '#4dd2ff' : '#5dff9a', s = g.v >= 25 ? 9 : g.v >= 5 ? 7 : 5;
+    const col = g.v >= 100 ? '#ffd166' : g.v >= 25 ? '#ff4dff' : g.v >= 5 ? '#4dd2ff' : '#5dff9a';
+    const s = g.v >= 100 ? 11 : g.v >= 25 ? 9 : g.v >= 5 ? 7 : 5;
     ctx.drawImage(glow(col), g.x - s * 2.5, g.y - s * 2.5 + bob, s * 5, s * 5);
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(g.x, g.y - s + bob); ctx.lineTo(g.x + s * 0.7, g.y + bob); ctx.lineTo(g.x, g.y + s + bob); ctx.lineTo(g.x - s * 0.7, g.y + bob); ctx.fill();
+    if (g.v >= 100) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke(); }
   }
 
   // 星陨打击预警与爆炸
@@ -1040,6 +1065,49 @@ function render(S, dt) {
     if (P.evoBlades) ctx.scale(1.3, 1.3);
     ctx.drawImage(bladeSpr, -32, -32); ctx.restore();
   }
+  // 炽天圣盾绝对领域减速圈
+  if (P.evoAegis) {
+    ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(-S.time * 0.9);
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([14, 10]);
+    ctx.beginPath(); ctx.arc(0, 0, 135, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+  // 旋转圣盾护板
+  for (const pl of P.aegisPlates) {
+    ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(pl.a + Math.PI / 2);
+    ctx.fillStyle = P.evoAegis ? 'rgba(253, 224, 71, 0.32)' : 'rgba(45, 212, 191, 0.32)';
+    ctx.strokeStyle = P.evoAegis ? '#fde047' : '#5eead4';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-14, 3); ctx.lineTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(14, 3); ctx.lineTo(7, 6); ctx.lineTo(-7, 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // 激活中的棱镜护盾穹顶
+  if (P.aegisTimer > 0) {
+    const domeR = 56 + (P.evoAegis ? 12 : 0);
+    const ratio = Math.max(0, P.aegisTimer / P.aegisMax);
+    ctx.save(); ctx.translate(P.x, P.y);
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.14)';
+    ctx.beginPath(); ctx.arc(0, 0, domeR, 0, Math.PI * 2); ctx.fill();
+    for (const dir of [1, -1]) {
+      ctx.save(); ctx.rotate(S.time * 2.2 * dir);
+      ctx.strokeStyle = dir > 0 ? '#5eead4' : '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const r2 = dir > 0 ? domeR : domeR * 0.84;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r2, Math.sin(a) * r2);
+        else ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, domeR + 5, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   // 闪电
   for (const bo of S.bolts) {
     ctx.strokeStyle = bo.color || '#a5d8ff';
@@ -1120,7 +1188,7 @@ function render(S, dt) {
   // 战中 BOSS 血条与触屏虚拟摇杆
   if (mode === 'play') {
     if (S.boss && !S.boss.dead) {
-      const bw = Math.min(540, W - 70), bx = (W - bw) / 2, by = H - SAFE.b - (IS_TOUCH ? 148 : 38), b = S.boss;
+      const bw = Math.min(540, W - 70), bx = (W - bw) / 2, by = H - SAFE.b - (IS_TOUCH ? 202 : 38), b = S.boss;
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx, by, bw, 13);
       const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0); bg.addColorStop(0, '#ff006e'); bg.addColorStop(1, '#ffbe0b');
       ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 13);
@@ -1137,9 +1205,9 @@ function render(S, dt) {
       ctx.globalAlpha = 0.55 + 0.3 * Math.sin(performance.now() / 300); ctx.textAlign = 'center'; ctx.font = '14px "Segoe UI", sans-serif'; ctx.fillStyle = '#7df9ff';
       ctx.fillText('按住屏幕任意位置拖动移动', W / 2, H * 0.72); ctx.globalAlpha = 1;
     }
-    if (toastMsg) { toastMsg.t -= dt; ctx.globalAlpha = Math.min(1, toastMsg.t * 2); ctx.textAlign = 'center'; ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(toastMsg.msg, W / 2, H - SAFE.b - (IS_TOUCH ? 172 : 76)); ctx.globalAlpha = 1; if (toastMsg.t <= 0) toastMsg = null; }
-    ctx.textAlign = 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
-    ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, W - 12 - SAFE.r, IS_TOUCH ? SAFE.t + 62 : H - 12);
+    if (toastMsg) { toastMsg.t -= dt; ctx.globalAlpha = Math.min(1, toastMsg.t * 2); ctx.textAlign = 'center'; ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(toastMsg.msg, W / 2, H - SAFE.b - (IS_TOUCH ? 222 : 76)); ctx.globalAlpha = 1; if (toastMsg.t <= 0) toastMsg = null; }
+    ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
+    ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
   }
 }
 
