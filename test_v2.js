@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autoChoose, calcTokens, HEROES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -275,6 +275,67 @@ for (const heroId of Object.keys(HEROES)) {
     fail('exported GAME_MODES / META_SHOP / ACHIEVEMENTS shape unexpected');
   }
   console.log(`v3_features ok: beacons=${S.beaconsDone} mainDmg=${Math.round(S.dmgStats.main)} achSeen=${achSeen} gfKilled=${S2.goldfishKilled}`);
+}
+
+// 13. 2-Player Co-op, Non-blocking Level-Up, Downed/Revive, Bot Ally & Snapshot Sync
+{
+  const g = createGame({ seed: 90, heroId: 'gemini', coop: { p2HeroId: 'gpt', botAlly: true } });
+  const S = g.state;
+  if (!S.coop || S.players.length !== 2 || !S.ally) fail('coop did not initialize 2 players');
+  if (S.player.heroId !== 'gemini' || S.ally.heroId !== 'gpt') fail('coop heroIds mismatch');
+
+  // Non-blocking team level-up
+  S.xp = S.xpNext;
+  g.update(DT, {}, {});
+  if (S.phase !== 'play') fail(`coop levelup froze phase to ${S.phase}`);
+  if (!S.player.pendingChoices || !S.ally.pendingChoices) fail('coop pendingChoices missing');
+  if (!g.chooseFor(0, 0) || !g.chooseFor(1, 0)) fail('coop chooseFor failed');
+
+  // Bot ally runs cleanly without error
+  for (let i = 0; i < 120; i++) {
+    g.update(DT, autopilot(S));
+    if (S.ally.pendingChoices) autoChoose(g, 1);
+    if (S.player.pendingChoices) autoChoose(g, 0);
+  }
+  const err = checkInvariants(S, 'coopBot');
+  if (err) fail(err);
+
+  // Downed + teammate rescue revive
+  S.ally.hp = 1; S.ally.shield = 0; S.ally.iframes = 0;
+  S.enemies.push({ id: 99999, type: 'grunt', x: S.ally.x, y: S.ally.y, r: 20, hp: 50, maxHp: 50, shieldHp: 0, speed: 0, dmg: 99, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 1, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false });
+  S.player.x = S.ally.x + 250; S.player.y = S.ally.y;
+  g.update(DT, {}, {});
+  if (!S.ally.downed) fail('lethal damage did not put ally into downed state');
+  if (S.phase !== 'play') fail('team wiped when only 1 player was downed');
+
+  // Move P1 next to downed P2 for 2.7s -> P2 revives
+  let revived = false;
+  for (let i = 0; i < Math.ceil(2.8 / DT); i++) {
+    S.ally.x = S.player.x + 24; S.ally.y = S.player.y;
+    S.player.iframes = 1;
+    g.update(DT, { mx: 0, my: 0 }, {});
+    if (S.events.some(e => e.type === 'revive')) revived = true;
+  }
+  if (!revived || S.ally.downed || S.ally.hp < S.ally.maxHp * 0.55) {
+    fail(`coop revive failed: revived=${revived} downed=${S.ally.downed} hp=${S.ally.hp}`);
+  }
+
+  // Snapshot serialization -> applySnapshot round-trip
+  const snap = serializeSnapshot(S);
+  const gGuest = createGame({ seed: 90, heroId: 'gemini', coop: { p2HeroId: 'gpt' } });
+  applySnapshot(gGuest.state, snap);
+  if (Math.abs(gGuest.state.time - S.time) > 0.02 || gGuest.state.players.length !== 2 || gGuest.state.enemies.length !== Math.min(S.enemies.length, 220)) {
+    fail('snapshot round-trip mismatch');
+  }
+
+  // Both downed -> game over
+  S.player.hp = 1; S.player.shield = 0; S.player.iframes = 0;
+  S.ally.hp = 1; S.ally.shield = 0; S.ally.iframes = 0;
+  S.enemies.push({ id: 99998, type: 'grunt', x: S.player.x, y: S.player.y, r: 24, hp: 50, maxHp: 50, shieldHp: 0, speed: 0, dmg: 99, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 1, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false });
+  S.enemies.push({ id: 99997, type: 'grunt', x: S.ally.x, y: S.ally.y, r: 24, hp: 50, maxHp: 50, shieldHp: 0, speed: 0, dmg: 99, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 1, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false });
+  g.update(DT, {}, {});
+  if (S.phase !== 'dead') fail('game did not end when both players were downed');
+  console.log(`coop_v4 ok: level=${S.level} revived=${revived} snapEnemies=${gGuest.state.enemies.length}`);
 }
 
 if (failures.length) {

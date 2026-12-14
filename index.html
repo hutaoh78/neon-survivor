@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -56,13 +56,25 @@
     <div id="comboBadge">0 COMBO</div>
   </div>
 
-  <div class="hud-tr">
-    <button id="btnMute" class="icon-pill" title="静音 [M]">🔊</button>
-    <button id="btnPause" class="icon-pill" title="暂停 [P]">❚❚</button>
+  <div id="allyHud">
+    <img id="allyAvatar" src="assets/avatar_gpt.webp" alt="Ally">
+    <div class="ally-meta">
+      <div class="ally-top"><span id="allyName">2P · GPT龙娘</span><span id="allyState">100%</span></div>
+      <div class="ally-bar"><div id="allyHpFill"></div></div>
+    </div>
   </div>
 
   <div id="commBubble"></div>
 </div>
+
+<!-- 右上角独立控制按钮（多指触控优先响应，支持三档音量与暂停） -->
+<div id="topBtns" class="hud-tr">
+  <div id="btnMute" class="icon-pill" role="button" tabindex="0" title="音量切换 [M]">🔊</div>
+  <div id="btnPause" class="icon-pill" role="button" tabindex="0" title="暂停 [P]">❚❚</div>
+</div>
+
+<!-- 联机非阻塞即时升级抽屉 -->
+<div id="coopCards"></div>
 
 <!-- 终极技立绘切入条 -->
 <div id="ultCutin">
@@ -108,6 +120,7 @@
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
+        <button id="coopBtn" class="cyber-btn ghost">🌐 联机合作</button>
         <button id="shopBtn" class="cyber-btn ghost">⚡ 强化工坊 (<span id="tokenBadge">0</span>)</button>
         <button id="galleryBtn" class="cyber-btn ghost">CG & 成就墙</button>
       </div>
@@ -141,6 +154,7 @@
   <h2>战术暂停</h2>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
     <button id="resumeBtn" class="cyber-btn primary">继续作战<span class="desk-only"> · P</span></button>
+    <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
     <button id="quitBtn" class="cyber-btn ghost">返回整备</button>
   </div>
@@ -219,6 +233,61 @@
   </div>
 </div>
 
+<!-- 联机合作大厅 -->
+<div id="coopModal" class="overlay">
+  <div class="coop-panel">
+    <div class="coop-head">
+      <h2>🌐 联机合作大厅 · CO-OP LINK</h2>
+      <button id="closeCoopBtn" class="cyber-btn ghost">返回</button>
+    </div>
+
+    <div class="coop-tabs">
+      <button type="button" class="coop-tab active" data-ctab="host">创建在线房间</button>
+      <button type="button" class="coop-tab" data-ctab="join">加入房间</button>
+      <button type="button" class="coop-tab" data-ctab="local">同屏 / AI 搭档</button>
+    </div>
+
+    <div id="coopPaneHost" class="coop-box">
+      <div class="coop-code-row">
+        <div>
+          <div style="font-size:11px;opacity:.75;margin-bottom:4px;">房间邀请码（0 元 P2P 直连 · 支持同浏览器双标签）</div>
+          <div id="hostCodeDisplay" class="coop-code">-----</div>
+        </div>
+        <div class="coop-row">
+          <button type="button" id="hostCreateBtn" class="cyber-btn ghost">生成新房间</button>
+          <button type="button" id="copyCodeBtn" class="cyber-btn ghost">复制房间码</button>
+          <button type="button" id="copyLinkBtn" class="cyber-btn ghost">复制邀请链接</button>
+        </div>
+      </div>
+      <div id="hostStatus" class="coop-status">点击「生成新房间」创建 5 位联机房间码</div>
+      <div class="coop-row" style="justify-content:space-between;">
+        <span style="font-size:12px;opacity:.82;" id="hostMatchInfo">1P 房主已选：Gemini娘 · 2P 队友：等待连接</span>
+        <button type="button" id="hostStartBtn" class="cyber-btn primary" disabled>开始双人联机</button>
+      </div>
+    </div>
+
+    <div id="coopPaneJoin" class="coop-box" style="display:none;">
+      <div style="font-size:12px;opacity:.82;">选择你的出战 AI 娘（2P）：</div>
+      <div id="coopHeroRow" class="coop-heroes"></div>
+      <div class="coop-row">
+        <input id="joinCodeInput" class="coop-input" maxlength="8" placeholder="输入5位房间码">
+        <button type="button" id="joinRoomBtn" class="cyber-btn primary">连接房间</button>
+      </div>
+      <div id="joinStatus" class="coop-status">输入房主分享的 5 位房间码，或直接打开邀请链接自动连接</div>
+    </div>
+
+    <div id="coopPaneLocal" class="coop-box" style="display:none;">
+      <div style="font-size:12px;opacity:.82;">选择 2P 搭档的 AI 娘：</div>
+      <div id="localHeroRow" class="coop-heroes"></div>
+      <div class="coop-row">
+        <button type="button" id="startBotCoopBtn" class="cyber-btn primary">🤖 带 AI 搭档出击 (2人合作)</button>
+        <button type="button" id="startLocal2pBtn" class="cyber-btn ghost">⌨️ 同屏双人 (1P WASD + 2P 方向键)</button>
+      </div>
+      <div style="font-size:11px;opacity:.75;">支持同屏配合与倒地站在队友旁 2.5 秒救援复活！同屏模式下 2P 按方向键移动，`/` 或 `Enter` 触发护盾与大招。</div>
+    </div>
+  </div>
+</div>
+
 <!-- 全屏看图灯箱 -->
 <div id="lightbox" class="overlay">
   <img id="lbImg" src="" alt="">
@@ -226,11 +295,13 @@
   <button id="lbClose" class="cyber-btn ghost">关闭</button>
 </div>
 
-<script src="engine.js"></script>
+<script src="peerjs.min.js?v=4"></script>
+<script src="net.js?v=4"></script>
+<script src="engine.js?v=4"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autoChoose, calcTokens, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -339,22 +410,36 @@ for (const id of Object.keys(HEROES)) {
   AVATAR_IMGS[id] = { normal: n, hurt: h, fever: f };
 }
 
-/* ================= 音频 ================= */
+/* ================= 音频（支持 100% / 30% 轻音 / 静音 三档切换） ================= */
 const AudioSys = {
-  ctx: null, master: null, music: null, muted: false, last: {}, step: 0, nextT: 0, intensity: 0,
+  ctx: null, master: null, music: null, muted: false, volLevel: Math.min(2, Math.max(0, +(localStorage.getItem('neon_vol') || 0) | 0)),
+  last: {}, step: 0, nextT: 0, intensity: 0,
+  volGain() { return [0.5, 0.14, 0][this.volLevel] ?? 0.5; },
   init() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { this.ctx.resume(); this.applyVol(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     this.ctx = new C();
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.5;
+    this.master = this.ctx.createGain();
     const comp = this.ctx.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(this.ctx.destination);
     this.music = this.ctx.createGain(); this.music.gain.value = 0.30; this.music.connect(this.master);
+    this.applyVol();
     const len = this.ctx.sampleRate * 0.5, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = buf;
     this.nextT = this.ctx.currentTime + 0.1;
     setInterval(() => this.schedule(), 25);
+  },
+  applyVol() {
+    this.muted = this.volLevel === 2;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.volGain(), this.ctx.currentTime, 0.02);
+    }
+  },
+  setVolLevel(lv) {
+    this.volLevel = ((lv % 3) + 3) % 3;
+    localStorage.setItem('neon_vol', String(this.volLevel));
+    this.applyVol();
   },
   ok(name, gap) { if (!this.ctx || this.muted) return false; const t = performance.now(); if (this.last[name] && t - this.last[name] < gap) return false; this.last[name] = t; return true; },
   tone(f, dur, type, vol, f2, dest, t0) {
@@ -570,19 +655,25 @@ $('standeeStage').onclick = () => {
   $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
 };
 
-/* ================= 输入 ================= */
+/* ================= 输入（含多指触控优先路由，确保移动时不遮挡音量与暂停） ================= */
 const keys = {};
 let dashReq = false, shieldReq = false, ultReq = false, touch = null;
+let dashReq2 = false, shieldReq2 = false, ultReq2 = false;
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'ShiftLeft') { dashReq = true; if (mode === 'play') e.preventDefault(); }
-  if (e.code === 'KeyE') { shieldReq = true; }
-  if (e.code === 'KeyQ') { ultReq = true; }
+  if (e.code === 'KeyE') shieldReq = true;
+  if (e.code === 'KeyQ') ultReq = true;
+  if (coopMode === 'local2p' && mode === 'play') {
+    if (e.code === 'ShiftRight') { dashReq2 = true; e.preventDefault(); }
+    if (e.code === 'Slash') { shieldReq2 = true; e.preventDefault(); }
+    if (e.code === 'Enter') { ultReq2 = true; e.preventDefault(); }
+  }
   if (e.code === 'Enter' && mode === 'title') startGame();
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
-  if (mode === 'play' && game.state.phase === 'levelup') {
+  if (mode === 'play' && (game.state.phase === 'levelup' || (game.state.coop && localPlayer().pendingChoices))) {
     if (/^Digit[123]$/.test(e.code)) pick(+e.code.slice(5) - 1);
     if (e.code === 'KeyF') doReroll();
   }
@@ -592,12 +683,68 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 function enableTouchMode() {
   if (!IS_TOUCH) { IS_TOUCH = true; document.body.classList.add('touch'); }
 }
+
+const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
+const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), topBtnsEl = $('topBtns');
+const consumedTouches = new Set();
+const tapDedup = {};
+
+function hitTestEl(el, x, y, pad) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return false;
+  pad = pad || 8;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
+function fireBtnOnce(key, el, fn, fromTouch) {
+  const now = performance.now();
+  if (fromTouch) tapDedup[key + '_t'] = now;
+  else if (now - (tapDedup[key + '_t'] || 0) < 480) return;
+  if (now - (tapDedup[key] || 0) < 220) return;
+  tapDedup[key] = now;
+  if (el) { el.classList.add('tap'); setTimeout(() => el.classList.remove('tap'), 140); }
+  fn();
+}
+
+// 捕获阶段多指路由：即使左手指正在摇杆拖拽，另一根手指点击顶部按钮也能立即拦截并触发
+window.addEventListener('touchstart', e => {
+  if (mode !== 'play') return;
+  enableTouchMode();
+  let intercepted = false;
+  for (const t of e.changedTouches) {
+    const x = t.clientX, y = t.clientY;
+    if (topBtnsEl.classList.contains('show')) {
+      if (hitTestEl(btnPauseEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('pause', btnPauseEl, togglePause, true);
+        intercepted = true; continue;
+      }
+      if (hitTestEl(btnMuteEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('mute', btnMuteEl, toggleMute, true);
+        intercepted = true; continue;
+      }
+    }
+    if (touchUIOn) {
+      if (hitTestEl(btnDash, x, y, 8)) { consumedTouches.add(t.identifier); fireBtnOnce('dash', btnDash, () => { dashReq = true; }, true); intercepted = true; continue; }
+      if (hitTestEl(btnShield, x, y, 8)) { consumedTouches.add(t.identifier); fireBtnOnce('shield', btnShield, () => { shieldReq = true; }, true); intercepted = true; continue; }
+      if (hitTestEl(btnUlt, x, y, 8)) { consumedTouches.add(t.identifier); fireBtnOnce('ult', btnUlt, () => { ultReq = true; }, true); intercepted = true; continue; }
+    }
+  }
+  if (intercepted) { e.preventDefault(); e.stopPropagation(); }
+}, { capture: true, passive: false });
+
+const clearConsumed = e => { for (const t of e.changedTouches) consumedTouches.delete(t.identifier); };
+window.addEventListener('touchend', clearConsumed, true);
+window.addEventListener('touchcancel', clearConsumed, true);
+
 cv.addEventListener('touchstart', e => {
   enableTouchMode();
   e.preventDefault(); AudioSys.init();
   for (const t of e.changedTouches) {
+    if (consumedTouches.has(t.identifier)) continue;
     if (!touch) touch = { id: t.identifier, sx: t.clientX, sy: t.clientY, x: t.clientX, y: t.clientY };
-    else dashReq = true;
+    else if (!touchUIOn) dashReq = true;
   }
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
@@ -615,25 +762,13 @@ cv.addEventListener('mousedown', e => {
   if (e.button === 2 && mode === 'play' && game.state.phase === 'play') { shieldReq = true; }
 });
 
-const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-btnDash.addEventListener('touchstart', e => { e.preventDefault(); dashReq = true; }, { passive: false });
 btnDash.addEventListener('mousedown', () => { dashReq = true; });
-btnShield.addEventListener('touchstart', e => { e.preventDefault(); shieldReq = true; }, { passive: false });
 btnShield.addEventListener('mousedown', () => { shieldReq = true; });
-btnUlt.addEventListener('touchstart', e => { e.preventDefault(); ultReq = true; }, { passive: false });
 btnUlt.addEventListener('mousedown', () => { ultReq = true; });
 
 function bindInstantTap(el, fn) {
-  let lastTouch = 0;
-  el.addEventListener('touchstart', e => {
-    e.preventDefault(); e.stopPropagation();
-    lastTouch = performance.now();
-    fn(e);
-  }, { passive: false });
-  el.addEventListener('click', e => {
-    if (performance.now() - lastTouch < 500) return;
-    fn(e);
-  });
+  const key = el.id || ('el_' + Math.random());
+  el.addEventListener('click', () => fireBtnOnce(key, el, fn, false));
 }
 function bindTap(el, fn) {
   let lastTouch = 0;
@@ -648,18 +783,33 @@ function bindTap(el, fn) {
   });
 }
 
-function toggleMute() {
-  AudioSys.muted = !AudioSys.muted;
-  $('btnMute').textContent = AudioSys.muted ? '🔇' : '🔊';
-  toast(AudioSys.muted ? '🔇 声音已静音' : '🔊 声音已开启');
+function updateVolUI() {
+  const icons = ['🔊', '🔉', '🔇'];
+  const labels = ['🔊 音量：100%', '🔉 音量：30% 轻音', '🔇 音量：已静音'];
+  btnMuteEl.textContent = icons[AudioSys.volLevel] || '🔊';
+  if ($('volPauseBtn')) $('volPauseBtn').textContent = labels[AudioSys.volLevel] || '🔊 音量：100%';
 }
-bindInstantTap($('btnPause'), () => togglePause());
-bindInstantTap($('btnMute'), () => toggleMute());
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') togglePause(); });
+function toggleMute() {
+  AudioSys.init();
+  AudioSys.setVolLevel(AudioSys.volLevel + 1);
+  updateVolUI();
+  const msgs = ['🔊 音量已恢复 100%', '🔉 音乐与音效已调轻 (30%)', '🔇 声音已静音'];
+  toast(msgs[AudioSys.volLevel]);
+}
+AudioSys.applyVol();
+updateVolUI();
+bindInstantTap(btnPauseEl, () => togglePause());
+bindInstantTap(btnMuteEl, () => toggleMute());
+bindTap($('volPauseBtn'), () => toggleMute());
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!coopMode || coopMode === 'bot' || coopMode === 'local2p')) togglePause(); });
 
 function readInput() {
-  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  let my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  let mx = (coopMode === 'local2p'
+    ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)
+    : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0));
+  let my = (coopMode === 'local2p'
+    ? (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)
+    : (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0));
   if (touch) {
     const dx = touch.x - touch.sx, dy = touch.y - touch.sy, d = Math.hypot(dx, dy);
     if (d > 8) { const k = Math.min(d, 60) / 60; mx = dx / d * k; my = dy / d * k; }
@@ -669,24 +819,45 @@ function readInput() {
   const ult = ultReq; ultReq = false;
   return { mx, my, dash, shield, ult };
 }
+function readAllyLocalInput() {
+  const mx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  const my = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  const dash = dashReq2; dashReq2 = false;
+  const shield = shieldReq2; shieldReq2 = false;
+  const ult = ultReq2; ultReq2 = false;
+  return { mx, my, dash, shield, ult };
+}
 
-/* ================= 状态机 & 动态表情演化 ================= */
+/* ================= 状态机 & 联机协作 & 动态表情演化 ================= */
 let mode = 'title', running = false, game = createGame({ seed: 1234, heroId: selectedHero }), cam = { x: 0, y: 0 }, toastMsg = null, flash = 0;
 let best = +(localStorage.getItem('neon_best') || 0);
 $('bestT').textContent = best;
 let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, hurtFaceTimer = 0, curHudExpr = '', touchUIOn = false, levelShownAt = 0;
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+let coopMode = null; // null | 'bot' | 'local2p' | 'host' | 'guest'
+let coopAllyHero = HEROES[selectedHero === 'gemini' ? 'gpt' : 'gemini'] ? (selectedHero === 'gemini' ? 'gpt' : 'gemini') : 'gpt';
+let hostRemoteHero = 'gemini', netSess = null, netPingMs = 0, botTakeover = false;
+let lastSnapAt = 0, lastInpAt = 0, lastCoopChoicesRef = null;
+let remoteAllyInp = { mx: 0, my: 0, dash: false, shield: false, ult: false };
+let pendingNetEvents = [];
 
-function showComm(text) {
-  const hero = HEROES[game.state.heroId];
+function localPlayerIdx() { return coopMode === 'guest' ? 1 : 0; }
+function localPlayer() {
+  const S = game.state;
+  return (S.coop && coopMode === 'guest' && S.ally) ? S.ally : S.player;
+}
+
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+
+function showComm(text, hidOverride) {
+  const hero = HEROES[hidOverride || localPlayer().heroId || game.state.heroId];
   $('commBubble').innerHTML = `<b>${hero.shortName}:</b>${text}`;
   $('commBubble').classList.add('show');
   commTimer = 2.8;
 }
 
-function showCutin() {
-  const hero = HEROES[game.state.heroId];
+function showCutin(hidOverride) {
+  const hero = HEROES[hidOverride || localPlayer().heroId || game.state.heroId];
   $('cutinImg').src = HERO_LORE[hero.id].standees[0];
   $('cutinSub').textContent = `${hero.codename} · 终极协议启动`;
   $('cutinMain').textContent = `「${hero.ultName}」`;
@@ -696,32 +867,56 @@ function showCutin() {
   el.classList.add('go');
 }
 
-function startGame() {
+function launchGame(opts) {
+  opts = opts || {};
   AudioSys.init();
   if (IS_TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement) {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => setTimeout(resize, 200)).catch(() => {});
   }
-  applyTheme(selectedHero);
+  const myHero = opts.heroId || selectedHero;
+  const gMode = opts.gameMode || selectedMode;
+  applyTheme(coopMode === 'guest' ? coopAllyHero : myHero);
   game = createGame({
-    heroId: selectedHero, gameMode: selectedMode, meta: metaLevels,
+    seed: opts.seed,
+    heroId: myHero, gameMode: gMode, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
+    coop: opts.coop || null,
   });
-  const hero = HEROES[selectedHero];
-  curHudExpr = `assets/avatar_${selectedHero}.webp`;
+  const lp = localPlayer();
+  const hero = HEROES[lp.heroId];
+  curHudExpr = `assets/avatar_${lp.heroId}.webp`;
   $('hudAvatar').src = curHudExpr;
   $('lvAvatar').src = curHudExpr;
-  $('hudHeroName').textContent = hero.name;
-  hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0;
-  cam.x = 0; cam.y = 0; mode = 'play'; running = true;
+  $('hudHeroName').textContent = SLabelName(lp);
+  hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0; lastCoopChoicesRef = null;
+  $('coopCards').classList.remove('show');
+  $('coopCards').innerHTML = '';
+  cam.x = lp.x; cam.y = lp.y; mode = 'play'; running = true;
   $('over').classList.remove('clean');
   $('hud').classList.add('show');
+  topBtnsEl.classList.add('show');
   show(null);
-  showComm(HERO_LORE[selectedHero].comms.start);
+  showComm(HERO_LORE[lp.heroId].comms.start, lp.heroId);
+}
+function SLabelName(lp) {
+  const h = HEROES[lp.heroId];
+  return game.state.coop ? `${lp.id}P · ${h.shortName}` : h.name;
+}
+
+function startGame() {
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = null; botTakeover = false;
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels });
 }
 
 function backToTitle() {
   running = false; mode = 'title';
-  $('hud').classList.remove('show');
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = null; botTakeover = false; netPingMs = 0;
+  $('hud').classList.remove('show', 'has-ally');
+  $('allyHud').classList.remove('show', 'down');
+  $('coopCards').classList.remove('show');
+  topBtnsEl.classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
   game = createGame({ seed: 1234, heroId: selectedHero });
@@ -730,21 +925,213 @@ function backToTitle() {
 }
 
 function togglePause() {
+  if (coopMode === 'host' || coopMode === 'guest') {
+    if (mode === 'play') { toast('联机中无法冻结时间，可按 [M] 或 🔊 调音'); return; }
+  }
   if (mode === 'play') { mode = 'pause'; touch = null; show('pause'); }
   else if (mode === 'pause') { mode = 'play'; show(game.state.phase === 'levelup' ? 'levelup' : null); }
 }
 
 function pick(i) {
+  const S = game.state;
+  if (S.coop) {
+    const lp = localPlayer();
+    if (!lp.pendingChoices || !lp.pendingChoices[i]) return;
+    if (coopMode === 'guest' && netSess) {
+      netSess.send({ type: 'pick', i });
+      lp.pendingChoices = null;
+      syncCoopCards();
+    } else if (game.chooseFor(localPlayerIdx(), i)) {
+      handleEvents(); syncCoopCards();
+    }
+    return;
+  }
   if (performance.now() - levelShownAt < 450) return;
   if (game.choose(i)) { handleEvents(); syncOverlay(); }
 }
 
 function doReroll() {
+  const S = game.state;
+  if (S.coop) {
+    if (coopMode === 'guest' && netSess) {
+      netSess.send({ type: 'reroll' });
+    } else if (game.rerollFor(localPlayerIdx())) {
+      handleEvents(); syncCoopCards();
+    }
+    return;
+  }
   if (game.reroll()) { handleEvents(); renderCards(); }
 }
 
+/* ================= 联机大厅 & WebRTC 逻辑 ================= */
+function renderCoopHeroPickers() {
+  const mk = containerId => {
+    const box = $(containerId);
+    if (!box) return;
+    box.innerHTML = Object.values(HEROES).map(h => `
+      <div class="coop-hero-pill ${h.id === coopAllyHero ? 'active' : ''}" data-hid="${h.id}">
+        <img src="assets/avatar_${h.id}.webp" alt=""><span>${h.shortName}</span>
+      </div>
+    `).join('');
+    box.querySelectorAll('.coop-hero-pill').forEach(el => {
+      bindTap(el, () => {
+        coopAllyHero = el.dataset.hid;
+        renderCoopHeroPickers();
+        if (coopMode === 'guest' && netSess && netSess.connected) {
+          netSess.send({ type: 'guestHero', heroId: coopAllyHero });
+        }
+      });
+    });
+  };
+  mk('coopHeroRow');
+  mk('localHeroRow');
+}
+
+function switchCoopTab(tab) {
+  document.querySelectorAll('.coop-tab').forEach(b => b.classList.toggle('active', b.dataset.ctab === tab));
+  $('coopPaneHost').style.display = tab === 'host' ? 'flex' : 'none';
+  $('coopPaneJoin').style.display = tab === 'join' ? 'flex' : 'none';
+  $('coopPaneLocal').style.display = tab === 'local' ? 'flex' : 'none';
+}
+document.querySelectorAll('.coop-tab').forEach(b => bindTap(b, () => switchCoopTab(b.dataset.ctab)));
+
+function syncHostLobbyInfo() {
+  const h1 = HEROES[selectedHero].shortName;
+  const h2 = netSess && netSess.connected ? `${HEROES[coopAllyHero].shortName} (已就绪)` : '等待连接...';
+  $('hostMatchInfo').textContent = `1P 房主：${h1} · 2P 队友：${h2}`;
+  $('hostStartBtn').disabled = !(netSess && netSess.connected);
+}
+
+function startHostRoom() {
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = 'host'; botTakeover = false;
+  const code = NeonNet.genCode(5);
+  $('hostCodeDisplay').textContent = code;
+  $('hostStatus').textContent = '正在创建 P2P 房间...';
+  syncHostLobbyInfo();
+  netSess = NeonNet.createSession({
+    role: 'host', code,
+    onStatus: s => { $('hostStatus').textContent = s; },
+    onPing: ms => { netPingMs = ms; },
+    onOpen: via => {
+      $('hostStatus').textContent = `队友已连接 (${via === 'rtc' ? 'P2P直连' : '同浏览器双标签'})！可随时开始`;
+      syncHostLobbyInfo();
+      netSess.send({ type: 'lobbyState', p1Hero: selectedHero, gameMode: selectedMode });
+    },
+    onMessage: msg => {
+      if (msg.type === 'guestHero' && HEROES[msg.heroId]) {
+        coopAllyHero = msg.heroId;
+        syncHostLobbyInfo();
+      } else if (msg.type === 'inp' && mode === 'play') {
+        remoteAllyInp.mx = msg.mx || 0;
+        remoteAllyInp.my = msg.my || 0;
+        if (msg.dash) remoteAllyInp.dash = true;
+        if (msg.shield) remoteAllyInp.shield = true;
+        if (msg.ult) remoteAllyInp.ult = true;
+      } else if (msg.type === 'pick' && mode === 'play') {
+        game.chooseFor(1, msg.i | 0);
+      } else if (msg.type === 'reroll' && mode === 'play') {
+        game.rerollFor(1);
+      }
+    },
+    onClose: () => {
+      if (mode === 'play' && coopMode === 'host') {
+        botTakeover = true; coopMode = 'bot'; netPingMs = 0;
+        toast('队友已断开，AI 搭档接管作战！');
+      } else if (coopMode === 'host') {
+        $('hostStatus').textContent = '队友已离开房间';
+        syncHostLobbyInfo();
+      }
+    },
+  });
+}
+
+function joinRoomByCode(rawCode) {
+  const code = NeonNet.cleanCode(rawCode);
+  if (code.length < 4) { $('joinStatus').textContent = '请输入至少 4 位有效房间码'; return; }
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = 'guest'; botTakeover = false;
+  $('joinCodeInput').value = code;
+  $('joinStatus').textContent = `正在连接房间 ${code}...`;
+  netSess = NeonNet.createSession({
+    role: 'guest', code,
+    onStatus: s => { $('joinStatus').textContent = s; },
+    onPing: ms => { netPingMs = ms; },
+    onOpen: via => {
+      $('joinStatus').textContent = `已接入房间 ${code} (${via === 'rtc' ? 'P2P直连' : '同浏览器'})，等待房主开战...`;
+      netSess.send({ type: 'guestHero', heroId: coopAllyHero });
+    },
+    onMessage: msg => {
+      if (msg.type === 'lobbyState') {
+        hostRemoteHero = HEROES[msg.p1Hero] ? msg.p1Hero : 'gemini';
+        $('joinStatus').textContent = `已连接到 ${HEROES[hostRemoteHero].shortName} 的房间 (${(GAME_MODES[msg.gameMode] || GAME_MODES.normal).name})，等待开战...`;
+      } else if (msg.type === 'start') {
+        hostRemoteHero = msg.p1Hero || 'gemini';
+        coopAllyHero = msg.p2Hero || coopAllyHero;
+        launchGame({
+          seed: msg.seed, heroId: hostRemoteHero, gameMode: msg.gameMode,
+          meta: msg.p1Meta, coop: { p2HeroId: coopAllyHero, p2Meta: metaLevels },
+        });
+      } else if (msg.type === 'snap' && coopMode === 'guest') {
+        applySnapshot(game.state, msg.snap);
+        if (Array.isArray(msg.evs) && msg.evs.length) {
+          game.state.events = msg.evs;
+          handleEvents();
+        }
+        if (mode === 'play') syncCoopCards();
+      }
+    },
+    onClose: () => {
+      if (mode === 'play' && coopMode === 'guest') {
+        toast('与房主连接已断开');
+        backToTitle();
+      } else {
+        $('joinStatus').textContent = '已与房主断开连接';
+      }
+    },
+  });
+}
+
+bindTap($('coopBtn'), () => { renderCoopHeroPickers(); syncHostLobbyInfo(); show('coopModal'); });
+bindTap($('closeCoopBtn'), () => show('title'));
+bindTap($('hostCreateBtn'), startHostRoom);
+bindTap($('copyCodeBtn'), () => {
+  const c = $('hostCodeDisplay').textContent;
+  if (!c || c.includes('-')) { toast('请先生成房间码'); return; }
+  navigator.clipboard && navigator.clipboard.writeText(c).catch(() => {});
+  $('hostStatus').textContent = `已复制房间码：${c}`;
+});
+bindTap($('copyLinkBtn'), () => {
+  const c = $('hostCodeDisplay').textContent;
+  if (!c || c.includes('-')) { toast('请先生成房间码'); return; }
+  const url = `${location.origin}${location.pathname}?room=${c}`;
+  navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {});
+  $('hostStatus').textContent = `已复制邀请链接！好友打开即可自动连入 ${c}`;
+});
+bindTap($('hostStartBtn'), () => {
+  if (!netSess || !netSess.connected) return;
+  const seed = (Math.random() * 1e9) | 0;
+  netSess.send({ type: 'start', seed, p1Hero: selectedHero, p2Hero: coopAllyHero, gameMode: selectedMode, p1Meta: metaLevels });
+  launchGame({ seed, heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, p2Meta: metaLevels } });
+});
+bindTap($('joinRoomBtn'), () => joinRoomByCode($('joinCodeInput').value));
+bindTap($('startBotCoopBtn'), () => {
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = 'bot';
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, botAlly: true } });
+});
+bindTap($('startLocal2pBtn'), () => {
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = 'local2p';
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero } });
+});
+
 bindTap($('startBtn'), startGame);
-bindTap($('againBtn'), startGame);
+bindTap($('againBtn'), () => {
+  if (coopMode === 'bot') launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, botAlly: true } });
+  else if (coopMode === 'local2p') launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero } });
+  else startGame();
+});
 bindTap($('resumeBtn'), togglePause);
 bindTap($('quitBtn'), backToTitle);
 bindTap($('backTitleBtn'), backToTitle);
@@ -891,8 +1278,46 @@ function renderCards() {
   rb.disabled = S.rerolls <= 0;
 }
 
+function syncCoopCards() {
+  const S = game.state;
+  const el = $('coopCards');
+  if (!S.coop || mode !== 'play') {
+    if (el.classList.contains('show')) el.classList.remove('show');
+    lastCoopChoicesRef = null;
+    return;
+  }
+  const lp = localPlayer();
+  const cs = lp && lp.pendingChoices;
+  if (!cs || !cs.length) {
+    if (el.classList.contains('show')) el.classList.remove('show');
+    lastCoopChoicesRef = null;
+    return;
+  }
+  el.classList.add('show');
+  if (cs === lastCoopChoicesRef) return;
+  lastCoopChoicesRef = cs;
+  el.innerHTML = `
+    <div class="cc-head">
+      <span>★ LV.${S.level} 实时超频选牌 (战斗不暂停 · 点选或按 1-3)</span>
+      <button type="button" class="cyber-btn ghost cc-rr" id="ccRerollBtn" ${lp.rerolls <= 0 ? 'disabled' : ''}>↻ 重抽 (${lp.rerolls})</button>
+    </div>
+    <div class="cc-list">
+      ${cs.map((c, i) => `
+        <div class="cc-card ${c.rarity || ''}" data-ci="${i}">
+          <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level)}</span></div>
+          <div class="cc-d">${c.desc}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  el.querySelectorAll('.cc-card').forEach(c => bindTap(c, () => pick(+c.dataset.ci)));
+  const rrb = $('ccRerollBtn');
+  if (rrb) bindTap(rrb, doReroll);
+}
+
 function syncOverlay() {
   const S = game.state;
+  if (S.coop) { syncCoopCards(); return; }
   if (S.phase === 'levelup' && !$('levelup').classList.contains('show')) {
     $('lvSub').textContent = `${HEROES[S.heroId].name} · LV ${S.level} 战术强化`;
     renderCards();
@@ -942,7 +1367,8 @@ function tickCgFx(dt) {
 
 function gameOver() {
   const S = game.state; running = false; mode = 'over';
-  const hid = S.heroId, hero = HEROES[hid], lore = HERO_LORE[hid];
+  const lp = localPlayer();
+  const hid = lp.heroId || S.heroId, hero = HEROES[hid], lore = HERO_LORE[hid];
   unlockedCGs.add(hid);
   localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
 
@@ -1000,22 +1426,31 @@ function gameOver() {
   $('avgName').textContent = `${hero.name} · ${hero.codename}`;
   $('avgLine').textContent = lore.defeatLine;
   initCgFx(lore.fx);
-  $('hud').classList.remove('show');
+  $('hud').classList.remove('show', 'has-ally');
+  $('allyHud').classList.remove('show', 'down');
+  $('coopCards').classList.remove('show');
+  topBtnsEl.classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
   setTimeout(() => { if (mode === 'over') show('over'); }, 450);
 }
 
 function handleEvents() {
-  const hid = game.state.heroId;
+  const lp = localPlayer();
+  const hid = lp.heroId || game.state.heroId;
   const comms = HERO_LORE[hid].comms;
   for (const ev of game.state.events) {
     if (mode === 'play' || mode === 'over') AudioSys.sfx(ev.type);
     if (mode !== 'play') continue;
+    if (coopMode === 'host' && netSess && ev.type !== 'hit' && ev.type !== 'shoot' && ev.type !== 'pickup') {
+      pendingNetEvents.push(ev);
+    }
     if (ev.type === 'boss') { banner(ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠', '#ff006e'); showComm(comms.boss); }
     if (ev.type === 'swarm') banner('虫 潮 来 袭', '#ffb703');
     if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉神秘空投');
     if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; }
+    if (ev.type === 'downed') { banner(`⚠ ${ev.playerId}P 破防倒地 · 靠近救援!`, '#ff4d6d'); toast('站在倒地队友光圈内 2.5 秒即可将其拉起！'); }
+    if (ev.type === 'revive') { banner(`✚ ${ev.playerId}P 救援复活!`, '#5dff9a'); AudioSys.sfx('chest'); }
     if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
     if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
     if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
@@ -1027,9 +1462,12 @@ function handleEvents() {
       toast(`${ev.icon} ${ev.desc} · +${ev.reward} Token!`);
       AudioSys.sfx('chest');
     }
-    if (ev.type === 'ult') { showCutin(); showComm(comms.ult); }
-    if (ev.type === 'pick' && ev.evo) { banner('★ 武装超限觉醒 ★', '#ffd166'); showComm(comms.evo); }
-    if (ev.type === 'hurt') {
+    if (ev.type === 'ult') {
+      const uid = ev.heroId || hid;
+      showCutin(uid); showComm(HERO_LORE[uid].comms.ult, uid);
+    }
+    if (ev.type === 'pick' && ev.evo && (!ev.playerId || ev.playerId === lp.id)) { banner('★ 武装超限觉醒 ★', '#ffd166'); showComm(comms.evo); }
+    if (ev.type === 'hurt' && (!ev.playerId || ev.playerId === lp.id)) {
       flash = Math.max(flash, ev.shielded ? 0.12 : 0.25);
       hurtFaceTimer = 0.9;
       const wrap = $('hudAvatarWrap');
@@ -1052,25 +1490,54 @@ function loop(now) {
       game = createGame({ seed: (Math.random() * 1e9) | 0, heroId: selectedHero });
     }
   } else if (mode === 'play' || mode === 'over') {
-    game.update(dt, mode === 'play' ? readInput() : {});
-    handleEvents();
-    if (mode === 'play') syncOverlay();
+    if (coopMode === 'guest') {
+      if (mode === 'play' && netSess && netSess.connected && now - lastInpAt >= 32) {
+        lastInpAt = now;
+        const gi = readInput();
+        netSess.send({ type: 'inp', mx: gi.mx, my: gi.my, dash: gi.dash, shield: gi.shield, ult: gi.ult });
+      }
+      if (game.state.phase === 'dead' && mode === 'play') gameOver();
+      if (mode === 'play') syncCoopCards();
+    } else {
+      let allyInp = null;
+      if (mode === 'play' && game.state.coop) {
+        if (coopMode === 'local2p') allyInp = readAllyLocalInput();
+        else if (coopMode === 'host' && !botTakeover) {
+          allyInp = { mx: remoteAllyInp.mx, my: remoteAllyInp.my, dash: remoteAllyInp.dash, shield: remoteAllyInp.shield, ult: remoteAllyInp.ult };
+          remoteAllyInp.dash = remoteAllyInp.shield = remoteAllyInp.ult = false;
+        }
+      }
+      game.update(dt, mode === 'play' ? readInput() : {}, allyInp);
+      if (mode === 'play' && game.state.coop && (coopMode === 'bot' || botTakeover) && game.state.ally && game.state.ally.pendingChoices) {
+        autoChoose(game, 1);
+      }
+      handleEvents();
+      if (mode === 'play') syncOverlay();
+      if (coopMode === 'host' && netSess && netSess.connected && (now - lastSnapAt >= 40 || pendingNetEvents.length)) {
+        lastSnapAt = now;
+        netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: pendingNetEvents.splice(0) });
+      }
+    }
   }
 
   const S = game.state;
+  const lp = localPlayer();
   AudioSys.intensity = Math.min(1, S.enemies.length / 160 + (S.boss ? 0.6 : 0));
+
+  const showTop = mode === 'play';
+  if (topBtnsEl.classList.contains('show') !== showTop) topBtnsEl.classList.toggle('show', showTop);
 
   const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
   if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); if (!tOn) touch = null; }
   if (tOn) {
-    const dp = Math.max(0, Math.min(1, 1 - S.player.dashCd / 1.1));
+    const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.1));
     btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
-    const sp = S.player.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - S.player.aegisCd / S.player.aegisCdMax));
+    const sp = lp.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - lp.aegisCd / lp.aegisCdMax));
     btnShield.style.setProperty('--p', sp.toFixed(3));
-    btnShield.classList.toggle('ready', sp >= 1 && S.player.aegisTimer <= 0);
-    btnShield.classList.toggle('active', S.player.aegisTimer > 0);
-    $('shieldPct').textContent = S.player.aegisTimer > 0 ? `${S.player.aegisTimer.toFixed(1)}s` : (sp >= 1 ? 'READY' : Math.floor(sp * 100) + '%');
-    const up = Math.max(0, Math.min(1, 1 - S.player.ultCd / S.player.ultCdMax));
+    btnShield.classList.toggle('ready', sp >= 1 && lp.aegisTimer <= 0);
+    btnShield.classList.toggle('active', lp.aegisTimer > 0);
+    $('shieldPct').textContent = lp.aegisTimer > 0 ? `${lp.aegisTimer.toFixed(1)}s` : (sp >= 1 ? 'READY' : Math.floor(sp * 100) + '%');
+    const up = Math.max(0, Math.min(1, 1 - lp.ultCd / lp.ultCdMax));
     btnUlt.style.setProperty('--p', up.toFixed(3)); btnUlt.classList.toggle('ready', up >= 1);
     $('ultPct').textContent = up >= 1 ? 'READY' : Math.floor(up * 100) + '%';
   }
@@ -1082,7 +1549,8 @@ function loop(now) {
 }
 
 function updateAnimeHud(S, dt) {
-  const P = S.player;
+  const P = localPlayer();
+  const hid = P.heroId || S.heroId;
   $('xpFill').style.width = `${Math.min(100, S.xp / S.xpNext * 100).toFixed(1)}%`;
   $('hudLv').textContent = `LV.${S.level}`;
   $('hudScoreMini').textContent = `${Math.floor(S.score)} 分`;
@@ -1094,12 +1562,12 @@ function updateAnimeHud(S, dt) {
   $('hpGhost').style.width = `${hpGhostPct.toFixed(1)}%`;
   const shPct = P.shield > 0 ? Math.min(100, P.shield / P.maxHp * 100) : 0;
   $('shieldFill').style.width = `${shPct.toFixed(1)}%`;
-  $('hpText').textContent = P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`;
+  $('hpText').textContent = P.downed ? '破防倒地 · 等待队友救援!' : (P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`);
 
   if (hurtFaceTimer > 0) hurtFaceTimer -= dt;
-  const expr = (hpPct < 35 || hurtFaceTimer > 0)
-    ? `assets/avatar_${S.heroId}_hurt.webp`
-    : ((S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0) ? `assets/avatar_${S.heroId}_fever.webp` : `assets/avatar_${S.heroId}.webp`);
+  const expr = (hpPct < 35 || hurtFaceTimer > 0 || P.downed)
+    ? `assets/avatar_${hid}_hurt.webp`
+    : ((S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0) ? `assets/avatar_${hid}_fever.webp` : `assets/avatar_${hid}.webp`);
   if (expr !== curHudExpr) { curHudExpr = expr; $('hudAvatar').src = expr; }
 
   const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.1) * 100));
@@ -1117,6 +1585,22 @@ function updateAnimeHud(S, dt) {
     : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
   $('hudUltState').innerHTML = ultPct >= 100 ? '<span class="ult-ready-tag">★ [Q] 终极技就绪</span>' : `[Q] ${Math.floor(ultPct)}%`;
 
+  const ally = S.coop && S.players.length > 1 ? S.players[1 - localPlayerIdx()] : null;
+  if (ally) {
+    $('hud').classList.add('has-ally');
+    $('allyHud').classList.add('show');
+    $('allyHud').classList.toggle('down', !!ally.downed);
+    $('allyAvatar').src = `assets/avatar_${ally.heroId}${ally.downed ? '_hurt' : ''}.webp`;
+    const pingTag = netPingMs > 0 ? ` ${netPingMs}ms` : (coopMode === 'bot' ? ' AI' : '');
+    $('allyName').textContent = `${ally.id}P · ${HEROES[ally.heroId].shortName}${pingTag}`;
+    const ap = Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100));
+    $('allyHpFill').style.width = `${ap.toFixed(1)}%`;
+    $('allyState').textContent = ally.downed ? `⚠ 倒地 ${Math.round(ally.reviveProgress / 2.5 * 100)}%` : `${Math.ceil(ally.hp)}/${ally.maxHp}`;
+  } else {
+    $('hud').classList.remove('has-ally');
+    $('allyHud').classList.remove('show', 'down');
+  }
+
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   $('hudTime').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
   $('hudBossCd').textContent = S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`;
@@ -1129,15 +1613,27 @@ function updateAnimeHud(S, dt) {
 
   if (commTimer > 0) { commTimer -= dt; if (commTimer <= 0) $('commBubble').classList.remove('show'); }
   lowCommCool = Math.max(0, lowCommCool - dt);
-  if (hpPct < 30 && lowCommCool <= 0) { lowCommCool = 22; showComm(HERO_LORE[S.heroId].comms.low); }
+  if (hpPct < 30 && !P.downed && lowCommCool <= 0) { lowCommCool = 22; showComm(HERO_LORE[hid].comms.low, hid); }
 }
 
 /* ================= 战场渲染 ================= */
 function render(S, dt) {
-  const P = S.player;
-  const Hcfg = HEROES[S.heroId];
+  const players = S.players && S.players.length ? S.players : [S.player];
+  if (coopMode === 'guest') {
+    const sk = Math.min(1, dt * 18);
+    for (const pl of players) {
+      if (pl.tx != null) { pl.x += (pl.tx - pl.x) * sk; pl.y += (pl.ty - pl.y) * sk; }
+    }
+  }
+  const P = localPlayer();
+  const Hcfg = HEROES[P.heroId || S.heroId];
+  let camTx = P.x, camTy = P.y;
+  if (coopMode === 'local2p' && S.ally && !S.player.downed && !S.ally.downed) {
+    camTx = (S.player.x + S.ally.x) * 0.5;
+    camTy = (S.player.y + S.ally.y) * 0.5;
+  }
   const k = 1 - Math.exp(-dt * 8);
-  cam.x += (P.x - cam.x) * k; cam.y += (P.y - cam.y) * k;
+  cam.x += (camTx - cam.x) * k; cam.y += (camTy - cam.y) * k;
   const sh = S.shake, Z = ZOOM;
   const ox = W / 2 - cam.x * Z + (Math.random() - 0.5) * sh, oy = H / 2 - cam.y * Z + (Math.random() - 0.5) * sh;
 
@@ -1178,8 +1674,9 @@ function render(S, dt) {
   }
 
   // 鲸鱼娘：深海思维链风暴结界
-  if (P.sanctuaryTimer > 0) {
-    ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(S.time * 0.7);
+  for (const pl of players) {
+    if (pl.downed || !(pl.sanctuaryTimer > 0)) continue;
+    ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(S.time * 0.7);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(0, 0, 230, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([12, 10]);
@@ -1339,60 +1836,59 @@ function render(S, dt) {
     }
   }
 
-  // 浮游 Agent
-  for (const dr of P.drones) {
-    ctx.save(); ctx.translate(dr.x, dr.y); ctx.rotate(dr.a);
-    ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 5); ctx.lineTo(-6, -5); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  // 光刃
-  for (const bl of P.blades) {
-    ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(bl.a + Math.PI / 2 + P.orbitAngle * 2);
-    if (P.evoBlades) ctx.scale(1.3, 1.3);
-    ctx.drawImage(bladeSpr, -32, -32); ctx.restore();
-  }
-  // 炽天圣盾绝对领域减速圈
-  if (P.evoAegis) {
-    ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(-S.time * 0.9);
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([14, 10]);
-    ctx.beginPath(); ctx.arc(0, 0, 135, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.restore();
-  }
-  // 旋转圣盾护板
-  for (const pl of P.aegisPlates) {
-    ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(pl.a + Math.PI / 2);
-    ctx.fillStyle = P.evoAegis ? 'rgba(253, 224, 71, 0.32)' : 'rgba(45, 212, 191, 0.32)';
-    ctx.strokeStyle = P.evoAegis ? '#fde047' : '#5eead4';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(-14, 3); ctx.lineTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(14, 3); ctx.lineTo(7, 6); ctx.lineTo(-7, 6);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-  // 激活中的棱镜护盾穹顶
-  if (P.aegisTimer > 0) {
-    const domeR = 56 + (P.evoAegis ? 12 : 0);
-    const ratio = Math.max(0, P.aegisTimer / P.aegisMax);
-    ctx.save(); ctx.translate(P.x, P.y);
-    ctx.fillStyle = 'rgba(45, 212, 191, 0.14)';
-    ctx.beginPath(); ctx.arc(0, 0, domeR, 0, Math.PI * 2); ctx.fill();
-    for (const dir of [1, -1]) {
-      ctx.save(); ctx.rotate(S.time * 2.2 * dir);
-      ctx.strokeStyle = dir > 0 ? '#5eead4' : '#38bdf8';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (let i = 0; i <= 6; i++) {
-        const a = i / 6 * Math.PI * 2;
-        const r2 = dir > 0 ? domeR : domeR * 0.84;
-        if (i === 0) ctx.moveTo(Math.cos(a) * r2, Math.sin(a) * r2);
-        else ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
-      }
-      ctx.stroke();
+  // 每位玩家护身武装（浮游 Agent / 光刃 / 圣盾领域 / 护板 / 棱镜穹顶）
+  for (const pl of players) {
+    if (pl.downed) continue;
+    for (const dr of pl.drones) {
+      ctx.save(); ctx.translate(dr.x, dr.y); ctx.rotate(dr.a);
+      ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 5); ctx.lineTo(-6, -5); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, domeR + 5, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2); ctx.stroke();
-    ctx.restore();
+    for (const bl of pl.blades) {
+      ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(bl.a + Math.PI / 2 + pl.orbitAngle * 2);
+      if (pl.evoBlades) ctx.scale(1.3, 1.3);
+      ctx.drawImage(bladeSpr, -32, -32); ctx.restore();
+    }
+    if (pl.evoAegis) {
+      ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(-S.time * 0.9);
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, 135, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
+    for (const ap of pl.aegisPlates) {
+      ctx.save(); ctx.translate(ap.x, ap.y); ctx.rotate(ap.a + Math.PI / 2);
+      ctx.fillStyle = pl.evoAegis ? 'rgba(253, 224, 71, 0.32)' : 'rgba(45, 212, 191, 0.32)';
+      ctx.strokeStyle = pl.evoAegis ? '#fde047' : '#5eead4';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, 3); ctx.lineTo(-9, -6); ctx.lineTo(9, -6); ctx.lineTo(14, 3); ctx.lineTo(7, 6); ctx.lineTo(-7, 6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    if (pl.aegisTimer > 0) {
+      const domeR = 56 + (pl.evoAegis ? 12 : 0);
+      const ratio = Math.max(0, pl.aegisTimer / pl.aegisMax);
+      ctx.save(); ctx.translate(pl.x, pl.y);
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.14)';
+      ctx.beginPath(); ctx.arc(0, 0, domeR, 0, Math.PI * 2); ctx.fill();
+      for (const dir of [1, -1]) {
+        ctx.save(); ctx.rotate(S.time * 2.2 * dir);
+        ctx.strokeStyle = dir > 0 ? '#5eead4' : '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 6; i++) {
+          const a = i / 6 * Math.PI * 2;
+          const r2 = dir > 0 ? domeR : domeR * 0.84;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          else ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, domeR + 5, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   }
   // 闪电
   for (const bo of S.bolts) {
@@ -1420,43 +1916,72 @@ function render(S, dt) {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 
-  // AI 娘本体（动态表情头像核心 + 战术光环 + 瞄准指针 + 护盾球）
+  // AI 娘本体（支持单人/双人同屏绘制 + 倒地救援光圈 + 1P/2P 名牌）
   if (S.phase !== 'dead') {
-    ctx.drawImage(glow(Hcfg.color), P.x - P.magnet * 0.24, P.y - P.magnet * 0.24, P.magnet * 0.48, P.magnet * 0.48);
-    ctx.save(); ctx.translate(P.x, P.y);
-    ctx.globalAlpha = P.iframes > 0 && Math.floor(performance.now() / 60) % 2 ? 0.35 : 1;
+    for (const pl of players) {
+      const ph = HEROES[pl.heroId || S.heroId];
+      if (!pl.downed) {
+        ctx.drawImage(glow(ph.color), pl.x - (pl.magnet || 95) * 0.24, pl.y - (pl.magnet || 95) * 0.24, (pl.magnet || 95) * 0.48, (pl.magnet || 95) * 0.48);
+      } else {
+        // 倒地待救援圈 (78px)
+        const rPct = Math.max(0, Math.min(1, (pl.reviveProgress || 0) / 2.5));
+        ctx.save(); ctx.translate(pl.x, pl.y);
+        ctx.fillStyle = 'rgba(255, 77, 109, 0.14)';
+        ctx.beginPath(); ctx.arc(0, 0, 78, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 77, 109, 0.78)'; ctx.lineWidth = 2.2; ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 78, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (rPct > 0) {
+          ctx.strokeStyle = '#5dff9a'; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.arc(0, 0, 74, -Math.PI / 2, -Math.PI / 2 + rPct * Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = rPct > 0 ? '#5dff9a' : '#ff9ebb';
+        ctx.font = 'bold 12px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(rPct > 0 ? `✚ 救援中 ${Math.round(rPct * 100)}%` : '✚ 破防倒地 · 靠近救援', 0, -40);
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(pl.x, pl.y);
+      ctx.globalAlpha = pl.downed ? 0.55 : (pl.iframes > 0 && Math.floor(performance.now() / 60) % 2 ? 0.35 : 1);
 
-    ctx.save(); ctx.rotate(S.time * 1.8);
-    ctx.strokeStyle = Hcfg.color; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.restore();
+      if (!pl.downed) {
+        ctx.save(); ctx.rotate(S.time * 1.8);
+        ctx.strokeStyle = ph.color; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.restore();
 
-    ctx.save(); ctx.rotate(P.aim);
-    ctx.fillStyle = Hcfg.color;
-    ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(21, 6); ctx.lineTo(24, 0); ctx.lineTo(21, -6); ctx.closePath(); ctx.fill();
-    ctx.restore();
+        ctx.save(); ctx.rotate(pl.aim);
+        ctx.fillStyle = ph.color;
+        ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(21, 6); ctx.lineTo(24, 0); ctx.lineTo(21, -6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
 
-    const avSet = AVATAR_IMGS[S.heroId];
-    const hpLow = P.hp / P.maxHp < 0.35 || hurtFaceTimer > 0;
-    const isFever = S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0;
-    const av = avSet ? (hpLow ? avSet.hurt : (isFever ? avSet.fever : avSet.normal)) : null;
-    if (av && av.complete && av.naturalWidth > 0) {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(av, -18, -18, 36, 36);
-      ctx.restore();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      ctx.fillStyle = Hcfg.color; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+      const avSet = AVATAR_IMGS[pl.heroId || S.heroId];
+      const hpLow = pl.downed || pl.hp / pl.maxHp < 0.35 || (pl === P && hurtFaceTimer > 0);
+      const isFever = !pl.downed && (S.combo >= 50 || pl.overdrive > 0 || pl.aegisTimer > 0);
+      const av = avSet ? (hpLow ? avSet.hurt : (isFever ? avSet.fever : avSet.normal)) : null;
+      if (av && av.complete && av.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(av, -18, -18, 36, 36);
+        ctx.restore();
+        ctx.strokeStyle = pl === P ? '#fff' : '#5dff9a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = ph.color; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (!pl.downed && pl.shield > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 2.5;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (S.coop) {
+        ctx.globalAlpha = 1;
+        ctx.font = 'bold 10px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = pl === P ? '#fff' : '#5dff9a';
+        ctx.fillText(`${pl.id}P ${ph.shortName}`, 0, -25);
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
     }
-
-    if (P.shield > 0) {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 2.5;
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore(); ctx.globalAlpha = 1;
   }
 
   // 伤害数字
@@ -1483,6 +2008,8 @@ function render(S, dt) {
       ctx.fillText(label, ax, ay + (ay > H / 2 ? -18 : 22)); ctx.restore();
     }
   }
+  const mate = S.coop && players.length > 1 ? players[1 - localPlayerIdx()] : null;
+  if (mate) drawEdgeArrow(mate.x, mate.y, mate.downed ? '#ff4d6d' : '#5dff9a', mate.downed ? '✚救队友!' : `${mate.id}P队友`);
   if (S.boss && !S.boss.dead) drawEdgeArrow(S.boss.x, S.boss.y, '#ff006e', 'BOSS');
   if (S.zone) drawEdgeArrow(S.zone.x, S.zone.y, '#2dd4bf', '信标');
   const gf = S.enemies.find(e => e.golden && !e.dead);
@@ -1491,8 +2018,13 @@ function render(S, dt) {
   if (ch) drawEdgeArrow(ch.x, ch.y, '#ffd166', '空投');
 
   if (mode === 'play') {
+    const isLandTouch = IS_TOUCH && W > H;
+    const hasCoopDrawer = S.coop && P.pendingChoices;
     if (S.boss && !S.boss.dead) {
-      const bw = Math.min(540, W - 70), bx = (W - bw) / 2, by = H - SAFE.b - (IS_TOUCH ? 202 : 38), b = S.boss;
+      const bw = isLandTouch ? Math.min(380, Math.max(200, W - 360)) : Math.min(540, W - 70);
+      const bx = (W - bw) / 2;
+      const by = H - SAFE.b - (isLandTouch ? 34 : (IS_TOUCH ? 202 : (hasCoopDrawer ? 124 : 38)));
+      const b = S.boss;
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx, by, bw, 13);
       const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0); bg.addColorStop(0, '#ff006e'); bg.addColorStop(1, '#ffbe0b');
       ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 13);
@@ -1509,13 +2041,25 @@ function render(S, dt) {
       ctx.globalAlpha = 0.55 + 0.3 * Math.sin(performance.now() / 300); ctx.textAlign = 'center'; ctx.font = '14px "Segoe UI", sans-serif'; ctx.fillStyle = '#7df9ff';
       ctx.fillText('按住屏幕任意位置拖动移动', W / 2, H * 0.72); ctx.globalAlpha = 1;
     }
-    if (toastMsg) { toastMsg.t -= dt; ctx.globalAlpha = Math.min(1, toastMsg.t * 2); ctx.textAlign = 'center'; ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(toastMsg.msg, W / 2, H - SAFE.b - (IS_TOUCH ? 222 : 76)); ctx.globalAlpha = 1; if (toastMsg.t <= 0) toastMsg = null; }
+    if (toastMsg) {
+      toastMsg.t -= dt; ctx.globalAlpha = Math.min(1, toastMsg.t * 2); ctx.textAlign = 'center';
+      ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText(toastMsg.msg, W / 2, H - SAFE.b - (isLandTouch ? 58 : (IS_TOUCH ? 222 : (hasCoopDrawer ? 142 : 76))));
+      ctx.globalAlpha = 1; if (toastMsg.t <= 0) toastMsg = null;
+    }
     ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
     ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
   }
 }
 
 renderRoster();
+const roomParam = params.get('room');
+if (roomParam) {
+  renderCoopHeroPickers();
+  switchCoopTab('join');
+  show('coopModal');
+  joinRoomByCode(roomParam);
+}
 requestAnimationFrame(loop);
 })();
 </script>
