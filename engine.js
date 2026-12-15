@@ -179,6 +179,15 @@
     { id: 'merc_gamble_box', icon: '🎁', name: '神秘黑市盲盒', cost: 65, desc: '75% 概率直得 2 级随机模组强化；25% 召唤空投精英' },
   ];
 
+  const WEAPON_SKINS = [
+    { id: 'default',       icon: '✦', name: '原初本命光效', cost: 0,   desc: '保持每位 AI 娘的专属主题星芒与弹幕配色', color: null },
+    { id: 'prism_rainbow', icon: '🌈', name: '棱镜流光虹彩', cost: 120, desc: '弹幕、剑气与脉冲实时流转全光谱彩虹渐变', color: 'rainbow' },
+    { id: 'crimson_abyss', icon: '🩸', name: '猩红深渊斩',   cost: 150, desc: '暗红鎏金高危刀光弹幕与深渊烈焰粒子',     color: '#ff2a55' },
+    { id: 'cyber_matrix',  icon: '💚', name: '矩阵绿码流',   cost: 150, desc: '经典霓虹终端荧光绿算力代码流与电子火花',   color: '#22ff88' },
+    { id: 'sakura_star',   icon: '🌸', name: '樱落星尘',     cost: 180, desc: '柔粉流金花瓣弹道与星尘拖尾特效',           color: '#ff85c0' },
+    { id: 'void_gold',     icon: '👑', name: '鎏金奇点圣辉', cost: 240, desc: '耀眼白金帝王光束与奇点金辉爆发特效',       color: '#ffd166' },
+  ];
+
   const MASTERY_TITLES = [
     '初识算力', '同步搭档', '高频共鸣', '算力默契', '架构同频',
     '深层链接', '核心信赖', '双生协议', '奇点契约', '灵魂共振 MAX',
@@ -207,26 +216,28 @@
     sniper:   { hp: 20,   speed: 56,  r: 14, dmg: 16, xp: 5,  color: '#fb7185', sniper: true },
     healer:   { hp: 30,   speed: 62,  r: 15, dmg: 10, xp: 5,  color: '#34d399', healer: true },
     leech:    { hp: 18,   speed: 128, r: 11, dmg: 11, xp: 4,  color: '#818cf8', leech: true },
-    goldfish: { hp: 32,   speed: 150, r: 16, dmg: 6,  xp: 22, color: '#fde047', golden: true },
-    boss:     { hp: 1050, speed: 58,  r: 48, dmg: 28, xp: 80, color: '#ff006e', boss: true },
+    goldfish: { hp: 32,      speed: 150, r: 16, dmg: 6,  xp: 22, color: '#fde047', golden: true },
+    dummy:    { hp: 9999999, speed: 0,   r: 28, dmg: 0,  xp: 0,  color: '#38bdf8', dummy: true },
+    boss:     { hp: 1050,    speed: 58,  r: 48, dmg: 28, xp: 80, color: '#ff006e', boss: true },
   };
 
   const GAME_MODES = {
     normal:   { id: 'normal',   name: '标准无尽', desc: '5大阶段渐进成长 · 1.0x Token',                   spawnMult: 1.0,  hpMult: 1.0,  speedMult: 1.0,  bossInterval: 150, firstBossAt: 150, xpMult: 1.0,  tokenMult: 1.0, stageRate: 1.0 },
-    hyper:    { id: 'hyper',    name: '超频狂潮', desc: '刷怪 +45% / 移速 +15% / 阶段 +25% · 1.5x Token', spawnMult: 1.45, hpMult: 1.15, speedMult: 1.15, bossInterval: 110, firstBossAt: 110, xpMult: 1.35, tokenMult: 1.5, stageRate: 1.25 },
-    bossrush: { id: 'bossrush', name: 'Boss 车轮战', desc: '急速发育，每 45s 强袭 Boss · 2.0x Token',      spawnMult: 0.75, hpMult: 1.25, speedMult: 1.05, bossInterval: 45,  firstBossAt: 42,  xpMult: 1.65, tokenMult: 2.0, stageRate: 1.35 },
-    chaos:    { id: 'chaos',    name: '🎲 随机配装', desc: '升级由系统自动随机派发(每5级双倍) · 1.6x Token', spawnMult: 1.18, hpMult: 1.12, speedMult: 1.06, bossInterval: 135, firstBossAt: 135, xpMult: 1.28, tokenMult: 1.6, autoRandomBuild: true, stageRate: 1.1 },
-    glass:    { id: 'glass',    name: '⚡ 玻璃大炮', desc: '全伤 +85% 暴击 +20% / 血量减半 敌伤 +55% · 1.9x', spawnMult: 1.28, hpMult: 1.20, speedMult: 1.10, bossInterval: 120, firstBossAt: 120, xpMult: 1.22, tokenMult: 1.9, glassCannon: true, stageRate: 1.15 },
-    blitz:    { id: 'blitz',    name: '🌪 阶段疾速', desc: '双倍阶段跃迁 · 后期指数爆发 · 2.2x Token',       spawnMult: 1.38, hpMult: 1.16, speedMult: 1.12, bossInterval: 95,  firstBossAt: 90,  xpMult: 1.95, tokenMult: 2.2, stageRate: 2.0 },
-    torment:  { id: 'torment',  name: '💀 极恶折磨', desc: '锁血瞬移BOSS/反转视野/全负面陷阱高频轰炸 · 3.8x Token', spawnMult: 1.65, hpMult: 2.20, speedMult: 1.05, bossInterval: 65, firstBossAt: 42, xpMult: 1.25, tokenMult: 3.8, stageRate: 1.5, torment: true },
+    hyper:    { id: 'hyper',    name: '超频狂潮', desc: '刷怪 +45% / 移速 +15% / 阶段 +25% · 1.5x Token', spawnMult: 1.45, hpMult: 1.15, speedMult: 1.15, bossInterval: 110, firstBossAt: 110, xpMult: 1.12, tokenMult: 1.5, stageRate: 1.25 },
+    bossrush: { id: 'bossrush', name: 'Boss 车轮战', desc: '急速发育，每 45s 强袭 Boss · 2.0x Token',      spawnMult: 0.75, hpMult: 1.25, speedMult: 1.05, bossInterval: 45,  firstBossAt: 42,  xpMult: 1.25, tokenMult: 2.0, stageRate: 1.35 },
+    chaos:    { id: 'chaos',    name: '🎲 随机配装', desc: '升级由系统自动随机派发(每5级双倍) · 1.6x Token', spawnMult: 1.18, hpMult: 1.12, speedMult: 1.06, bossInterval: 135, firstBossAt: 135, xpMult: 1.08, tokenMult: 1.6, autoRandomBuild: true, stageRate: 1.1 },
+    glass:    { id: 'glass',    name: '⚡ 玻璃大炮', desc: '全伤 +85% 暴击 +20% / 血量减半 敌伤 +55% · 1.9x', spawnMult: 1.28, hpMult: 1.20, speedMult: 1.10, bossInterval: 120, firstBossAt: 120, xpMult: 1.08, tokenMult: 1.9, glassCannon: true, stageRate: 1.15 },
+    blitz:    { id: 'blitz',    name: '🌪 阶段疾速', desc: '双倍阶段跃迁 · 后期指数爆发 · 2.2x Token',       spawnMult: 1.38, hpMult: 1.16, speedMult: 1.12, bossInterval: 95,  firstBossAt: 90,  xpMult: 1.25, tokenMult: 2.2, stageRate: 2.0 },
+    torment:  { id: 'torment',  name: '💀 极恶折磨', desc: '锁血瞬移BOSS/反转视野/全负面陷阱高频轰炸 · 3.8x Token', spawnMult: 1.65, hpMult: 2.20, speedMult: 1.05, bossInterval: 65, firstBossAt: 42, xpMult: 1.05, tokenMult: 3.8, stageRate: 1.5, torment: true },
+    sandbox:  { id: 'sandbox',  name: '🧪 训练沙盒', desc: '自由刷木桩/测试15觉醒/召唤4变体Boss/无敌 · 0 Token',     spawnMult: 0,    hpMult: 1.00, speedMult: 1.00, bossInterval: 99999, firstBossAt: 99999, xpMult: 1.0, tokenMult: 0, stageRate: 1.0, sandbox: true },
   };
 
   const DIFFICULTIES = {
-    casual:    { id: 'casual',    name: '休闲标准', badge: '0.95x', desc: '敌血 0.95x / 敌伤 0.95x / 刷怪 1.0x · 入门高压自适应',       hpMult: 0.95, dmgMult: 0.95, spawnMult: 1.00, speedMult: 0.98, xpMult: 1.08, tokenMult: 0.90, skillMult: 0.60 },
-    standard:  { id: 'standard',  name: '硬核协议', badge: '1.2x',  desc: '开局突袭 / 敌血 1.18x / 敌伤 1.25x / 刷怪 1.14x · 1.2x Token', hpMult: 1.18, dmgMult: 1.25, spawnMult: 1.14, speedMult: 1.06, xpMult: 1.02, tokenMult: 1.20, skillMult: 1.25 },
-    hard:      { id: 'hard',      name: '高难绝境', badge: '2.4x',  desc: '开局围剿 / 敌血 2.35x / 敌伤 2.15x / 刷怪 1.48x · 1.75x Token', hpMult: 2.35, dmgMult: 2.15, spawnMult: 1.48, speedMult: 1.16, xpMult: 1.08, tokenMult: 1.75, skillMult: 1.65 },
-    abyss:     { id: 'abyss',     name: '深渊狂潮', badge: '4.2x',  desc: '双精英起手 / 敌血 4.2x / 敌伤 3.1x / 极速突袭 · 2.5x Token',   hpMult: 4.20, dmgMult: 3.10, spawnMult: 1.78, speedMult: 1.24, xpMult: 1.16, tokenMult: 2.50, skillMult: 2.10 },
-    nightmare: { id: 'nightmare', name: '炼狱终焉', badge: 'BOSS潮', desc: '小怪全员普难BOSS级 / 三锁血Mega-Boss / 全负面狂轰 · 4.0x Token', hpMult: 6.20, dmgMult: 4.20, spawnMult: 2.05, speedMult: 1.32, xpMult: 1.30, tokenMult: 4.00, skillMult: 2.80, bossMobs: true },
+    casual:    { id: 'casual',    name: '休闲标准', badge: '0.95x', desc: '敌血 0.95x / 敌伤 0.95x / 刷怪 1.0x · 入门高压自适应',       hpMult: 0.95, dmgMult: 0.95, spawnMult: 1.00, speedMult: 0.98, xpMult: 1.00, tokenMult: 0.90, skillMult: 0.60 },
+    standard:  { id: 'standard',  name: '硬核协议', badge: '1.2x',  desc: '开局突袭 / 敌血 1.18x / 敌伤 1.25x / 刷怪 1.14x · 1.2x Token', hpMult: 1.18, dmgMult: 1.25, spawnMult: 1.14, speedMult: 1.06, xpMult: 1.00, tokenMult: 1.20, skillMult: 1.25 },
+    hard:      { id: 'hard',      name: '高难绝境', badge: '2.4x',  desc: '开局围剿 / 敌血 2.35x / 敌伤 2.15x / 刷怪 1.48x · 1.75x Token', hpMult: 2.35, dmgMult: 2.15, spawnMult: 1.48, speedMult: 1.16, xpMult: 1.00, tokenMult: 1.75, skillMult: 1.65 },
+    abyss:     { id: 'abyss',     name: '深渊狂潮', badge: '4.2x',  desc: '双精英起手 / 敌血 4.2x / 敌伤 3.1x / 极速突袭 · 2.5x Token',   hpMult: 4.20, dmgMult: 3.10, spawnMult: 1.78, speedMult: 1.24, xpMult: 1.04, tokenMult: 2.50, skillMult: 2.10 },
+    nightmare: { id: 'nightmare', name: '炼狱终焉', badge: 'BOSS潮', desc: '小怪全员普难BOSS级 / 三锁血Mega-Boss / 全负面狂轰 · 4.0x Token', hpMult: 6.20, dmgMult: 4.20, spawnMult: 2.05, speedMult: 1.32, xpMult: 1.08, tokenMult: 4.00, skillMult: 2.80, bossMobs: true },
   };
 
   const STAGES = [
@@ -280,10 +291,13 @@
     { id: 'ach_dps_10k',       icon: '📈', name: '算力破万输出', desc: '单局峰值实时 DPS 突破 1,500',            reward: 150, check: s => (s.peakDps || 0) >= 1500 },
     { id: 'ach_cage_break',    icon: '⛓', name: '破笼而出',   desc: '单局击破或顶住 3 次赛博力场囚笼存活',       reward: 150, check: s => (s.cagesSurvived || 0) >= 3 },
     { id: 'ach_strip_survive', icon: '💀', name: '残缺逆袭',   desc: '在技能等级被剥夺过的战局中击破 1 名 Boss',   reward: 180, check: s => (s.skillsStripped || 0) >= 1 && (s.bossesKilled || 0) >= 1 },
+    { id: 'ach_firewall',      icon: '🔐', name: '协议铁壁',   desc: '单局用协议防火墙免疫抵挡 3 次控制或剥夺技能', reward: 150, check: s => (s.firewallBlocks || 0) >= 3 },
+    { id: 'ach_clone_army',    icon: '👥', name: '幻影剑宗',   desc: '单局召唤 10 次量子分身或挥出 20 道虚空剑气', reward: 160, check: s => (s.clonesSpawned || 0) >= 10 || (s.slashesFired || 0) >= 20 },
   ];
 
   function calcTokens(S) {
     const GM = GAME_MODES[S.gameMode] || GAME_MODES.normal;
+    if (GM.sandbox || GM.tokenMult === 0) return 0;
     const DIFF = DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard;
     const skillMult = Array.isArray(S.enabledEnemySkills) ? (1 + S.enabledEnemySkills.length * 0.05) : 1;
     const bountyUnit = (S.dailyChallenge && S.dailyChallenge.mutatorId === 'bounty_rush') ? 36 : 18;
@@ -342,6 +356,10 @@
     { id: 'mecha_guard',    minStage: 2, icon: '🤖', name: '重装泰坦僚机', desc: '【II阶】召唤重装泰坦机甲贴身巡航，格挡敌弹并近身重击', max: 4, apply: p => { p.mechaGuardLevel++; } },
     { id: 'mecha_overclock', minStage: 2, icon: '⚙', name: '机甲核心超频', desc: '【II阶】全部小机甲(浮游/炮台/蜂群/泰坦)伤害 +32%、攻速 +22%/级', max: 4, apply: p => { p.mechaOverclock++; } },
     { id: 'poison_core',    minStage: 1, icon: '☣',  name: '纳米蚀骨毒雾', desc: '攻击附带可叠加腐蚀毒素持续掉血，宿主阵亡向周围扩散', max: 4, apply: p => { p.poisonLevel++; } },
+    { id: 'phase_clone',       minStage: 2, icon: '👤', name: '量子残影分身', desc: '【II阶】周期与冲刺召唤全息分身嘲讽敌群并自动射击，消散引爆冲击波', max: 4, apply: p => { p.cloneLevel++; p.cloneCd = Math.min(p.cloneCd, 0.4); } },
+    { id: 'void_blade',        minStage: 1, icon: '⚔',  name: '虚空斩裂剑气', desc: '每 4 轮主武器射击斩出穿透弧形剑气，斩毁敌弹并对护盾造成 +50% 破甲伤', max: 4, apply: p => { p.slashLevel++; } },
+    { id: 'overcharge_orb',    minStage: 2, icon: '🔮', name: '磁暴聚能电球', desc: '【II阶】周期发射缓速穿透雷暴电球，持续电击牵引周遭敌群', max: 4, apply: p => { p.plasmaLevel++; p.plasmaCd = Math.min(p.plasmaCd, 0.5); } },
+    { id: 'protocol_firewall', minStage: 2, icon: '🔐', name: '协议防火墙',   desc: '【II阶】获得可充能反制护膜，免疫抵挡「剥夺/定身/沉默/禁疗/反转」并反震脉冲', max: 3, apply: p => { p.firewallLevel++; p.firewallCharges = Math.min(p.firewallLevel, (p.firewallCharges || 0) + 1); } },
   ];
 
   const EVOLUTIONS = [
@@ -422,6 +440,18 @@
       desc: '【终极觉醒】终极技冷却 -25%、威力翻倍，释放同步降下 6 道天劫星陨并回满护盾',
       req: { ult_core: 3, ult_amp: 2 },
       apply: p => { p.evoUlt = true; p.ultCdMax *= 0.75; },
+    },
+    {
+      id: 'evo_phantom_army', icon: '👥', name: '无限镜像兵团', rarity: 'evo',
+      desc: '【觉醒武装】分身上限 +2、全额并发射击且继承思维链闪电，消散引发大范围星爆',
+      req: { phase_clone: 3, multi: 3 },
+      apply: p => { p.evoPhantom = true; },
+    },
+    {
+      id: 'evo_void_reaper', icon: '🌙', name: '永夜断罪剑域', rarity: 'evo',
+      desc: '【觉醒武装】每 2 轮射击斩出双交叉极刃剑气，清空路径弹幕、必暴击首领且 3x 破囚笼',
+      req: { void_blade: 3, crit: 3 },
+      apply: p => { p.evoVoidReaper = true; p.critMult += 0.35; },
     },
   ];
 
@@ -538,9 +568,10 @@
   }
 
   function calcXpNext(lv) {
-    if (lv < 8) return Math.floor(10 + lv * 6.5 + lv * lv * 0.95);
-    if (lv < 20) return Math.floor(115 + (lv - 7) * 28 + Math.pow(lv - 7, 1.85) * 7.5);
-    return Math.floor((1380 + (lv - 19) * 145 + Math.pow(lv - 19, 2.08) * 20) * Math.pow(1.055, Math.min(35, lv - 20)));
+    if (lv <= 1) return 38;
+    if (lv < 8) return Math.floor(34 + lv * 18 + lv * lv * 4.5);
+    if (lv < 16) return Math.floor(420 + (lv - 7) * 95 + Math.pow(lv - 7, 2.05) * 32);
+    return Math.floor((2450 + (lv - 15) * 420 + Math.pow(lv - 15, 2.22) * 85) * Math.pow(1.11, Math.min(30, lv - 16)));
   }
 
   function resolveHeroId(raw) {
@@ -611,6 +642,9 @@
         bomberLevel: 0, bomberCd: 0, bombers: [],
         mechaGuardLevel: 0, mechaGuards: [], mechaOverclock: 0, mechaBeamCd: 0,
         poisonLevel: 0,
+        cloneLevel: 0, cloneCd: 0, slashLevel: 0, plasmaLevel: 0, plasmaCd: 0,
+        firewallLevel: 0, firewallCharges: 0, firewallCd: 0,
+        evoPhantom: false, evoVoidReaper: false, godMode: false,
         evoMechaSwarm: false, evoFortressMech: false, evoMechaCommand: false, evoPlagueNova: false,
         reverseTimer: 0, blindTimer: 0, antiHealTimer: 0, rootTimer: 0, silenceTimer: 0, lastStripped: '', stripNoticeTimer: 0,
         aegisCd: 0, aegisCdMax: 14.5, aegisTimer: 0, aegisMax: 1.45, aegisStored: 0, aegisReflectLeft: 0,
@@ -704,19 +738,19 @@
       seed, heroId, relicId, dailyChallenge, gameMode, difficulty, spawnRadius, coop: isCoop, time: 0, stage: 1, enabledEnemySkills, phase: 'play', kills: 0, score: 0, level: 1, xp: 0, xpNext: calcXpNext(1),
       combo: 0, comboTimer: 0, maxCombo: 0, styleRank: 'D', rerolls: p1.rerolls,
       events: [], choices: null, upgradeLevels: p1.upgradeLevels,
-      enemies: [], bullets: [], ebullets: [], hazards: [], cages: [], gems: [], particles: [], texts: [], bolts: [], novas: [],
+      enemies: [], bullets: [], ebullets: [], hazards: [], cages: [], clones: [], slashes: [], plasmaOrbs: [], emotes: [], gems: [], particles: [], texts: [], bolts: [], novas: [],
       beams: [], strikes: [],
       spawnAcc: 0, bossTimer: dailyMut === 'boss_gauntlet' ? Math.max(25, GM.firstBossAt * 0.65) : GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
-      cagesSurvived: 0, skillsStripped: 0,
+      cagesSurvived: 0, skillsStripped: 0, firewallBlocks: 0, clonesSpawned: 0, slashesFired: 0, sandboxBossIdx: 0,
       credits: 0, merchant: null, merchantTimer: 62, merchantBuys: 0,
       dpsHistory: [], curDps: 0, peakDps: 0, _dpsAcc: 0, _dpsTick: 0,
       bounty: null, bountyTimer: dailyMut === 'bounty_rush' ? 12 : 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
       reflectedCount: 0, beaconsDone: 0, goldfishKilled: 0, bossesKilled: 0,
       newAchievements: [],
-      nextId: 1, shake: 0, openingSpawned: false,
+      nextId: 1, shake: 0, openingSpawned: !!GM.sandbox,
       player: p1,
       ally: p2,
       players,
@@ -724,6 +758,7 @@
     const P = S.player;
     const unlockedAchSet = new Set(Array.isArray(opts.unlockedAch) ? opts.unlockedAch : []);
     function checkAchievements() {
+      if (GM.sandbox) return;
       for (const ach of ACHIEVEMENTS) {
         if (!unlockedAchSet.has(ach.id) && ach.check(S)) {
           unlockedAchSet.add(ach.id);
@@ -881,7 +916,7 @@
     };
     const nastyProb = () => GM.torment ? 1.0 : (S.time < 75 ? 0 : Math.min(0.95, (S.time - 70) / 260));
     function rollEnemySkills(T, elite) {
-      if (T.golden || !S.enabledEnemySkills.length) return [];
+      if (T.golden || T.dummy || !S.enabledEnemySkills.length) return [];
       const st = stageInfo();
       const ch = st.skillChance * (DIFF.skillMult != null ? DIFF.skillMult : 1) * (GM.torment ? 1.6 : 1) * (T.boss ? 2.5 : elite ? 1.8 : 1);
       if (ch <= 0 || rand() >= ch) return [];
@@ -898,13 +933,13 @@
       const T = ENEMY_TYPES[type];
       const capE = effEnemyCap();
       if (S.enemies.length + spawnQueue.length >= capE) {
-        if (!T.boss && !elite && !T.golden) return null;
-        const idx = S.enemies.findIndex(q => !q.boss && !q.golden);
+        if (!T.boss && !elite && !T.golden && !T.dummy) return null;
+        const idx = S.enemies.findIndex(q => !q.boss && !q.golden && !q.dummy);
         if (idx >= 0) S.enemies.splice(idx, 1);
       }
       const st = stageInfo();
       const np = nastyProb();
-      const isMiniBoss = !T.boss && !T.golden && type !== 'mini' && !!DIFF.bossMobs;
+      const isMiniBoss = !T.boss && !T.golden && !T.dummy && type !== 'mini' && !!DIFF.bossMobs;
       const isMegaBoss = !!T.boss && (!!DIFF.bossMobs || !!GM.torment);
       const bossExtraHp = T.boss ? (GM.torment ? 2.2 : (DIFF.bossMobs ? 1.85 : (1 + Math.max(0, st.stage - 2) * 0.36))) : 1;
       const sc = T.boss
@@ -934,7 +969,7 @@
         maxShieldHp: shBase,
         speed: T.speed * DIFF.speedMult * st.speedMult * (T.boss ? 1 + Math.min(S.time / 600, 0.28) : 1 + Math.min(S.time / 480, 0.56)) * (elite ? 1.12 : 1),
         dmg: T.dmg * dmgScale() * (elite ? 1.28 : 1) * (isMiniBoss ? 1.22 : 1),
-        xp: T.xp * (elite ? 5 : 1) * (isMiniBoss ? 3.5 : 1),
+        xp: T.xp * (elite ? 3.2 : 1) * (isMiniBoss ? 1.25 : 1),
         color: elite ? '#ffd166' : (isMegaBoss && DIFF.bossMobs ? '#ff0040' : (bv === 3 ? '#ff0040' : (isMiniBoss ? '#f43f5e' : T.color))),
         boss: !!T.boss, bossVariant: bv, miniBoss: isMiniBoss, megaBoss: isMegaBoss && DIFF.bossMobs,
         miniCd: isMiniBoss ? rr(2.4, 4.4) : 0,
@@ -950,7 +985,7 @@
         laserWarmup: 0, laserActive: 0, laserAngle: 0,
         aimWarmup: 0, aimAngle: 0, healCd: rr(1.8, 3.0), leechCd: 0,
         reflectTimer: 0, reflectCd: rr(5.5, 8.5), _refShotCd: 0, cageCd: rr(5.5, 8.5),
-        sniper: !!T.sniper, healer: !!T.healer, leech: !!T.leech,
+        sniper: !!T.sniper, healer: !!T.healer, leech: !!T.leech, dummy: !!T.dummy,
       };
       clampArena(e, e.r + 30);
       if (e.boss && e.bossVariant === 2) e.color = '#c77dff';
@@ -1066,6 +1101,7 @@
       const critColor = isCrit || amt > effDmg(atkP) * 1.4 ? '#ffd166' : (e.shieldHp > 0 && rem <= 0 ? '#38bdf8' : '#ffffff');
       floatText(e.x + rr(-8, 8), e.y - e.r, Math.max(1, Math.round(amt)), critColor, isCrit || amt > effDmg(atkP) * 1.4);
       emit('hit', { x: e.x, y: e.y });
+      if (e.type === 'dummy') { e.hp = e.maxHp; return; }
       if (e.hp <= 0) killEnemy(e, atkP);
     }
     function dropGem(x, y, v, kind, extra) {
@@ -1164,7 +1200,7 @@
       }
       burst(e.x, e.y, e.color, e.boss ? 120 : e.elite ? 36 : 12, e.boss ? 520 : e.elite ? 360 : 240);
 
-      let v = e.xp > 0 ? Math.max(1, Math.round(e.xp * (1 + Math.log1p(S.time / 70) * 1.15))) : 0;
+      let v = e.xp > 0 ? Math.max(1, Math.round(e.xp * (1 + Math.min(0.45, Math.log1p(S.time / 180) * 0.25)))) : 0;
       while (v > 0) { const g = v >= 100 ? 100 : v >= 25 ? 25 : v >= 5 ? 5 : 1; dropGem(e.x, e.y, g, 'xp'); v -= g; }
       if (e.elite) {
         dropGem(e.x, e.y, 1, 'chest');
@@ -1172,7 +1208,7 @@
       } else if (!e.boss) {
         const r = rand();
         const trapBoost = (GM.torment ? 2.4 : (S.time > 180 ? 1.45 : 1.0)) * (DIFF.bossMobs ? 1.85 : (DIFF.dmgMult >= 2.1 ? 1.35 : 1.0)) * (dailyMut === 'shield_overload' ? 2.0 : 1);
-        if (e.miniBoss && r < 0.06) dropGem(e.x, e.y, 1, 'chest');
+        if (e.miniBoss && r < 0.008) dropGem(e.x, e.y, 1, 'chest');
         else if (r < 0.010) dropGem(e.x, e.y, 20, 'heart');
         else if (r < 0.0135) dropGem(e.x, e.y, 1, 'magnet_orb');
         else if (r < 0.0170) dropGem(e.x, e.y, 1, 'overdrive');
@@ -1213,9 +1249,20 @@
         emit('bossDown', { x: e.x, y: e.y });
       } else emit('kill', { x: e.x, y: e.y, elite: e.elite });
     }
+    function tryFirewallBlock(pl, label) {
+      if (!pl || pl.downed || (pl.firewallLevel || 0) <= 0 || (pl.firewallCharges || 0) <= 0) return false;
+      pl.firewallCharges--;
+      S.firewallBlocks = (S.firewallBlocks || 0) + 1;
+      pushNova({ x: pl.x, y: pl.y, r: 12, maxR: 155, dmg: effDmg(pl) * 2.2, color: '#38bdf8', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set() });
+      burst(pl.x, pl.y, '#7df9ff', 22, 240);
+      floatText(pl.x, pl.y - 38, `🔐 防火墙免疫 [${label}]!`, '#7df9ff', true);
+      emit('firewallBlock', { playerId: pl.id, label });
+      checkAchievements();
+      return true;
+    }
     function hurtPlayer(pl, d, pierceShieldRatio) {
       if (typeof pl === 'number') { pierceShieldRatio = d; d = pl; pl = P; }
-      if (!pl || pl.downed || pl.iframes > 0 || S.phase !== 'play') return;
+      if (!pl || pl.downed || pl.godMode || pl.iframes > 0 || S.phase !== 'play') return;
       const bastionMit = (pl.bastionLevel > 0 && pl.shield > 0) ? Math.max(0.55, 1 - pl.bastionLevel * 0.08) : 1;
       d *= pl.dmgTakenMult * bastionMit * (pl.aegisTimer > 0 ? 0.78 : 1);
       pl.noHitTime = 0;
@@ -1845,6 +1892,11 @@
         if (inp.dash && pl.dashCd <= 0 && pl.silenceTimer <= 0) {
           pl.rootTimer = 0;
           pl.dashTime = 0.18; pl.dashCd = pl.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35; pl.iframes = Math.max(pl.iframes, 0.30);
+          if (pl.cloneLevel > 0 && S.clones.length < (pl.evoPhantom ? 8 : 6)) {
+            S.clones.push({ id: S.nextId++, x: pl.x, y: pl.y, heroId: pl.heroId, ownerIdx: pi, ttl: 4.8, maxTtl: 4.8, fireCd: 0.15, aim: pl.aim, evo: !!pl.evoPhantom });
+            S.clonesSpawned = (S.clonesSpawned || 0) + 1;
+            checkAchievements();
+          }
           if (pl.heroId === 'gemini') pl.dashBuff = pl.heroPerk === 'gemini_flash' ? 2.5 : 1.5;
           if (pl.heroPerk === 'gemini_flash') {
             for (let k = 0; k < 4; k++) {
@@ -1874,6 +1926,34 @@
         } else { pl.x += mx * effSpeed * dt; pl.y += my * effSpeed * dt; }
         clampArena(pl, pl.r + 12);
 
+        if (pl.firewallLevel > 0 && pl.firewallCharges < pl.firewallLevel) {
+          pl.firewallCd += dt;
+          const fwNeed = Math.max(10, 28 - pl.firewallLevel * 6);
+          if (pl.firewallCd >= fwNeed) { pl.firewallCd = 0; pl.firewallCharges++; }
+        }
+        if (pl.cloneLevel > 0) {
+          pl.cloneCd -= dt;
+          const maxClones = pl.evoPhantom ? 5 + pl.cloneLevel : 2 + pl.cloneLevel;
+          if (pl.cloneCd <= 0 && S.clones.length < Math.min(8, maxClones)) {
+            pl.cloneCd = Math.max(3.2, 7.8 - pl.cloneLevel * 1.1);
+            const ca = rr(0, Math.PI * 2);
+            S.clones.push({ id: S.nextId++, x: pl.x + Math.cos(ca) * 34, y: pl.y + Math.sin(ca) * 34, heroId: pl.heroId, ownerIdx: pi, ttl: 4.8, maxTtl: 4.8, fireCd: 0.2, aim: pl.aim, evo: !!pl.evoPhantom });
+            S.clonesSpawned = (S.clonesSpawned || 0) + 1;
+            checkAchievements();
+          }
+        }
+        if (pl.plasmaLevel > 0) {
+          pl.plasmaCd -= dt;
+          if (pl.plasmaCd <= 0 && S.plasmaOrbs.length < 6) {
+            pl.plasmaCd = Math.max(2.6, 5.8 - pl.plasmaLevel * 0.7);
+            const pt = nearestEnemy(560, pl.x, pl.y);
+            const pa = pt ? Math.atan2(pt.y - pl.y, pt.x - pl.x) : (pl.aim || 0);
+            S.plasmaOrbs.push({
+              x: pl.x, y: pl.y, vx: Math.cos(pa) * 145, vy: Math.sin(pa) * 145,
+              r: 22 + pl.plasmaLevel * 3, life: 5.0, tick: 0.08, ownerIdx: pi, lv: pl.plasmaLevel,
+            });
+          }
+        }
         if (pl.regen > 0 && pl.antiHealTimer <= 0) pl.hp = Math.min(pl.maxHp, pl.hp + pl.regen * dt);
         pl.noHitTime += dt;
         const shBoostMult = pl.shieldBoostTimer > 0 ? 2.2 : 1;
@@ -2026,8 +2106,9 @@
 
       // 战中随机奇点事件（信号信标 / 黄金算力鱼 / 星陨流星雨）
       const anchor = targetPlayer(0, 0);
-      S.anomalyTimer -= dt;
-      if (S.anomalyTimer <= 0) {
+      if (!GM.sandbox) {
+        S.anomalyTimer -= dt;
+        if (S.anomalyTimer <= 0) {
         S.anomalyTimer = 48;
         const kinds = ['beacon', 'goldfish', 'meteor_rain'];
         const kind = kinds[S.anomalyIdx % kinds.length];
@@ -2047,6 +2128,7 @@
         } else {
           S.meteorRain = { timer: 6.5, tick: 0 };
           emit('anomaly', { kind, title: '算力过载流星雨', desc: '连续全图星陨轰炸支援 6.5 秒！' });
+        }
         }
       }
       if (S.zone) {
@@ -2297,13 +2379,14 @@
         if (S.merchant.ttl <= 0 || Math.hypot(S.merchant.x - anchor.x, S.merchant.y - anchor.y) > 1500) S.merchant = null;
       }
 
-      // 战术广播系统（含真实补给与误导/幻觉广播）
+      // 战术广播系统（含真实补给与误导/幻觉广播；沙盒模式下关闭）
       if (S.broadcastPing) {
         S.broadcastPing.timer -= dt;
         if (S.broadcastPing.timer <= 0) S.broadcastPing = null;
       }
-      S.broadcastTimer -= dt;
-      if (S.broadcastTimer <= 0) {
+      if (!GM.sandbox) {
+        S.broadcastTimer -= dt;
+        if (S.broadcastTimer <= 0) {
         S.broadcastTimer = GM.torment ? rr(15, 22) : rr(34, 44);
         const ba = rr(0, Math.PI * 2), bd = rr(200, 320);
         const bx = anchor.x + Math.cos(ba) * bd, by = anchor.y + Math.sin(ba) * bd;
@@ -2368,79 +2451,82 @@
           S.broadcastPing = { x: bx, y: by, color: '#ef4444', label: '雷区', timer: 10, max: 10 };
           emit('broadcast', { fake: false, kind: bKind, title: '☠ [侦察告警] 前方检测到剧毒地雷与武器干扰器！', desc: '红色骷髅与紫色锁链均为负面陷阱，请看清小地图绕行！' });
         }
+        }
       }
 
-      // 生成敌人（开局零延迟伏击波）
-      if (!S.openingSpawned && S.time >= 0.2) {
-        S.openingSpawned = true;
-        if (S.enemies.length === 0) {
-          if (DIFF.bossMobs) {
-            for (let k = 0; k < 8; k++) {
-              const oa = k / 8 * Math.PI * 2;
-              spawnEnemy(k % 3 === 0 ? 'charger' : (k % 2 === 0 ? 'spitter' : 'grunt'), anchor.x + Math.cos(oa) * 290, anchor.y + Math.sin(oa) * 290, k === 0);
-            }
-          } else if (difficulty === 'abyss') {
-            for (let k = 0; k < 14; k++) {
-              const oa = k / 14 * Math.PI * 2;
-              spawnEnemy(k % 4 === 0 ? 'charger' : 'runner', anchor.x + Math.cos(oa) * 280, anchor.y + Math.sin(oa) * 280, k < 2);
-            }
-          } else if (difficulty === 'hard') {
-            for (let k = 0; k < 11; k++) {
-              const oa = k / 11 * Math.PI * 2;
-              spawnEnemy(k % 4 === 0 ? 'charger' : 'grunt', anchor.x + Math.cos(oa) * 275, anchor.y + Math.sin(oa) * 275, k === 0);
-            }
-          } else if (difficulty === 'standard') {
-            for (let k = 0; k < 8; k++) {
-              const oa = k / 8 * Math.PI * 2;
-              spawnEnemy(k === 0 ? 'charger' : (k % 2 === 0 ? 'runner' : 'grunt'), anchor.x + Math.cos(oa) * 270, anchor.y + Math.sin(oa) * 270);
-            }
-          } else {
-            for (let k = 0; k < 5; k++) {
-              const oa = k / 5 * Math.PI * 2;
-              spawnEnemy(k % 2 === 0 ? 'runner' : 'grunt', anchor.x + Math.cos(oa) * 265, anchor.y + Math.sin(oa) * 265);
+      // 生成敌人（开局零延迟伏击波；沙盒模式禁用自动刷怪与定时首领）
+      if (!GM.sandbox) {
+        if (!S.openingSpawned && S.time >= 0.2) {
+          S.openingSpawned = true;
+          if (S.enemies.length === 0) {
+            if (DIFF.bossMobs) {
+              for (let k = 0; k < 8; k++) {
+                const oa = k / 8 * Math.PI * 2;
+                spawnEnemy(k % 3 === 0 ? 'charger' : (k % 2 === 0 ? 'spitter' : 'grunt'), anchor.x + Math.cos(oa) * 290, anchor.y + Math.sin(oa) * 290, k === 0);
+              }
+            } else if (difficulty === 'abyss') {
+              for (let k = 0; k < 14; k++) {
+                const oa = k / 14 * Math.PI * 2;
+                spawnEnemy(k % 4 === 0 ? 'charger' : 'runner', anchor.x + Math.cos(oa) * 280, anchor.y + Math.sin(oa) * 280, k < 2);
+              }
+            } else if (difficulty === 'hard') {
+              for (let k = 0; k < 11; k++) {
+                const oa = k / 11 * Math.PI * 2;
+                spawnEnemy(k % 4 === 0 ? 'charger' : 'grunt', anchor.x + Math.cos(oa) * 275, anchor.y + Math.sin(oa) * 275, k === 0);
+              }
+            } else if (difficulty === 'standard') {
+              for (let k = 0; k < 8; k++) {
+                const oa = k / 8 * Math.PI * 2;
+                spawnEnemy(k === 0 ? 'charger' : (k % 2 === 0 ? 'runner' : 'grunt'), anchor.x + Math.cos(oa) * 270, anchor.y + Math.sin(oa) * 270);
+              }
+            } else {
+              for (let k = 0; k < 5; k++) {
+                const oa = k / 5 * Math.PI * 2;
+                spawnEnemy(k % 2 === 0 ? 'runner' : 'grunt', anchor.x + Math.cos(oa) * 265, anchor.y + Math.sin(oa) * 265);
+              }
             }
           }
         }
-      }
-      const bossOn = isBossActive();
-      const capNow = effSpawnCap();
-      const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
-      S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
-      while (S.spawnAcc >= 1) {
-        S.spawnAcc -= 1;
-        if (S.enemies.length + spawnQueue.length < capNow) { const [x, y] = ringPos(); spawnEnemy(pickType(), x, y); }
-      }
-      if (!bossOn) {
-        S.swarmTimer -= dt;
-        if (S.swarmTimer <= 0) {
-          S.swarmTimer = S.time > 240 ? 44 : 52;
-          const n = Math.min(DIFF.bossMobs ? 18 : 40, 14 + Math.floor(S.time / 36) * 3), base = rr(0, 6.28);
-          const sr = effSpawnR();
-          for (let i = 0; i < n && S.enemies.length + spawnQueue.length < capNow; i++) {
-            const a = base + i / n * Math.PI * 2;
-            spawnEnemy('runner', anchor.x + Math.cos(a) * sr, anchor.y + Math.sin(a) * sr);
-          }
-          emit('swarm', {});
+        const bossOn = isBossActive();
+        const capNow = effSpawnCap();
+        const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
+        S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
+        while (S.spawnAcc >= 1) {
+          S.spawnAcc -= 1;
+          if (S.enemies.length + spawnQueue.length < capNow) { const [x, y] = ringPos(); spawnEnemy(pickType(), x, y); }
         }
-        S.eliteTimer -= dt;
-        if (S.eliteTimer <= 0) {
-          S.eliteTimer = S.time > 240 ? 32 : 40;
-          const eliteCount = (S.time >= 210 || difficulty === 'abyss') ? 2 : 1;
-          const etypes = S.time > 85 ? ['charger', 'splitter', 'tank'] : ['charger', 'splitter'];
-          for (let i = 0; i < eliteCount && S.enemies.length + spawnQueue.length < effEnemyCap(); i++) {
-            const [x, y] = ringPos(40);
-            spawnEnemy(etypes[(rand() * etypes.length) | 0], x, y, true);
+        if (!bossOn) {
+          S.swarmTimer -= dt;
+          if (S.swarmTimer <= 0) {
+            S.swarmTimer = S.time > 240 ? 44 : 52;
+            const n = Math.min(DIFF.bossMobs ? 18 : 40, 14 + Math.floor(S.time / 36) * 3), base = rr(0, 6.28);
+            const sr = effSpawnR();
+            for (let i = 0; i < n && S.enemies.length + spawnQueue.length < capNow; i++) {
+              const a = base + i / n * Math.PI * 2;
+              spawnEnemy('runner', anchor.x + Math.cos(a) * sr, anchor.y + Math.sin(a) * sr);
+            }
+            emit('swarm', {});
           }
-          emit('elite', {});
+          S.eliteTimer -= dt;
+          if (S.eliteTimer <= 0) {
+            S.eliteTimer = S.time > 240 ? 32 : 40;
+            const eliteCount = (S.time >= 210 || difficulty === 'abyss') ? 2 : 1;
+            const etypes = S.time > 85 ? ['charger', 'splitter', 'tank'] : ['charger', 'splitter'];
+            for (let i = 0; i < eliteCount && S.enemies.length + spawnQueue.length < effEnemyCap(); i++) {
+              const [x, y] = ringPos(40);
+              spawnEnemy(etypes[(rand() * etypes.length) | 0], x, y, true);
+            }
+            emit('elite', {});
+          }
         }
-      }
-      S.bossTimer -= dt;
-      if (S.bossTimer <= 0 && !S.boss) {
-        S.bossTimer = dailyMut === 'boss_gauntlet' ? Math.max(25, GM.bossInterval * 0.65) : GM.bossInterval;
-        cullForBoss();
-        const [x, y] = ringPos(0);
-        S.boss = spawnEnemy('boss', x, y); S.bossCount++;
-        emit('boss', { variant: S.boss.bossVariant });
+        S.bossTimer -= dt;
+        if (S.bossTimer <= 0 && !S.boss) {
+          S.bossTimer = dailyMut === 'boss_gauntlet' ? Math.max(25, GM.bossInterval * 0.65) : GM.bossInterval;
+          cullForBoss();
+          const [x, y] = ringPos(0);
+          S.boss = spawnEnemy('boss', x, y); S.bossCount++;
+          emit('boss', { variant: S.boss.bossVariant });
+        }
       }
       if (spawnQueue.length) { for (const e of spawnQueue) S.enemies.push(e); spawnQueue.length = 0; }
 
@@ -2491,7 +2577,15 @@
           }
         }
         e.rot += dt * (e.boss ? 0.8 : 2);
-        const tgtP = S.coop ? targetPlayer(e.x, e.y) : P;
+        let tgtP = S.coop ? targetPlayer(e.x, e.y) : P;
+        if (!e.dummy && S.clones.length > 0) {
+          let bestCl = null, clD2 = 280 * 280;
+          for (const cl of S.clones) {
+            const c2 = (cl.x - e.x) ** 2 + (cl.y - e.y) ** 2;
+            if (c2 < clD2) { clD2 = c2; bestCl = cl; }
+          }
+          if (bestCl) tgtP = bestCl;
+        }
         const dx = tgtP.x - e.x, dy = tgtP.y - e.y, d = Math.hypot(dx, dy) || 1;
         const ux = dx / d, uy = dy / d;
         let slow = (tgtP.sanctuaryTimer > 0 && d < 230) ? 0.55 : 1;
@@ -2717,7 +2811,9 @@
                 e.gravityWellTimer = 2.4;
                 floatText(e.x, e.y - 54, '🌀 深渊引力黑洞!', '#c084fc', true);
               } else if (pickN === 2) {
-                tgtP.antiHealTimer = Math.max(tgtP.antiHealTimer || 0, 5.0);
+                if (!tryFirewallBlock(tgtP, '禁疗诅咒')) {
+                  tgtP.antiHealTimer = Math.max(tgtP.antiHealTimer || 0, 5.0);
+                }
                 for (let k = 0; k < 5 && S.hazards.length < 40; k++) {
                   const ha = k / 5 * Math.PI * 2;
                   pushHazard({ x: tgtP.x + Math.cos(ha) * 105, y: tgtP.y + Math.sin(ha) * 105, r: 64, timer: 0.72, max: 0.72, dmg: 15 * dmgScale(), color: '#ff0040' });
@@ -2914,6 +3010,21 @@
           }
           if (pl.evoStorm && pl.shotCount % 5 === 0) {
             pushStrike({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: baseDmg * 1.9, color: ph.color, src: 'chain', ownerIdx: pi, done: false });
+          }
+          const slashMod = pl.evoVoidReaper ? 2 : 4;
+          if (pl.slashLevel > 0 && pl.shotCount % slashMod === 0 && S.slashes.length < 18) {
+            const nSl = pl.evoVoidReaper ? 2 : 1;
+            for (let si = 0; si < nSl; si++) {
+              const sa = pl.aim + (nSl === 2 ? (si === 0 ? -0.18 : 0.18) : 0);
+              S.slashes.push({
+                x: pl.x, y: pl.y, vx: Math.cos(sa) * 520, vy: Math.sin(sa) * 520, a: sa,
+                r: 58 + pl.slashLevel * 10 + (pl.evoVoidReaper ? 18 : 0),
+                life: 0.52, maxLife: 0.52, dmg: baseDmg * (1.85 + pl.slashLevel * 0.45),
+                ownerIdx: pi, evo: !!pl.evoVoidReaper, hit: [],
+              });
+            }
+            S.slashesFired = (S.slashesFired || 0) + nSl;
+            checkAchievements();
           }
           emit('shoot', {});
         }
@@ -3340,6 +3451,99 @@
       }
       compact(S.strikes, st => st.timer > -0.22);
 
+      // V18: 量子残影分身（嘲讽敌群 + 自动射击 + 消散冲击波）
+      for (const cl of S.clones) {
+        cl.ttl -= dt;
+        const ownP = S.players[cl.ownerIdx || 0] || P;
+        cl.fireCd -= dt;
+        const ct = nearestEnemy(520, cl.x, cl.y);
+        if (ct) cl.aim = Math.atan2(ct.y - cl.y, ct.x - cl.x);
+        if (cl.fireCd <= 0 && ct) {
+          cl.fireCd = cl.evo ? ownP.fireInterval * 1.15 : ownP.fireInterval * 1.55;
+          const cnt = cl.evo ? Math.min(4, ownP.multishot || 1) : 1;
+          for (let ci = 0; ci < cnt; ci++) {
+            const ca = cl.aim + (ci - (cnt - 1) / 2) * 0.14;
+            pushBullet({
+              x: cl.x, y: cl.y, vx: Math.cos(ca) * 680, vy: Math.sin(ca) * 680,
+              life: 0.85, pierce: cl.evo ? 2 : 1, homing: 3.5, dmgMult: cl.evo ? 0.95 : 0.55,
+              splashR: 0, shape: HEROES[cl.heroId].bulletShape, color: '#7df9ff',
+              src: 'mecha', ownerIdx: cl.ownerIdx || 0, hit: [],
+            });
+          }
+          if (cl.evo && ownP.chain > 0) chainLightning(ct, 2, ownP);
+        }
+        if (cl.ttl <= 0) {
+          pushNova({
+            x: cl.x, y: cl.y, r: 10, maxR: cl.evo ? 200 : 120,
+            dmg: effDmg(ownP) * (cl.evo ? 3.2 : 1.8),
+            color: cl.evo ? '#f472b6' : '#7df9ff', src: 'nova', ownerIdx: cl.ownerIdx || 0, hit: new Set(),
+          });
+          burst(cl.x, cl.y, '#7df9ff', 18, 220);
+        }
+      }
+      compact(S.clones, cl => cl.ttl > 0);
+
+      // V18: 虚空斩裂剑气（穿透斩灭敌弹 + 破盾 + 3x 破囚笼）
+      for (const sl of S.slashes) {
+        sl.x += sl.vx * dt; sl.y += sl.vy * dt; sl.life -= dt;
+        const ownP = S.players[sl.ownerIdx || 0] || P;
+        for (const eb of S.ebullets) {
+          if (eb.life > 0 && (eb.x - sl.x) ** 2 + (eb.y - sl.y) ** 2 <= (sl.r + eb.r) ** 2) {
+            eb.life = 0;
+            S.reflectedCount++;
+          }
+        }
+        for (const cg of S.cages) {
+          if (cg.hp <= 0 || cg.warmup > 0) continue;
+          const ck = 'sl_' + cg.id;
+          if (!sl.hit.includes(ck) && Math.hypot(cg.x - sl.x, cg.y - sl.y) <= sl.r + cg.r) {
+            sl.hit.push(ck);
+            cg.hp -= sl.dmg * (sl.evo ? 3.0 : 1.8);
+            if (cg.hp <= 0) {
+              cg.timer = 0; S.cagesSurvived = (S.cagesSurvived || 0) + 1;
+              burst(cg.x, cg.y, '#7df9ff', 36, 300);
+              emit('cageBreak', { x: cg.x, y: cg.y, shattered: true });
+            }
+          }
+        }
+        gridQuery(sl.x, sl.y, sl.r + 48, tmp);
+        for (const e of tmp) {
+          if (sl.hit.includes(e.id)) continue;
+          if ((e.x - sl.x) ** 2 + (e.y - sl.y) ** 2 <= (sl.r + e.r) ** 2) {
+            sl.hit.push(e.id);
+            const isCrit = (sl.evo && (e.boss || e.shieldHp > 0)) || rand() < ownP.critChance;
+            const shBonus = e.shieldHp > 0 ? 1.5 : 1;
+            damage(e, sl.dmg * shBonus * (isCrit ? ownP.critMult : 1), sl.vx * 0.12, sl.vy * 0.12, isCrit, 'main', ownP);
+          }
+        }
+      }
+      compact(S.slashes, sl => sl.life > 0);
+
+      // V18: 磁暴聚能电球（持续电击 + 牵引敌群）
+      for (const orb of S.plasmaOrbs) {
+        orb.x += orb.vx * dt; orb.y += orb.vy * dt; orb.life -= dt;
+        orb.tick -= dt;
+        const ownP = S.players[orb.ownerIdx || 0] || P;
+        if (orb.tick <= 0) {
+          orb.tick = 0.25;
+          gridQuery(orb.x, orb.y, 145 + 48, tmp);
+          let zaps = 0;
+          for (const e of tmp) {
+            const dx = orb.x - e.x, dy = orb.y - e.y, d2 = dx * dx + dy * dy;
+            if (d2 <= 145 * 145) {
+              if (!e.boss && d2 > 400) { e.kx += dx * 1.4; e.ky += dy * 1.4; }
+              if (zaps < 3 + (orb.lv || 1)) {
+                zaps++;
+                pushBolt({ x1: orb.x, y1: orb.y, x2: e.x, y2: e.y, life: 0.18, seed: rand(), color: '#a78bfa' });
+                damage(e, effDmg(ownP) * (0.72 + (orb.lv || 1) * 0.22), 0, 0, false, 'chain', ownP);
+              }
+            }
+          }
+          if (zaps > 0) emit('zap', {});
+        }
+      }
+      compact(S.plasmaOrbs, orb => orb.life > 0);
+
       // 敌方亡语地面危险区
       for (const hz of S.hazards) {
         hz.timer -= dt;
@@ -3366,16 +3570,16 @@
             const wasIfr = pl.iframes > 0;
             hurtPlayer(pl, b.dmg || 12, b.pierceShield || 0);
             if (!wasIfr && S.phase === 'play' && !pl.downed) {
-              if (b.snare) {
+              if (b.snare && !tryFirewallBlock(pl, '定身电索')) {
                 pl.rootTimer = Math.max(pl.rootTimer || 0, 1.6);
                 floatText(pl.x, pl.y - 30, '⛓ 定身束缚!', '#c084fc', true);
               }
-              if (b.silence) {
+              if (b.silence && !tryFirewallBlock(pl, '技能沉默')) {
                 pl.silenceTimer = Math.max(pl.silenceTimer || 0, b.silence);
                 pl.ultCd = Math.min(pl.ultCdMax, pl.ultCd + pl.ultCdMax * 0.14);
                 floatText(pl.x, pl.y - 38, '🔇 技能沉默!', '#fb7185', true);
               }
-              if (b.stripSkill) {
+              if (b.stripSkill && !tryFirewallBlock(pl, '协议剥夺')) {
                 stripPlayerSkill(pl, b.stripSkill === 'full');
               }
             }
@@ -3415,7 +3619,7 @@
             emit('mimic', { fakeKind: g.fakeKind });
             if (g.fakeKind === 'heart') {
               hurtPlayer(picker, Math.max(18, Math.round(20 * dmgScale() * 0.85)), 0.25);
-              picker.antiHealTimer = Math.max(picker.antiHealTimer, 3.5);
+              if (!tryFirewallBlock(picker, '禁疗伏击')) picker.antiHealTimer = Math.max(picker.antiHealTimer, 3.5);
               for (let k = 0; k < 4; k++) { const a = rand() * Math.PI * 2; spawnEnemy('runner', picker.x + Math.cos(a) * 210, picker.y + Math.sin(a) * 210); }
               floatText(picker.x, picker.y - 26, '😈 伪装回复心 · 禁疗伏击!', '#ff4d6d', true);
             } else if (g.fakeKind === 'chest') {
@@ -3423,8 +3627,10 @@
               for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; spawnEnemy('charger', picker.x + Math.cos(a) * 225, picker.y + Math.sin(a) * 225); }
               floatText(picker.x, picker.y - 26, '😈 拟态宝箱怪! 重创伏击!', '#ff4d6d', true);
             } else if (g.fakeKind === 'overdrive') {
-              picker.jamTimer = Math.max(picker.jamTimer, 5.2);
-              picker.curseSlowTimer = Math.max(picker.curseSlowTimer, 4.5);
+              if (!tryFirewallBlock(picker, '干扰过载')) {
+                picker.jamTimer = Math.max(picker.jamTimer, 5.2);
+                picker.curseSlowTimer = Math.max(picker.curseSlowTimer, 4.5);
+              }
               floatText(picker.x, picker.y - 26, '😈 伪装超频 · 重度过载干扰!', '#c084fc', true);
             } else {
               picker.shield = Math.max(0, picker.shield * 0.25);
@@ -3442,29 +3648,37 @@
             floatText(picker.x, picker.y - 26, '☠ 穿盾毒雷爆破!', '#ff4d6d', true);
             emit('trap', { kind: 'trap_mine' });
           } else if (g.kind === 'curse_slow') {
-            picker.curseSlowTimer = Math.max(picker.curseSlowTimer, 6.0);
-            picker.antiHealTimer = Math.max(picker.antiHealTimer, 4.0);
-            picker.shield = Math.max(0, picker.shield * 0.62);
+            if (!tryFirewallBlock(picker, '腐化重诅咒')) {
+              picker.curseSlowTimer = Math.max(picker.curseSlowTimer, 6.0);
+              picker.antiHealTimer = Math.max(picker.antiHealTimer, 4.0);
+              picker.shield = Math.max(0, picker.shield * 0.62);
+            }
             burst(g.x, g.y, '#a855f7', 22, 240);
             floatText(picker.x, picker.y - 26, '⛓ 腐化重诅咒 -35%速/禁疗!', '#c084fc', true);
             emit('trap', { kind: 'curse_slow' });
           } else if (g.kind === 'jam_trap') {
-            picker.jamTimer = Math.max(picker.jamTimer, 5.0);
-            picker.aegisCd = Math.min(picker.aegisCdMax, picker.aegisCd + 3.0);
-            picker.ultCd = Math.min(picker.ultCdMax, picker.ultCd + 4.5);
+            if (!tryFirewallBlock(picker, '全频干扰')) {
+              picker.jamTimer = Math.max(picker.jamTimer, 5.0);
+              picker.aegisCd = Math.min(picker.aegisCdMax, picker.aegisCd + 3.0);
+              picker.ultCd = Math.min(picker.ultCdMax, picker.ultCd + 4.5);
+            }
             for (let k = 0; k < 4; k++) { const a = rand() * Math.PI * 2; spawnEnemy(k === 0 ? 'charger' : 'runner', picker.x + Math.cos(a) * 230, picker.y + Math.sin(a) * 230); }
             burst(g.x, g.y, '#f97316', 22, 240);
             floatText(picker.x, picker.y - 26, '✖ 全频干扰 攻速-45%&锁技能!', '#fb923c', true);
             emit('trap', { kind: 'jam_trap' });
           } else if (g.kind === 'reverse_trap') {
-            picker.reverseTimer = Math.max(picker.reverseTimer, 4.8);
-            picker.blindTimer = Math.max(picker.blindTimer, 1.8);
+            if (!tryFirewallBlock(picker, '神经反转')) {
+              picker.reverseTimer = Math.max(picker.reverseTimer, 4.8);
+              picker.blindTimer = Math.max(picker.blindTimer, 1.8);
+            }
             burst(g.x, g.y, '#e879f9', 22, 240);
             floatText(picker.x, picker.y - 26, '🔀 神经反转 4.8s + 闪盲!', '#e879f9', true);
             emit('trap', { kind: 'reverse_trap' });
           } else if (g.kind === 'blackout_trap') {
-            picker.blindTimer = Math.max(picker.blindTimer, 6.5);
-            picker.shield = Math.max(0, picker.shield * 0.70);
+            if (!tryFirewallBlock(picker, '致盲黑幕')) {
+              picker.blindTimer = Math.max(picker.blindTimer, 6.5);
+              picker.shield = Math.max(0, picker.shield * 0.70);
+            }
             burst(g.x, g.y, '#64748b', 24, 240);
             floatText(picker.x, picker.y - 26, '🌑 深度致盲 6.5s!', '#cbd5e1', true);
             emit('trap', { kind: 'blackout_trap' });
@@ -3578,6 +3792,12 @@
       compact(S.bolts, b => b.life > 0);
       for (const bm of S.beams) bm.life -= dt;
       compact(S.beams, bm => bm.life > 0);
+      for (const em of S.emotes) {
+        em.life -= dt;
+        const own = S.players.find(p => p.id === em.playerId);
+        if (own) { em.x = own.x; em.y = own.y; }
+      }
+      compact(S.emotes, em => em.life > 0);
       S.shake *= Math.exp(-dt * 10);
     }
 
@@ -3685,8 +3905,15 @@
         ebullets: S.ebullets.filter(b => b.life > 0).map(b => Object.assign({}, b)),
         hazards: S.hazards.filter(h => h.timer > 0).map(h => Object.assign({}, h)),
         cages: (S.cages || []).filter(cg => cg.hp > 0 && cg.timer > 0).map(cg => Object.assign({}, cg, { trappedIds: (cg.trappedIds || []).slice() })),
+        clones: (S.clones || []).map(cl => Object.assign({}, cl)),
+        slashes: (S.slashes || []).map(sl => Object.assign({}, sl, { hit: (sl.hit || []).slice() })),
+        plasmaOrbs: (S.plasmaOrbs || []).map(o => Object.assign({}, o)),
         cagesSurvived: S.cagesSurvived || 0,
         skillsStripped: S.skillsStripped || 0,
+        firewallBlocks: S.firewallBlocks || 0,
+        clonesSpawned: S.clonesSpawned || 0,
+        slashesFired: S.slashesFired || 0,
+        sandboxBossIdx: S.sandboxBossIdx || 0,
         gems: S.gems.filter(g => !g.dead).map(g => Object.assign({}, g)),
         novas: S.novas.map(n => Object.assign({}, n, { hit: Array.from(n.hit || []) })),
         strikes: S.strikes.map(st => Object.assign({}, st)),
@@ -3706,11 +3933,14 @@
         'credits', 'merchantTimer', 'merchantBuys', 'curDps', 'peakDps',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx',
-        'cagesSurvived', 'skillsStripped',
+        'cagesSurvived', 'skillsStripped', 'firewallBlocks', 'clonesSpawned', 'slashesFired', 'sandboxBossIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
       for (const k of scalarKeys) if (data[k] !== undefined) S[k] = data[k];
       S.cages = Array.isArray(data.cages) ? data.cages.map(cg => Object.assign({}, cg, { trappedIds: (cg.trappedIds || []).slice() })) : [];
+      S.clones = Array.isArray(data.clones) ? data.clones.map(cl => Object.assign({}, cl)) : [];
+      S.slashes = Array.isArray(data.slashes) ? data.slashes.map(sl => Object.assign({}, sl, { hit: (sl.hit || []).slice() })) : [];
+      S.plasmaOrbs = Array.isArray(data.plasmaOrbs) ? data.plasmaOrbs.map(o => Object.assign({}, o)) : [];
       S.choices = Array.isArray(data.choices) ? data.choices.map(c => Object.assign({}, c)) : null;
       S.broadcastPing = data.broadcastPing ? Object.assign({}, data.broadcastPing) : null;
       S.zone = data.zone ? Object.assign({}, data.zone) : null;
@@ -3808,7 +4038,122 @@
 
     const stripSkill = (playerIdx, fullWipe) => stripPlayerSkill(S.players[playerIdx || 0] || P, !!fullWipe);
 
-    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, stripSkill, spawnCage, exportSave, rand };
+    function triggerEmote(playerIdx, text, color) {
+      const pl = S.players[playerIdx || 0] || P;
+      if (!pl || !text) return false;
+      const cleanText = String(text).slice(0, 28);
+      const c = color || (HEROES[pl.heroId] && HEROES[pl.heroId].color) || '#00f5d4';
+      S.emotes.push({ id: S.nextId++, playerId: pl.id, x: pl.x, y: pl.y - 44, text: cleanText, color: c, life: 2.6, max: 2.6 });
+      if (S.emotes.length > 16) S.emotes.shift();
+      emit('emote', { playerId: pl.id, text: cleanText, color: c });
+      return true;
+    }
+
+    function sandboxAction(action) {
+      if (!GM.sandbox) return false;
+      if (action === 'dummy') {
+        const dummies = S.enemies.filter(e => e.dummy && !e.dead);
+        if (dummies.length >= 6) {
+          const idx = S.enemies.indexOf(dummies[0]);
+          if (idx >= 0) S.enemies.splice(idx, 1);
+        }
+        const pos = { x: P.x + Math.cos(P.aim) * 190, y: P.y + Math.sin(P.aim) * 190 };
+        clampArena(pos, 70);
+        const d = spawnEnemy('dummy', pos.x, pos.y, false);
+        if (d) {
+          const qi = spawnQueue.indexOf(d);
+          if (qi >= 0) { spawnQueue.splice(qi, 1); S.enemies.push(d); }
+          floatText(d.x, d.y - 38, '🎯 全息木桩就位', '#38bdf8', true);
+          return true;
+        }
+        return false;
+      }
+      if (action === 'levelup') {
+        S.xp += S.xpNext;
+        checkLevel();
+        return true;
+      }
+      if (action === 'maxbuild') {
+        for (const u of UPGRADES) {
+          while ((P.upgradeLevels[u.id] || 0) < Math.min(u.max, 3)) {
+            u.apply(P);
+            P.upgradeLevels[u.id] = (P.upgradeLevels[u.id] || 0) + 1;
+          }
+        }
+        for (const ev of EVOLUTIONS) {
+          if ((P.upgradeLevels[ev.id] || 0) <= 0) {
+            ev.apply(P);
+            P.upgradeLevels[ev.id] = 1;
+          }
+        }
+        S.upgradeLevels = P.upgradeLevels;
+        P.hp = P.maxHp; P.shield = Math.max(P.shield, P.maxShield);
+        floatText(P.x, P.y - 38, '🌟 全 15 觉醒满配启动!', '#ffd166', true);
+        return true;
+      }
+      if (action === 'boss') {
+        const idx = (S.sandboxBossIdx || 0) % 4;
+        S.sandboxBossIdx = idx + 1;
+        const ba = P.aim + 0.3, bd = 340;
+        const bPos = { x: P.x + Math.cos(ba) * bd, y: P.y + Math.sin(ba) * bd };
+        clampArena(bPos, 110);
+        const b = spawnEnemy('boss', bPos.x, bPos.y, false);
+        if (b) {
+          b.bossVariant = idx + 1;
+          b.color = b.bossVariant === 2 ? '#c77dff' : (b.bossVariant === 4 ? '#00f5d4' : (b.bossVariant === 3 ? '#ff0040' : '#ff2a54'));
+          const qi = spawnQueue.indexOf(b);
+          if (qi >= 0) { spawnQueue.splice(qi, 1); S.enemies.push(b); }
+          S.boss = b; S.bossCount++;
+          floatText(b.x, b.y - 48, `👹 沙盒 Boss V${b.bossVariant} 降临!`, b.color, true);
+          return true;
+        }
+        return false;
+      }
+      if (action === 'wave') {
+        const types = ['grunt', 'runner', 'spitter', 'charger', 'sniper', 'splitter', 'shielder', 'tank'];
+        for (let i = 0; i < 14; i++) {
+          const a = (Math.PI * 2 * i) / 14 + rr(-0.15, 0.15), d = rr(270, 420);
+          const pos = { x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d };
+          clampArena(pos, 70);
+          const e = spawnEnemy(types[i % types.length], pos.x, pos.y, i === 0);
+          if (e) {
+            const qi = spawnQueue.indexOf(e);
+            if (qi >= 0) { spawnQueue.splice(qi, 1); S.enemies.push(e); }
+          }
+        }
+        floatText(P.x, P.y - 38, '🌊 沙盒敌潮投送 x14', '#ff7b72', true);
+        return true;
+      }
+      if (action === 'merchant') {
+        const pool = MERCHANT_ITEMS.slice(), picked = [];
+        while (picked.length < 4 && pool.length) picked.push(Object.assign({}, pool.splice((rand() * pool.length) | 0, 1)[0], { bought: false }));
+        const mp = { x: P.x + Math.cos(P.aim) * 165, y: P.y + Math.sin(P.aim) * 165 };
+        clampArena(mp, 120);
+        S.credits = (S.credits || 0) + 600;
+        S.merchant = { x: mp.x, y: mp.y, r: 62, ttl: 60, maxTtl: 60, near: false, items: picked };
+        emit('merchant', { title: '沙盒黑市补给空降', desc: '+600 Credits，靠近按 [B] 测试黑市道具！' });
+        return true;
+      }
+      if (action === 'cage') {
+        spawnCage(P.x, P.y, 130, 6.5, 420, '#ff2a54');
+        floatText(P.x, P.y - 44, '⛓ 禁锢囚笼测试!', '#ff2a54', true);
+        return true;
+      }
+      if (action === 'god') {
+        P.godMode = !P.godMode;
+        if (P.godMode) { P.hp = P.maxHp; P.shield = Math.max(P.shield, P.maxShield); }
+        floatText(P.x, P.y - 36, P.godMode ? '🛡 沙盒无敌 ON' : '🛡 沙盒无敌 OFF', '#00f5d4', true);
+        return true;
+      }
+      if (action === 'clear') {
+        S.enemies.length = 0; spawnQueue.length = 0; S.ebullets.length = 0; S.hazards.length = 0; S.cages.length = 0; S.boss = null;
+        floatText(P.x, P.y - 36, '🧹 全场清空', '#94a3b8', true);
+        return true;
+      }
+      return false;
+    }
+
+    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, stripSkill, spawnCage, triggerEmote, sandboxAction, exportSave, rand };
   }
 
   // 演示 / 测试 / AI 搭档 / 60FPS 弹道闪避托管用自动驾驶
@@ -3956,9 +4301,9 @@
     const S = game.state;
     const prio = [
       'evo_rail', 'evo_storm', 'evo_blades', 'evo_nova', 'evo_aegis', 'evo_bastion', 'evo_meteor', 'evo_frost',
-      'evo_mecha_swarm', 'evo_fortress_mech', 'evo_mecha_command', 'evo_plague_nova', 'evo_ult_apocalypse',
+      'evo_mecha_swarm', 'evo_fortress_mech', 'evo_mecha_command', 'evo_plague_nova', 'evo_ult_apocalypse', 'evo_phantom_army', 'evo_void_reaper',
       'multi', 'rate', 'dmg', 'singularity', 'omni_shield', 'bastion', 'berserk', 'thorns', 'vamp', 'frost', 'execute',
-      'aegis', 'drone', 'turret', 'bomber_bot', 'mecha_guard', 'mecha_overclock', 'poison_core',
+      'aegis', 'drone', 'turret', 'bomber_bot', 'mecha_guard', 'mecha_overclock', 'poison_core', 'phase_clone', 'void_blade', 'overcharge_orb', 'protocol_firewall',
       'orbit', 'nova', 'shield_nova', 'shield', 'hp', 'pierce', 'chain', 'meteor', 'ricochet', 'gravity', 'phoenix', 'ult_core', 'ult_amp', 'ult_echo', 'crit', 'vision', 'regen', 'magnet', 'speed',
       'overclock_dmg', 'overclock_haste', 'overclock_crit', 'overclock_true', 'overclock_shield', 'overclock_vamp', 'overclock_swarm', 'overclock_ult', 'overclock_aura', 'overclock_speed', 'heal',
     ];
@@ -3977,6 +4322,11 @@
       diff: S.difficulty, rel: S.relicId || 'none', tsl: +(S.timeSlowTimer || 0).toFixed(2), dly: S.dailyChallenge ? { dt: S.dailyChallenge.date, m: S.dailyChallenge.mutatorId } : null,
       cr: S.credits || 0, dps: Math.round(S.curDps || 0), pdps: Math.round(S.peakDps || 0),
       cs: S.cagesSurvived || 0, sks: S.skillsStripped || 0,
+      fwb: S.firewallBlocks || 0, cls: S.clonesSpawned || 0, slf: S.slashesFired || 0,
+      clo: (S.clones || []).map(cl => [+cl.x.toFixed(1), +cl.y.toFixed(1), cl.heroId, +cl.ttl.toFixed(1), cl.maxTtl || 5.0, +(cl.aim || 0).toFixed(2)]),
+      sla: (S.slashes || []).slice(0, 18).map(sl => [+sl.x.toFixed(1), +sl.y.toFixed(1), +sl.a.toFixed(2), +sl.r.toFixed(1), sl.maxR || sl.r, +sl.life.toFixed(2), sl.maxLife || sl.max || 0.52, sl.color || '#c084fc', (sl.evo || sl.reaper) ? 1 : 0]),
+      plb: (S.plasmaOrbs || []).slice(0, 8).map(o => [+o.x.toFixed(1), +o.y.toFixed(1), o.r || 22, +o.life.toFixed(2), o.max || 5.0, o.color || '#38bdf8']),
+      emt: (S.emotes || []).slice(0, 8).map(m => [m.playerId, +m.x.toFixed(1), +m.y.toFixed(1), m.text, m.color, +m.life.toFixed(2), m.max]),
       cgs: (S.cages || []).map(c => [c.id, +c.x.toFixed(1), +c.y.toFixed(1), c.r, +c.warmup.toFixed(2), +c.timer.toFixed(1), c.maxTimer, Math.round(c.hp), c.maxHp, c.color]),
       mer: S.merchant ? { x: +S.merchant.x.toFixed(1), y: +S.merchant.y.toFixed(1), ttl: +S.merchant.ttl.toFixed(1), m: S.merchant.maxTtl, n: S.merchant.near ? 1 : 0, it: S.merchant.items.map(i => [i.id, i.icon, i.name, i.cost, i.desc, i.bought ? 1 : 0]) } : null,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
@@ -3988,6 +4338,7 @@
         aim: +p.aim.toFixed(2), ifr: p.iframes > 0 ? 1 : 0, down: p.downed ? 1 : 0, rvp: +p.reviveProgress.toFixed(2),
         ae: +p.aegisTimer.toFixed(2), aem: p.aegisMax, aec: +p.aegisCd.toFixed(2), aecm: p.aegisCdMax,
         uc: +p.ultCd.toFixed(2), ucm: p.ultCdMax, ulv: p.ultLevel || 0, uamp: p.ultAmpLevel || 0, uec: p.ultEchoLevel || 0, eu: p.evoUlt ? 1 : 0, dc: +p.dashCd.toFixed(2), od: +p.overdrive.toFixed(1),
+        fwc: p.firewallCharges || 0, fwl: p.firewallLevel || 0, gm: p.godMode ? 1 : 0,
         sb: p.sanctuaryTimer > 0 ? 1 : 0, cdm: p.claudeDomainTimer > 0 ? +p.claudeDomainTimer.toFixed(2) : 0,
         vis: p.visionLevel || 0, fov: +(p.fovMult || 1).toFixed(2),
         cs: +(p.curseSlowTimer || 0).toFixed(1), jm: +(p.jamTimer || 0).toFixed(1), sbT: +(p.shieldBoostTimer || 0).toFixed(1),
@@ -4042,6 +4393,13 @@
     if (snap.pdps != null) S.peakDps = snap.pdps;
     if (snap.cs != null) S.cagesSurvived = snap.cs;
     if (snap.sks != null) S.skillsStripped = snap.sks;
+    if (snap.fwb != null) S.firewallBlocks = snap.fwb;
+    if (snap.cls != null) S.clonesSpawned = snap.cls;
+    if (snap.slf != null) S.slashesFired = snap.slf;
+    S.clones = Array.isArray(snap.clo) ? snap.clo.map(a => ({ x: a[0], y: a[1], heroId: a[2], ttl: a[3], maxTtl: a[4], aim: a[5] })) : [];
+    S.slashes = Array.isArray(snap.sla) ? snap.sla.map(a => ({ x: a[0], y: a[1], a: a[2], r: a[3], maxR: a[4], life: a[5], maxLife: a[6], max: a[6], color: a[7], evo: !!a[8], reaper: !!a[8] })) : [];
+    S.plasmaOrbs = Array.isArray(snap.plb) ? snap.plb.map(a => ({ x: a[0], y: a[1], r: a[2], life: a[3], max: a[4], color: a[5] })) : [];
+    S.emotes = Array.isArray(snap.emt) ? snap.emt.map(a => ({ playerId: a[0], x: a[1], y: a[2], text: a[3], color: a[4], life: a[5], max: a[6] })) : [];
     S.cages = Array.isArray(snap.cgs) ? snap.cgs.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], warmup: a[4], timer: a[5], maxTimer: a[6], hp: a[7], maxHp: a[8], color: a[9], trappedIds: [] })) : [];
     S.merchant = snap.mer ? { x: snap.mer.x, y: snap.mer.y, r: 62, ttl: snap.mer.ttl, maxTtl: snap.mer.m, near: !!snap.mer.n, items: (snap.mer.it || []).map(a => ({ id: a[0], icon: a[1], name: a[2], cost: a[3], desc: a[4], bought: !!a[5] })) } : null;
     if (snap.ds) S.dmgStats = snap.ds;
@@ -4059,6 +4417,9 @@
         pl.aim = sp.aim; pl.iframes = sp.ifr ? 0.1 : 0; pl.downed = !!sp.down; pl.reviveProgress = sp.rvp;
         pl.aegisTimer = sp.ae; pl.aegisMax = sp.aem; pl.aegisCd = sp.aec; pl.aegisCdMax = sp.aecm;
         pl.ultCd = sp.uc; pl.ultCdMax = sp.ucm; pl.ultLevel = sp.ulv || 0; pl.ultAmpLevel = sp.uamp || 0; pl.ultEchoLevel = sp.uec || 0; pl.evoUlt = !!sp.eu; pl.dashCd = sp.dc; pl.overdrive = sp.od;
+        if (sp.fwc != null) pl.firewallCharges = sp.fwc;
+        if (sp.fwl != null) pl.firewallLevel = sp.fwl;
+        if (sp.gm != null) pl.godMode = !!sp.gm;
         pl.sanctuaryTimer = sp.sb ? 1 : 0;
         pl.claudeDomainTimer = sp.cdm || 0;
         pl.visionLevel = sp.vis != null ? sp.vis : pl.visionLevel;
@@ -4115,5 +4476,5 @@
     S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });

@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -49,6 +49,7 @@ for (const heroId of Object.keys(HEROES)) {
   if (r1.ults < 1) fail(`${heroId}: autopilot never triggered ult`);
   if (r1.aegisCount < 1) fail(`${heroId}: autopilot never triggered aegis shield`);
   if (r1.kills < 50) fail(`${heroId}: too few kills (${r1.kills})`);
+  if (r1.level > 17) fail(`${heroId}: 300s leveling too fast (${r1.level} > 17)`);
   console.log(`hero=${heroId.padEnd(7)} t=${r1.time.toFixed(1)}s lv=${r1.level} kills=${r1.kills} score=${r1.score} ults=${r1.ults} aegis=${r1.aegisCount} maxCombo=${r1.maxCombo}`);
 }
 
@@ -65,7 +66,7 @@ for (const heroId of Object.keys(HEROES)) {
     if (err) { fail(err); break; }
   }
   console.log(`late600 t=${S.time.toFixed(1)}s lv=${S.level} kills=${S.kills} phase=${S.phase}`);
-  if (S.level < 18 || S.level > 45) fail(`late-game decelerating XP curve out of range: t=${S.time.toFixed(1)} lv=${S.level} (expected 18..45)`);
+  if (S.level < 10 || S.level > 23) fail(`late-game decelerating XP curve out of range: t=${S.time.toFixed(1)} lv=${S.level} (expected 10..23)`);
 }
 
 // 3. Non-Nova viability (240s skipping 'nova', >= 800 kills and survives)
@@ -1053,7 +1054,7 @@ for (const heroId of Object.keys(HEROES)) {
 
 // 23. V16 Cyber Field Merchant + 3 New Enemies + Boss Variant 4 + Mastery Lv.1-10 + DPS Tracker
 {
-  if (Object.keys(ENEMY_TYPES).length !== 13) fail(`expected 13 ENEMY_TYPES, got ${Object.keys(ENEMY_TYPES).length}`);
+  if (Object.keys(ENEMY_TYPES).length < 13) fail(`expected >= 13 ENEMY_TYPES, got ${Object.keys(ENEMY_TYPES).length}`);
   if (MERCHANT_ITEMS.length !== 7) fail(`expected 7 MERCHANT_ITEMS, got ${MERCHANT_ITEMS.length}`);
   if (ACHIEVEMENTS.length < 16) fail(`expected >= 16 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   if (MASTERY_TITLES.length !== 10) fail(`expected 10 MASTERY_TITLES, got ${MASTERY_TITLES.length}`);
@@ -1141,7 +1142,7 @@ for (const heroId of Object.keys(HEROES)) {
 {
   if (ARENA_R !== 2600) fail(`expected ARENA_R === 2600, got ${ARENA_R}`);
   if (ENEMY_SKILLS.length !== 9) fail(`expected 9 ENEMY_SKILLS, got ${ENEMY_SKILLS.length}`);
-  if (ACHIEVEMENTS.length !== 18) fail(`expected 18 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (ACHIEVEMENTS.length < 18) fail(`expected >= 18 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   const st5 = STAGES.find(s => s.stage === 5);
   if (!st5 || st5.hpMult < 15 || st5.dmgMult < 3) fail(`V17 exponential stage 5 scaling too low: ${JSON.stringify(st5)}`);
 
@@ -1246,6 +1247,148 @@ for (const heroId of Object.keys(HEROES)) {
   const err17 = checkInvariants(gCg.state, 'v17_stability_exponential_nasty_mechanics');
   if (err17) fail(err17);
   console.log(`v17_stability_exponential_nasty_mechanics ok: achs=${ACHIEVEMENTS.length} skills=${ENEMY_SKILLS.length} lv10=${lv10Next} lv28=${lv28Next} cages=${gCg.state.cagesSurvived}`);
+}
+
+// 25. V18: Phase Clone + Void Blade + Overcharge Orb + Protocol Firewall + Sandbox Mode + 6 Weapon Skins + Emotes
+{
+  if (!Array.isArray(WEAPON_SKINS) || WEAPON_SKINS.length !== 6) fail(`expected 6 WEAPON_SKINS, got ${WEAPON_SKINS && WEAPON_SKINS.length}`);
+  if (EVOLUTIONS.length !== 15) fail(`expected 15 EVOLUTIONS, got ${EVOLUTIONS.length}`);
+  if (ACHIEVEMENTS.length !== 20) fail(`expected 20 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (Object.keys(GAME_MODES).length !== 8 || !GAME_MODES.sandbox) fail('GAME_MODES.sandbox or 8 modes missing');
+  if (Object.keys(ENEMY_TYPES).length !== 14 || !ENEMY_TYPES.dummy) fail('ENEMY_TYPES.dummy or 14 enemy types missing');
+
+  // 25a. Sandbox gating & calcTokens === 0 & achievements suppressed
+  const gNonSb = createGame({ heroId: 'gemini', gameMode: 'normal', seed: 1801 });
+  if (gNonSb.sandboxAction('dummy') !== false) fail('sandboxAction worked outside sandbox mode');
+
+  const gSb = createGame({ heroId: 'gemini', gameMode: 'sandbox', seed: 1802 });
+  if (calcTokens(gSb.state) !== 0) fail('sandbox mode should yield 0 tokens');
+  gSb.sandboxAction('dummy');
+  const dummyE = gSb.state.enemies.find(e => e.type === 'dummy');
+  if (!dummyE || !dummyE.dummy) fail('sandbox dummy not spawned');
+  gSb.sandboxAction('maxbuild');
+  const unlockedEvos = EVOLUTIONS.filter(ev => (gSb.state.player.upgradeLevels[ev.id] || 0) > 0).length;
+  if (unlockedEvos !== 15) fail(`sandbox maxbuild unlocked ${unlockedEvos}/15 evolutions`);
+
+  // Step sandbox to test immortal dummy & DPS & no achievements unlocked in sandbox
+  for (let i = 0; i < 90; i++) gSb.update(DT, { mx: 0, my: 0 });
+  if (dummyE.hp !== dummyE.maxHp || dummyE.dead) fail(`dummy lost HP or died: ${dummyE.hp}/${dummyE.maxHp}`);
+  if (gSb.state.newAchievements.length !== 0) fail('sandbox unlocked ranked achievements');
+
+  // Other sandbox actions
+  const vSeen = new Set();
+  for (let i = 0; i < 4; i++) {
+    gSb.sandboxAction('boss');
+    if (gSb.state.boss) vSeen.add(gSb.state.boss.bossVariant);
+  }
+  if (vSeen.size !== 4) fail(`sandbox boss did not cycle 4 variants: ${[...vSeen]}`);
+  gSb.sandboxAction('wave');
+  if (gSb.state.enemies.length < 10) fail('sandbox wave did not spawn enemies');
+  gSb.sandboxAction('merchant');
+  if (!gSb.state.merchant) fail('sandbox merchant did not spawn');
+  gSb.sandboxAction('cage');
+  if (!gSb.state.cages.length) fail('sandbox cage did not spawn');
+  gSb.sandboxAction('god');
+  if (!gSb.state.player.godMode) fail('sandbox godMode toggle failed');
+  const hpBeforeGod = gSb.state.player.hp;
+  gSb.state.ebullets.push({ x: gSb.state.player.x, y: gSb.state.player.y, vx: 0, vy: 0, r: 10, dmg: 999, life: 1, color: '#ff006e' });
+  gSb.update(DT, {});
+  if (gSb.state.player.hp < hpBeforeGod) fail('godMode took HP damage');
+  gSb.sandboxAction('clear');
+  if (gSb.state.enemies.length !== 0 || gSb.state.cages.length !== 0) fail('sandbox clear did not clear arena');
+
+  // 25b. Phase Clone + Void Blade + Overcharge Orb + Protocol Firewall in ranked run
+  const g18 = createGame({ heroId: 'claude', gameMode: 'normal', difficulty: 'standard', seed: 1803 });
+  const P18 = g18.state.player;
+  const uClone = UPGRADES.find(u => u.id === 'phase_clone');
+  const uBlade = UPGRADES.find(u => u.id === 'void_blade');
+  const uOrb = UPGRADES.find(u => u.id === 'overcharge_orb');
+  const uFw = UPGRADES.find(u => u.id === 'protocol_firewall');
+  const uMulti = UPGRADES.find(u => u.id === 'multi');
+  const uCrit = UPGRADES.find(u => u.id === 'crit');
+  for (let k = 0; k < 3; k++) { uClone.apply(P18); uBlade.apply(P18); uOrb.apply(P18); uFw.apply(P18); uMulti.apply(P18); uCrit.apply(P18); }
+  P18.upgradeLevels.phase_clone = 3; P18.upgradeLevels.void_blade = 3; P18.upgradeLevels.overcharge_orb = 3; P18.upgradeLevels.protocol_firewall = 3;
+  EVOLUTIONS.find(e => e.id === 'evo_phantom_army').apply(P18); P18.upgradeLevels.evo_phantom_army = 1;
+  EVOLUTIONS.find(e => e.id === 'evo_void_reaper').apply(P18); P18.upgradeLevels.evo_void_reaper = 1;
+
+  // Test protocol_firewall blocking stripSkill bullet, snare bullet, and negative trap
+  P18.firewallCharges = 3; P18.iframes = 0; P18.aegisTimer = 0; P18.aegisPlates.length = 0;
+  g18.state.ebullets.push({ x: P18.x, y: P18.y, vx: 0, vy: 0, r: 10, dmg: 12, life: 1, stripSkill: 'full', color: '#e879f9' });
+  g18.update(DT, {});
+  if (g18.state.skillsStripped !== 0 || g18.state.firewallBlocks < 1 || P18.firewallCharges !== 2) {
+    fail(`firewall did not block stripSkill: blocks=${g18.state.firewallBlocks} charges=${P18.firewallCharges}`);
+  }
+  P18.iframes = 0;
+  g18.state.ebullets.push({ x: P18.x, y: P18.y, vx: 0, vy: 0, r: 10, dmg: 12, life: 1, snare: 2.0, color: '#c084fc' });
+  g18.update(DT, {});
+  P18.iframes = 0;
+  g18.state.gems.push({ x: P18.x, y: P18.y, v: 0, kind: 'reverse_trap', negative: true, t: 0, dead: false });
+  g18.update(DT, {});
+  if (g18.state.firewallBlocks < 3 || !g18.state.newAchievements.some(a => a.id === 'ach_firewall')) {
+    fail(`ach_firewall failed: blocks=${g18.state.firewallBlocks}`);
+  }
+
+  // Test Void Blade slicing enemy bullets & Phantom Clone / Orb + ach_clone_army
+  g18.state.enemies.push({ shieldHp: 60, maxShieldHp: 60, id: 80001, type: 'tank', x: P18.x + 120, y: P18.y, r: 22, hp: 500, maxHp: 500, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false });
+  g18.state.ebullets.push({ x: P18.x + 70, y: P18.y, vx: 0, vy: 0, r: 10, dmg: 10, life: 2, color: '#ff006e' });
+  P18.fireCd = 0; P18.shotCount = 1; P18.cloneCd = 0.01; P18.plasmaCd = 0.01;
+  P18.dashCd = 0;
+  for (let i = 0; i < 60; i++) g18.update(DT, { dash: i % 18 === 0 });
+  if (g18.state.clonesSpawned < 2 || g18.state.slashesFired < 1) {
+    fail(`clones/slashes failed: clones=${g18.state.clonesSpawned} slashes=${g18.state.slashesFired}`);
+  }
+  for (let i = 0; i < 600; i++) {
+    if (P18.dashCd <= 0) g18.update(DT, { dash: true });
+    else g18.update(DT, {});
+    if (g18.state.newAchievements.some(a => a.id === 'ach_clone_army')) break;
+  }
+  if (!g18.state.newAchievements.some(a => a.id === 'ach_clone_army')) {
+    fail(`ach_clone_army did not unlock: clones=${g18.state.clonesSpawned} slashes=${g18.state.slashesFired}`);
+  }
+
+  // Test triggerEmote + exportSave/applySaveData + serializeSnapshot/applySnapshot round-trip
+  g18.triggerEmote(0, '🔥 火力全开!');
+  if (g18.state.emotes.length !== 1) fail('triggerEmote did not push emote');
+  const snap18 = serializeSnapshot(g18.state);
+  const g18b = createGame({ heroId: 'claude', seed: 1804 });
+  applySnapshot(g18b.state, snap18);
+  if (g18b.state.firewallBlocks !== g18.state.firewallBlocks || g18b.state.clonesSpawned !== g18.state.clonesSpawned || !g18b.state.emotes.length) {
+    fail('v18 snapshot round-trip lost firewallBlocks/clonesSpawned/emotes');
+  }
+  const sav18 = g18.exportSave();
+  const g18c = createGame({ heroId: 'claude', seed: 1805, saveData: sav18 });
+  if (g18c.state.firewallBlocks !== g18.state.firewallBlocks || g18c.state.clonesSpawned !== g18.state.clonesSpawned) {
+    fail('v18 exportSave/saveData round-trip lost counters');
+  }
+
+  const gXp18 = createGame({ heroId: 'gemini', difficulty: 'standard', seed: 1806 });
+  for (let i = 0; i < 3600 && gXp18.state.phase !== 'dead'; i++) {
+    if (gXp18.state.phase === 'levelup') { autoChoose(gXp18); continue; }
+    gXp18.update(DT, autopilot(gXp18.state));
+  }
+  if (gXp18.state.level < 2 || gXp18.state.level > 6) fail(`60s standard opening lv out of range: ${gXp18.state.level}`);
+
+  const gNm60 = createGame({ heroId: 'gemini', difficulty: 'nightmare', seed: 1807 });
+  for (let i = 0; i < 3600 && gNm60.state.phase !== 'dead'; i++) {
+    if (gNm60.state.phase === 'levelup') { autoChoose(gNm60); continue; }
+    gNm60.update(DT, autopilot(gNm60.state));
+  }
+  if (gNm60.state.level > 7) fail(`60s nightmare opening lv too fast: ${gNm60.state.level}`);
+
+  const gRatio = createGame({ heroId: 'gemini', seed: 1808 });
+  let x10 = 0, x28 = 0;
+  for (let lv = 1; lv <= 28; lv++) {
+    gRatio.state.xp = gRatio.state.xpNext + 1;
+    gRatio.update(DT, {});
+    if (gRatio.state.phase === 'levelup') gRatio.choose(0);
+    if (gRatio.state.level === 10) x10 = gRatio.state.xpNext;
+    if (gRatio.state.level === 28) x28 = gRatio.state.xpNext;
+  }
+  if (!(x28 > x10 * 50)) fail(`steep XP deceleration failed: lv10=${x10} lv28=${x28}`);
+
+  const err18 = checkInvariants(g18.state, 'v18_clones_slash_plasma_firewall_sandbox_skins');
+  if (err18) fail(err18);
+  console.log(`v18 ok: skins=${WEAPON_SKINS.length} evos=${EVOLUTIONS.length} achs=${ACHIEVEMENTS.length} blocks=${g18.state.firewallBlocks} clones=${g18.state.clonesSpawned} slashes=${g18.state.slashesFired} std60=Lv.${gXp18.state.level} nm60=Lv.${gNm60.state.level} lv10Xp=${x10} lv28Xp=${x28}`);
 }
 
 if (failures.length) {

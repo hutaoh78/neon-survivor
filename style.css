@@ -970,12 +970,60 @@ body.touch #merchantPrompt { bottom: calc(188px + env(safe-area-inset-bottom)); 
 .ach-rew { font-size: 10.5px; font-family: Consolas, monospace; color: #ffd166; margin-top: auto; }
 
 /* ================= Token 永久工坊 ================= */
+.shop-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.shop-tab {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 22, 48, 0.72); color: #cbd9ff; font-size: 12.5px; font-weight: 800; cursor: pointer;
+}
+.shop-tab.active {
+  background: linear-gradient(135deg, rgba(125, 249, 255, 0.24), rgba(192, 132, 252, 0.24));
+  border-color: var(--acc); color: #fff; box-shadow: 0 0 12px rgba(125, 249, 255, 0.25);
+}
 .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .shop-card {
   padding: 14px; border-radius: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px;
   background: rgba(16, 22, 48, 0.86); border: 1px solid rgba(255, 255, 255, 0.14);
 }
-.shop-card.maxed { border-color: rgba(45, 212, 191, 0.55); }
+.shop-card.maxed, .skin-card.equipped { border-color: rgba(45, 212, 191, 0.72); box-shadow: 0 0 14px rgba(45, 212, 191, 0.22); }
+.skin-swatch {
+  height: 7px; border-radius: 999px; margin: 2px 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.fw-pill {
+  padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  background: rgba(8, 51, 68, 0.85); border: 1px solid rgba(56, 189, 248, 0.65); color: #7df9ff;
+}
+#sandboxDock {
+  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); z-index: 35;
+  display: none; align-items: center; gap: 5px; max-width: min(96vw, 760px); flex-wrap: wrap; justify-content: center;
+  padding: 6px 10px; border-radius: 14px;
+  background: rgba(9, 14, 34, 0.84); border: 1px solid rgba(56, 189, 248, 0.45);
+  backdrop-filter: blur(8px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+  pointer-events: auto;
+}
+#sandboxDock.show { display: flex; }
+#sandboxDock.collapsed .sb-btns { display: none; }
+.sb-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.sb-btn {
+  padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 30, 62, 0.88); color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.sb-btn:hover { border-color: #7df9ff; color: #fff; }
+.sb-btn.on { background: rgba(16, 185, 129, 0.35); border-color: #34d399; color: #a7f3d0; }
+#emoteBar {
+  position: fixed; right: 16px; top: 64px; z-index: 38;
+  display: none; flex-direction: column; gap: 5px;
+  padding: 8px; border-radius: 14px;
+  background: rgba(9, 14, 34, 0.90); border: 1px solid rgba(192, 132, 252, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); pointer-events: auto;
+}
+#emoteBar.show { display: flex; }
+.em-btn {
+  padding: 5px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(24, 32, 66, 0.85); color: #f8fafc; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; white-space: nowrap;
+}
+.em-btn:hover { border-color: var(--acc); background: rgba(45, 212, 191, 0.2); }
 .shop-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .shop-name { font-size: 15px; font-weight: 800; color: #fff; }
 .shop-lv { font-size: 11px; font-family: Consolas, monospace; color: var(--acc); }
@@ -1326,3 +1374,10 @@ body.force-landscape .card .ds { font-size: 10.5px; min-height: 0; }
 body.force-landscape .card .hint { display: none; }
 body.force-landscape #coopCards { left: calc(50% - 76px); width: min(460px, calc(100% - 184px)); bottom: 8px; padding: 6px 8px; }
 body.force-landscape #chatPanel { left: 8px; bottom: 8px; width: min(345px, 56%); height: min(295px, 92%); }
+body.force-landscape #sandboxDock { left: 10px; transform: none; max-width: min(62vw, 460px); bottom: 8px; padding: 4px 6px; }
+body.force-landscape .sb-btn { font-size: 10px; padding: 3px 6px; }
+@media (max-width: 720px) {
+  #sandboxDock { left: 8px; transform: none; max-width: calc(100vw - 175px); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); justify-content: flex-start; padding: 4px 6px; }
+  .sb-btn { font-size: 10px; padding: 3px 6px; }
+  #emoteBar { top: 56px; right: 10px; }
+}
