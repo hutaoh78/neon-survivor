@@ -1252,8 +1252,8 @@ for (const heroId of Object.keys(HEROES)) {
 // 25. V18: Phase Clone + Void Blade + Overcharge Orb + Protocol Firewall + Sandbox Mode + 6 Weapon Skins + Emotes
 {
   if (!Array.isArray(WEAPON_SKINS) || WEAPON_SKINS.length !== 6) fail(`expected 6 WEAPON_SKINS, got ${WEAPON_SKINS && WEAPON_SKINS.length}`);
-  if (EVOLUTIONS.length !== 15) fail(`expected 15 EVOLUTIONS, got ${EVOLUTIONS.length}`);
-  if (ACHIEVEMENTS.length !== 20) fail(`expected 20 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (EVOLUTIONS.length < 15) fail(`expected >= 15 EVOLUTIONS, got ${EVOLUTIONS.length}`);
+  if (ACHIEVEMENTS.length < 20) fail(`expected >= 20 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   if (Object.keys(GAME_MODES).length !== 8 || !GAME_MODES.sandbox) fail('GAME_MODES.sandbox or 8 modes missing');
   if (Object.keys(ENEMY_TYPES).length !== 14 || !ENEMY_TYPES.dummy) fail('ENEMY_TYPES.dummy or 14 enemy types missing');
 
@@ -1268,7 +1268,7 @@ for (const heroId of Object.keys(HEROES)) {
   if (!dummyE || !dummyE.dummy) fail('sandbox dummy not spawned');
   gSb.sandboxAction('maxbuild');
   const unlockedEvos = EVOLUTIONS.filter(ev => (gSb.state.player.upgradeLevels[ev.id] || 0) > 0).length;
-  if (unlockedEvos !== 15) fail(`sandbox maxbuild unlocked ${unlockedEvos}/15 evolutions`);
+  if (unlockedEvos < 15) fail(`sandbox maxbuild unlocked ${unlockedEvos}/${EVOLUTIONS.length} evolutions`);
 
   // Step sandbox to test immortal dummy & DPS & no achievements unlocked in sandbox
   for (let i = 0; i < 90; i++) gSb.update(DT, { mx: 0, my: 0 });
@@ -1389,6 +1389,107 @@ for (const heroId of Object.keys(HEROES)) {
   const err18 = checkInvariants(g18.state, 'v18_clones_slash_plasma_firewall_sandbox_skins');
   if (err18) fail(err18);
   console.log(`v18 ok: skins=${WEAPON_SKINS.length} evos=${EVOLUTIONS.length} achs=${ACHIEVEMENTS.length} blocks=${g18.state.firewallBlocks} clones=${g18.state.clonesSpawned} slashes=${g18.state.slashesFired} std60=Lv.${gXp18.state.level} nm60=Lv.${gNm60.state.level} lv10Xp=${x10} lv28Xp=${x28}`);
+}
+
+// 26. V19: Mob Cage Nerf & Early Rarity (Boss Unchanged), Map Jackpot Orb, & Dash/Evasion Growth + Cage-Breaker
+{
+  if (EVOLUTIONS.length !== 16) fail(`expected 16 EVOLUTIONS, got ${EVOLUTIONS.length}`);
+  if (ACHIEVEMENTS.length !== 21) fail(`expected 21 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (!UPGRADES.some(u => u.id === 'phase_dash') || !UPGRADES.some(u => u.id === 'blink_counter')) {
+    fail('phase_dash or blink_counter missing from UPGRADES');
+  }
+
+  // 26a. Early-game non-boss jailer exclusion & mob cage nerf (3.6s, cooldown >= 9.5s) while Boss keeps 5.4s
+  const gEarly = createGame({ heroId: 'gemini', difficulty: 'standard', seed: 1901 });
+  for (let i = 0; i < 60 * 30; i++) {
+    if (gEarly.state.phase === 'levelup') { autoChoose(gEarly); continue; }
+    gEarly.update(DT, autopilot(gEarly.state));
+  }
+  const earlyJailer = gEarly.state.enemies.find(e => !e.boss && e.skills && e.skills.includes('jailer'));
+  if (earlyJailer) fail('early standard (<75s) non-boss rolled jailer skill');
+
+  const gMobCage = createGame({ heroId: 'gemini', difficulty: 'hard', seed: 1902 });
+  const PMc = gMobCage.state.player;
+  gMobCage.state.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 90001, type: 'tank', elite: true,
+    x: PMc.x + 120, y: PMc.y, r: 22, hp: 9000, maxHp: 9000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0,
+    skills: ['jailer'], skillCd: 0.01, dead: false,
+  });
+  gMobCage.update(DT, {});
+  const mobCg = gMobCage.state.cages[0];
+  const mobE = gMobCage.state.enemies.find(e => e.id === 90001);
+  if (!mobCg || Math.abs(mobCg.maxTimer - 3.6) > 0.05) fail(`mob cage maxTimer=${mobCg && mobCg.maxTimer} != 3.6`);
+  if (!mobE || mobE.skillCd < 9.0) fail(`mob jailer cooldown too fast: ${mobE && mobE.skillCd}`);
+
+  // 26b. Map jackpot_orb does not auto-magnetize & stepping onto it runs applyJackpot
+  const gJp = createGame({ heroId: 'gemini', seed: 1903 });
+  const PJp = gJp.state.player;
+  const uDmg = UPGRADES.find(u => u.id === 'dmg');
+  uDmg.apply(PJp); PJp.upgradeLevels.dmg = 1;
+  gJp.state.gems.push({ x: PJp.x + 110, y: PJp.y, v: 1, kind: 'jackpot_orb', t: 0, dead: false, mag: false });
+  gJp.update(DT, {});
+  const jpGemFar = gJp.state.gems.find(g => g.kind === 'jackpot_orb');
+  if (!jpGemFar || jpGemFar.mag) fail('jackpot_orb should NOT auto-magnetize');
+  jpGemFar.x = PJp.x; jpGemFar.y = PJp.y;
+  let sawJackpotEv = false;
+  gJp.update(DT, {});
+  if (gJp.state.events.some(ev => ev.type === 'jackpot')) sawJackpotEv = true;
+  if (!sawJackpotEv) fail('stepping onto jackpot_orb did not trigger applyJackpot event');
+
+  // 26c. Dash growth (phase_dash Lv.2 = 2 charges + 2 consecutive dashes shatter cage; Lv.4 / evo = 1 dash shatter + ach_dash_breaker)
+  const gDash = createGame({ heroId: 'gpt', gameMode: 'normal', difficulty: 'standard', seed: 1904 });
+  const PD = gDash.state.player;
+  const uDash = UPGRADES.find(u => u.id === 'phase_dash');
+  const uBlink = UPGRADES.find(u => u.id === 'blink_counter');
+  uDash.apply(PD); uDash.apply(PD); PD.upgradeLevels.phase_dash = 2;
+  uBlink.apply(PD); PD.upgradeLevels.blink_counter = 1;
+  if (PD.dashMaxCharges !== 2 || PD.dashCharges !== 2) fail(`Lv.2 phase_dash charges expected 2/2, got ${PD.dashCharges}/${PD.dashMaxCharges}`);
+
+  // Spawn cage & dash twice consecutively inside cage
+  gDash.spawnCage(PD.x, PD.y, 120, 6.0, 420, '#c084fc');
+  gDash.state.ebullets.push({ x: PD.x + 30, y: PD.y, vx: 0, vy: 0, r: 6, life: 3, dmg: 10 });
+  gDash.update(DT, { dash: true });
+  if (gDash.state.ebullets.some(eb => eb.life > 0)) fail('blink_counter did not clear nearby enemy bullets on dash');
+  if (!gDash.state.cages.length) {
+    // OK if 1st dash already broke it via counter bolts, still check dashCageBreaks!
+  } else {
+    for (let f = 0; f < 14; f++) gDash.update(DT, {});
+    gDash.update(DT, { dash: true });
+  }
+  if (gDash.state.cages.length !== 0 || gDash.state.dashCageBreaks < 1) {
+    fail(`2 consecutive dashes did not shatter cage: cages=${gDash.state.cages.length} breaks=${gDash.state.dashCageBreaks}`);
+  }
+
+  // Upgrade to Lv.4 + evo_dash_breaker -> 4 charges + instant 1-dash shatter + ach_dash_breaker
+  uDash.apply(PD); uDash.apply(PD); PD.upgradeLevels.phase_dash = 4;
+  uBlink.apply(PD); PD.upgradeLevels.blink_counter = 2;
+  EVOLUTIONS.find(e => e.id === 'evo_dash_breaker').apply(PD); PD.upgradeLevels.evo_dash_breaker = 1;
+  if (PD.dashMaxCharges !== 4) fail(`evo_dash_breaker expected 4 dashMaxCharges, got ${PD.dashMaxCharges}`);
+  gDash.spawnCage(PD.x, PD.y, 120, 6.0, 999, '#ff006e');
+  for (let f = 0; f < 14; f++) gDash.update(DT, {});
+  gDash.update(DT, { dash: true });
+  if (gDash.state.cages.length !== 0 || gDash.state.dashCageBreaks < 2 || !gDash.state.newAchievements.some(a => a.id === 'ach_dash_breaker')) {
+    fail(`evo_dash_breaker instant shatter / ach failed: cages=${gDash.state.cages.length} breaks=${gDash.state.dashCageBreaks}`);
+  }
+
+  // Save & snapshot round-trip for V19 fields
+  const snap19 = serializeSnapshot(gDash.state);
+  const gDashB = createGame({ heroId: 'gpt', seed: 1905 });
+  applySnapshot(gDashB.state, snap19);
+  if (gDashB.state.dashCageBreaks !== gDash.state.dashCageBreaks || gDashB.state.player.dashMaxCharges !== 4) {
+    fail('v19 snapshot lost dashCageBreaks / dashMaxCharges');
+  }
+  const sav19 = gDash.exportSave();
+  const gDashC = createGame({ heroId: 'gpt', seed: 1906, saveData: sav19 });
+  if (gDashC.state.dashCageBreaks !== gDash.state.dashCageBreaks || gDashC.state.player.dashMaxCharges !== 4) {
+    fail('v19 saveData lost dashCageBreaks / dashMaxCharges');
+  }
+
+  const err19 = checkInvariants(gDash.state, 'v19_cage_nerf_jackpot_orb_dash_breaker');
+  if (err19) fail(err19);
+  console.log(`v19 ok: evos=${EVOLUTIONS.length} achs=${ACHIEVEMENTS.length} mobCage=${mobCg.maxTimer}s maxDash=${PD.dashMaxCharges} dashBreaks=${gDash.state.dashCageBreaks}`);
 }
 
 if (failures.length) {

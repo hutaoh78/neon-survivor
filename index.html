@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -90,6 +90,7 @@
     <button type="button" class="sb-btn" data-sb="wave">🌊 敌潮</button>
     <button type="button" class="sb-btn" data-sb="merchant">🛒 黑市</button>
     <button type="button" class="sb-btn" data-sb="cage">⛓ 囚笼</button>
+    <button type="button" class="sb-btn" data-sb="jackpot">🎰 豪赌球</button>
     <button type="button" class="sb-btn" data-sb="god">🛡 无敌</button>
     <button type="button" class="sb-btn" data-sb="clear">🧹 清场</button>
   </div>
@@ -115,7 +116,7 @@
 <div id="touchUI">
   <div id="btnUlt" class="ring-btn"><span>终极技<small id="ultPct">READY</small></span></div>
   <div id="btnShield" class="ring-btn"><span>护盾<small id="shieldPct">READY</small></span></div>
-  <div id="btnDash" class="ring-btn"><span>冲刺<small>DASH</small></span></div>
+  <div id="btnDash" class="ring-btn"><span>冲刺<small id="dashPct">DASH</small></span></div>
 </div>
 
 <!-- 标题 & AI 娘选择界面 -->
@@ -272,7 +273,7 @@
     <div id="galPaneAch" style="display:none;">
       <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
         <h3>🏆 成就里程碑</h3>
-        <span id="achSummary" class="token-pill">0 / 20 已解锁</span>
+        <span id="achSummary" class="token-pill">0 / 21 已解锁</span>
       </div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
@@ -437,7 +438,7 @@
 <div id="buildModal" class="overlay">
   <div class="build-panel">
     <div class="build-head">
-      <h2>🎒 实时战术配装 & 15 种觉醒合成表 · BUILD</h2>
+      <h2>🎒 实时战术配装 & 16 种觉醒合成表 · BUILD</h2>
       <button type="button" id="closeBuildBtn" class="cyber-btn ghost">返回战局 [Tab]</button>
     </div>
     <div id="buildPerkBanner" class="build-perk-badge" style="display:none;"></div>
@@ -536,7 +537,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=18"></script>
+<script src="engine.js?v=19"></script>
 <script>
 (() => {
 'use strict';
@@ -3586,6 +3587,7 @@ function handleEvents() {
     }
     if (ev.type === 'trap') { flash = Math.max(flash, 0.22); AudioSys.sfx('hurt'); }
     if (ev.type === 'firewallBlock') { toast('🔐 协议防火墙成功抵挡异常攻击!'); AudioSys.sfx('aegis'); }
+    if (ev.type === 'cageBreak' && ev.byDash) { toast('💨 闪避特攻震碎量子囚笼!'); AudioSys.sfx('aegis'); }
     if (ev.type === 'mimic') { banner('😈 伪装陷阱触发!', '#ff006e', true); flash = Math.max(flash, 0.30); AudioSys.sfx('hurt'); }
     if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
     if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
@@ -3760,8 +3762,12 @@ function loop(now) {
     const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
     if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); }
     if (tOn) {
-      const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.35));
-      btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
+      const dashMax = lp.dashMaxCharges || 1;
+      const dashChg = lp.dashCharges != null ? lp.dashCharges : (lp.dashCd <= 0 ? 1 : 0);
+      const dashBase = (lp.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35) * Math.pow(0.86, lp.dashLevel || 0);
+      const dp = dashChg >= 1 ? 1 : Math.max(0, Math.min(1, 1 - lp.dashCd / dashBase));
+      btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dashChg >= 1);
+      if ($('dashPct')) $('dashPct').textContent = dashMax > 1 ? `x${dashChg}` : 'DASH';
       const sp = lp.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - lp.aegisCd / lp.aegisCdMax));
       btnShield.style.setProperty('--p', sp.toFixed(3));
       btnShield.classList.toggle('ready', sp >= 1 && lp.aegisTimer <= 0);
@@ -3802,7 +3808,10 @@ function updateAnimeHud(S, dt) {
     : ((S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0) ? `assets/avatar_${hid}_fever.webp` : `assets/avatar_${hid}.webp`);
   if (expr !== curHudExpr) { curHudExpr = expr; $('hudAvatar').src = expr; }
 
-  const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.35) * 100));
+  const dashMax = P.dashMaxCharges || 1;
+  const dashChg = P.dashCharges != null ? P.dashCharges : (P.dashCd <= 0 ? 1 : 0);
+  const dashBase = (P.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35) * Math.pow(0.86, P.dashLevel || 0);
+  const dashPct = dashChg >= 1 ? 100 : Math.max(0, Math.min(100, (1 - P.dashCd / dashBase) * 100));
   const aegisPct = P.aegisTimer > 0 ? (P.aegisTimer / P.aegisMax * 100) : Math.max(0, Math.min(100, (1 - P.aegisCd / P.aegisCdMax) * 100));
   const ultPct = Math.max(0, Math.min(100, (1 - P.ultCd / P.ultCdMax) * 100));
   $('dashBarFill').style.width = `${dashPct.toFixed(1)}%`;
@@ -3873,6 +3882,7 @@ function updateAnimeHud(S, dt) {
     if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
     if (P.shieldBoostTimer > 0) pills.push(`<span class="debuff-pill good">🛡 充能加速 ${Math.ceil(P.shieldBoostTimer)}s</span>`);
     if (P.firewallCharges > 0) pills.push(`<span class="fw-pill">🔐 防火墙 x${P.firewallCharges}</span>`);
+    if ((P.dashMaxCharges || 1) > 1) pills.push(`<span class="fw-pill">💨 连闪 x${P.dashCharges || 0}/${P.dashMaxCharges}</span>`);
     if (P.godMode) pills.push(`<span class="fw-pill">🛡 沙盒无敌</span>`);
     const nextHtml = pills.join('');
     if (dbEl.innerHTML !== nextHtml) dbEl.innerHTML = nextHtml;
@@ -4234,6 +4244,16 @@ function render(S, dt) {
       ctx.drawImage(glow('#38bdf8'), x - 22, y - 22, 44, 44);
       ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('◎', x, y + bob);
+      return true;
+    }
+    if (kind === 'jackpot_orb') {
+      ctx.drawImage(glow('#e879f9'), x - 30, y - 30, 60, 60);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(x, y + bob, 14 + Math.sin(S.time * 8) * 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🎰', x, y + bob);
+      ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#ffd166';
+      ctx.fillText('豪赌', x, y - 19 + bob);
       return true;
     }
     if (kind === 'overdrive') {
@@ -4947,8 +4967,9 @@ function render(S, dt) {
         ctx.moveTo(gx + 2.2, gy - 2.2); ctx.lineTo(gx - 2.2, gy + 2.2); ctx.stroke();
       } else {
         const effK = g.mimic ? g.fakeKind : g.kind;
-        ctx.fillStyle = (effK === 'chest' || effK === 'overdrive' || effK === 'nuke_orb') ? '#ffd166'
-          : (effK === 'heart' ? '#5dff9a' : (effK === 'ult_orb' ? '#f472b6' : '#38bdf8'));
+        ctx.fillStyle = effK === 'jackpot_orb' ? '#e879f9'
+          : ((effK === 'chest' || effK === 'overdrive' || effK === 'nuke_orb') ? '#ffd166'
+            : (effK === 'heart' ? '#5dff9a' : (effK === 'ult_orb' ? '#f472b6' : '#38bdf8')));
         if (g.mimic && Math.sin(S.time * 18 + g.t) > 0.86) ctx.fillStyle = '#ff006e';
         ctx.fillRect(gx - 2, gy - 2, 4, 4);
       }
