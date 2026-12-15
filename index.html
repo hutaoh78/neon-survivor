@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -122,6 +122,7 @@
       <div id="modeRow" class="mode-row"></div>
       <div id="diffRow" class="diff-row"></div>
       <div id="enemySkillBar" class="eskill-bar"></div>
+      <div id="relicBar" class="relic-bar"></div>
 
       <div id="resumeBar" class="resume-bar">
         <button id="continueBtn" type="button" class="cyber-btn primary">▶ 继续上次作战</button>
@@ -130,16 +131,18 @@
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
+        <button id="dailyBtn" class="cyber-btn ghost">📅 每日挑战</button>
         <button id="coopBtn" class="cyber-btn ghost">🌐 联机合作</button>
         <button id="shopBtn" class="cyber-btn ghost">⚡ 强化工坊 (<span id="tokenBadge">0</span>)</button>
         <button id="saveBtn" class="cyber-btn ghost">💾 存档</button>
-        <button id="galleryBtn" class="cyber-btn ghost">CG & 成就墙</button>
+        <button id="galleryBtn" class="cyber-btn ghost">CG & 档案</button>
       </div>
 
       <div class="title-foot">
         <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>大招 · <kbd>N</kbd>雷达 · <kbd>T</kbd>聊天</span>
         <span class="touch-only">拖动任意位置移动 · 右下角控制冲刺、护盾与终极技</span>
         <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="titleSettingsBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">⚙ 设置</button>
           <button type="button" id="titleOrientBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">🔄 横屏全屏</button>
           <button type="button" id="titleChatBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">💬 对话</button>
           <span>最高 <b id="bestT">0</b></span>
@@ -175,6 +178,7 @@
     <button id="pauseOrientBtn" class="cyber-btn ghost">🔄 横屏/竖屏切换</button>
     <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
+    <button id="pauseSettingsBtn" class="cyber-btn ghost">⚙ 设置与音效</button>
     <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
     <button id="pauseBuildBtn" class="cyber-btn ghost">🎒 配装 & 觉醒</button>
     <button id="quitBtn" class="cyber-btn ghost">💾 保存并退出</button>
@@ -233,6 +237,7 @@
       <button type="button" class="gal-tab active" data-gtab="cg">🎨 战败CG图鉴</button>
       <button type="button" class="gal-tab" data-gtab="ach">🏆 成就里程碑</button>
       <button type="button" class="gal-tab" data-gtab="hist">📊 历史战绩榜</button>
+      <button type="button" class="gal-tab" data-gtab="bestiary">👾 敌方图鉴</button>
     </div>
     <div id="galPaneCg">
       <div id="galGrid" class="gal-grid"></div>
@@ -240,7 +245,7 @@
     <div id="galPaneAch" style="display:none;">
       <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
         <h3>🏆 成就里程碑</h3>
-        <span id="achSummary" class="token-pill">0 / 12 已解锁</span>
+        <span id="achSummary" class="token-pill">0 / 14 已解锁</span>
       </div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
@@ -250,6 +255,17 @@
         <button type="button" id="clearHistBtn" class="cyber-btn ghost" style="padding:5px 10px;font-size:11px;">🗑 清空记录</button>
       </div>
       <div id="histList" class="hist-list"></div>
+    </div>
+    <div id="galPaneBestiary" style="display:none;">
+      <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
+        <h3>👾 赛博敌群图鉴与累计击破</h3>
+        <span id="bestiaryTotal" class="token-pill">累计击破 0</span>
+      </div>
+      <div id="bestiaryGrid" class="bestiary-grid"></div>
+      <div class="ach-head">
+        <h3>🗼 战区交互设施手册</h3>
+      </div>
+      <div id="structCodexGrid" class="struct-codex-grid"></div>
     </div>
   </div>
 </div>
@@ -352,7 +368,7 @@
           <button type="button" id="autoClearBtn" class="cyber-btn ghost" style="padding:7px 10px;font-size:12px;">🗑 清除</button>
         </div>
       </div>
-      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/12 · CG 0/4</div>
+      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/14 · CG 0/4</div>
     </div>
 
     <div id="saveSlotsGrid" class="save-slots-grid"></div>
@@ -385,6 +401,57 @@
     <div id="buildModsGrid" class="build-mods-grid"></div>
     <div class="build-sec-title">💠 觉醒武装合成路线 (点击模组可规划路线)</div>
     <div id="buildRecipesGrid" class="build-recipes-grid"></div>
+  </div>
+</div>
+
+<!-- 每日算力挑战弹窗 -->
+<div id="dailyModal" class="overlay">
+  <div class="daily-panel">
+    <div class="daily-head">
+      <h2>📅 每日算力挑战 · DAILY PROTOCOL</h2>
+      <button type="button" id="closeDailyBtn" class="cyber-btn ghost">返回</button>
+    </div>
+    <div id="dailyBody" class="daily-card"></div>
+  </div>
+</div>
+
+<!-- 战备设置与独立音轨混音台 -->
+<div id="settingsModal" class="overlay">
+  <div class="settings-panel">
+    <div class="settings-head">
+      <h2>⚙ 战术设置与音画混音 · SETTINGS</h2>
+      <button type="button" id="closeSettingsBtn" class="cyber-btn ghost">返回</button>
+    </div>
+    <div class="set-list">
+      <div class="set-row">
+        <div><b>🎵 BGM 背景音轨音量</b><small>调节赛博动态电音背景音乐独立音量</small></div>
+        <div class="set-ctrl"><input id="setBgmSlider" class="set-slider" type="range" min="0" max="100" value="65"><b id="setBgmVal">65%</b></div>
+      </div>
+      <div class="set-row">
+        <div><b>🔊 SFX 战斗音效音量</b><small>调节射击、击破、大招与悬赏提示音</small></div>
+        <div class="set-ctrl"><input id="setSfxSlider" class="set-slider" type="range" min="0" max="100" value="80"><b id="setSfxVal">80%</b></div>
+      </div>
+      <div class="set-row">
+        <div><b>✨ 特效画质 / 残影粒子</b><small>关闭可进一步省电稳帧（同步影响残影渲染）</small></div>
+        <div class="set-seg" id="setFxSeg"><button type="button" class="set-seg-btn" data-fx="1">高画质</button><button type="button" class="set-seg-btn" data-fx="0">流畅省电</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>💥 屏幕震动反馈</b><small>爆发终极技、Boss 降临或受击时的镜头震颤</small></div>
+        <div class="set-seg" id="setShakeSeg"><button type="button" class="set-seg-btn" data-val="1">开启</button><button type="button" class="set-seg-btn" data-val="0">关闭</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>🔢 悬浮伤害跳字</b><small>隐藏纯数字跳字以获得更纯净的走位视野</small></div>
+        <div class="set-seg" id="setDmgSeg"><button type="button" class="set-seg-btn" data-val="1">显示</button><button type="button" class="set-seg-btn" data-val="0">精简隐藏</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>🎯 索敌激光准星辅助线</b><small>从角色向前投射细微激光瞄准虚线，便于预判</small></div>
+        <div class="set-seg" id="setAimSeg"><button type="button" class="set-seg-btn" data-val="1">开启</button><button type="button" class="set-seg-btn" data-val="0">关闭</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>📱 触屏技能按钮缩放</b><small>适配不同手机拇指握持手感（仅触屏控件生效）</small></div>
+        <div class="set-seg" id="setTouchSeg"><button type="button" class="set-seg-btn" data-ts="0.88">紧凑 0.88x</button><button type="button" class="set-seg-btn" data-ts="1">标准 1.0x</button><button type="button" class="set-seg-btn" data-ts="1.15">放大 1.15x</button></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -423,11 +490,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=14"></script>
+<script src="engine.js?v=15"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -617,7 +684,8 @@ for (const id of Object.keys(HEROES)) {
 
 /* ================= 音频（支持 100% / 30% 轻音 / 静音 三档切换） ================= */
 const AudioSys = {
-  ctx: null, master: null, music: null, muted: false, volLevel: Math.min(2, Math.max(0, +(localStorage.getItem('neon_vol') || 0) | 0)),
+  ctx: null, master: null, music: null, sfxGain: null, muted: false, volLevel: Math.min(2, Math.max(0, +(localStorage.getItem('neon_vol') || 0) | 0)),
+  bgmVol: 0.65, sfxVol: 0.8,
   last: {}, step: 0, nextT: 0, intensity: 0,
   volGain() { return [0.5, 0.14, 0][this.volLevel] ?? 0.5; },
   init() {
@@ -627,7 +695,8 @@ const AudioSys = {
     this.master = this.ctx.createGain();
     const comp = this.ctx.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(this.ctx.destination);
-    this.music = this.ctx.createGain(); this.music.gain.value = 0.30; this.music.connect(this.master);
+    this.music = this.ctx.createGain(); this.music.gain.value = 0.42 * this.bgmVol; this.music.connect(this.master);
+    this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = this.sfxVol; this.sfxGain.connect(this.master);
     this.applyVol();
     const len = this.ctx.sampleRate * 0.5, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -639,6 +708,8 @@ const AudioSys = {
     this.muted = this.volLevel === 2;
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.volGain(), this.ctx.currentTime, 0.02);
+      if (this.music) this.music.gain.setTargetAtTime(0.45 * this.bgmVol, this.ctx.currentTime, 0.02);
+      if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.02);
     }
   },
   setVolLevel(lv) {
@@ -652,13 +723,13 @@ const AudioSys = {
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(dest || this.sfxGain || this.master); o.start(t); o.stop(t + dur + 0.02);
   },
   noise(dur, vol, freq, dest, t0, type) {
     const c = this.ctx, t = t0 || c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; f.type = type || 'lowpass'; f.frequency.value = freq || 2000;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(dest || this.master); s.start(t); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(dest || this.sfxGain || this.master); s.start(t); s.stop(t + dur + 0.02);
   },
   sfx(type, ev) {
     switch (type) {
@@ -699,6 +770,7 @@ const AudioSys = {
       case 'structMedbay': if (this.ok('smed', 200)) [523, 784, 1047].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.1, 0, null, this.ctx.currentTime + i * 0.06)); break;
       case 'structPortal': if (this.ok('sprt', 200)) { this.tone(420, 0.24, 'sine', 0.11, 1480); this.noise(0.14, 0.08, 3200, null, null, 'bandpass'); } break;
       case 'structBarrel': if (this.ok('sbrl', 200)) { this.tone(180, 0.36, 'sawtooth', 0.15, 42); this.noise(0.26, 0.18, 1600); } break;
+      case 'timeSlow':     if (this.ok('tsl', 400)) { this.tone(920, 0.48, 'sine', 0.14, 160); this.tone(540, 0.48, 'triangle', 0.09, 110); } break;
       case 'dead':   if (this.ok('dead', 1000)) {
         [523, 493.9, 440, 349.2].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.13, f * 0.85, null, this.ctx.currentTime + i * 0.16));
       } break;
@@ -799,6 +871,18 @@ let selectedEnemySkills = (() => {
   return ENEMY_SKILLS.map(s => s.id);
 })();
 let eskillOpen = !IS_TOUCH && W > 820 && H > 540;
+let relicOpen = !IS_TOUCH && W > 920 && H > 620;
+let selectedRelic = localStorage.getItem('neon_relic_v1') || 'none';
+if (!RELICS.some(r => r.id === selectedRelic)) selectedRelic = 'none';
+let dailyBest = (() => { try { return JSON.parse(localStorage.getItem('neon_daily_best_v1') || '{}') || {}; } catch { return {}; } })();
+let killBook = (() => { try { return JSON.parse(localStorage.getItem('neon_killbook_v1') || '{}') || {}; } catch { return {}; } })();
+let settings = (() => {
+  const def = { bgm: 65, sfx: 80, screenShake: true, showDmgNum: true, showAimLine: true, touchScale: 1 };
+  try { return Object.assign(def, JSON.parse(localStorage.getItem('neon_settings_v1') || '{}') || {}); } catch { return def; }
+})();
+AudioSys.bgmVol = Math.max(0, Math.min(1, (settings.bgm ?? 65) / 100));
+AudioSys.sfxVol = Math.max(0, Math.min(1, (settings.sfx ?? 80) / 100));
+document.documentElement.style.setProperty('--touch-scale', String(settings.touchScale || 1));
 let tokens = Math.max(0, +(localStorage.getItem('neon_tokens') || 0) | 0);
 let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_meta') || '{}') || {}; } catch { return {}; } })();
 let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
@@ -826,6 +910,10 @@ function saveMeta() {
     localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
     localStorage.setItem('neon_hero_perks_v1', JSON.stringify(heroPerks));
     localStorage.setItem('neon_history_v1', JSON.stringify(runHistory.slice(0, 12)));
+    localStorage.setItem('neon_relic_v1', selectedRelic);
+    localStorage.setItem('neon_daily_best_v1', JSON.stringify(dailyBest));
+    localStorage.setItem('neon_killbook_v1', JSON.stringify(killBook));
+    localStorage.setItem('neon_settings_v1', JSON.stringify(settings));
     localStorage.setItem('neon_best', String(best));
     localStorage.setItem('neon_hero', selectedHero);
     localStorage.setItem('neon_mode', selectedMode);
@@ -962,6 +1050,29 @@ function renderModes() {
         saveMeta();
         renderModes();
         if (coopMode === 'host' && netSess) broadcastLobbyState();
+      });
+    });
+  }
+
+  const rBar = $('relicBar');
+  if (rBar) {
+    const curRel = RELICS.find(r => r.id === selectedRelic) || RELICS[0];
+    rBar.classList.toggle('collapsed', !relicOpen);
+    rBar.innerHTML = `
+      <div class="relic-head" id="relicToggle">
+        <span>🧿 战术遗物：<b>${curRel.icon} ${curRel.name}</b> ${curRel.id !== 'none' ? `(${curRel.short})` : ''}</span>
+        <span style="opacity:.78;">${relicOpen ? '▾ 收起' : '▸ 装配遗物'}</span>
+      </div>
+      <div class="relic-chips">
+        ${RELICS.map(r => `<button type="button" class="relic-chip ${r.id === selectedRelic ? 'active' : ''}" data-relid="${r.id}" title="${r.desc}">${r.icon} ${r.name}</button>`).join('')}
+      </div>
+    `;
+    bindTap($('relicToggle'), () => { relicOpen = !relicOpen; renderModes(); });
+    rBar.querySelectorAll('.relic-chip').forEach(el => {
+      bindTap(el, () => {
+        selectedRelic = el.dataset.relid;
+        saveMeta();
+        renderModes();
       });
     });
   }
@@ -1326,18 +1437,26 @@ function localPlayer() {
   return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'dailyModal', 'settingsModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 let buildReturnMode = null;
 function renderBuildModal() {
   const S = game.state;
   const P = localPlayer();
   const lvls = P.upgradeLevels || {};
   const pkObj = (HERO_PERKS[P.heroId] || []).find(x => x.id === P.heroPerk);
+  const relObj = RELICS.find(r => r.id === S.relicId);
   const pb = $('buildPerkBanner');
   if (pb) {
-    if (pkObj) {
+    const parts = [];
+    if (pkObj) parts.push(`<b>${pkObj.icon} 特化 · ${pkObj.name}</b> — ${pkObj.desc}`);
+    if (relObj && relObj.id !== 'none') parts.push(`<b>${relObj.icon} 遗物 · ${relObj.name}</b> (${relObj.short})`);
+    if (S.dailyChallenge) {
+      const dm = DAILY_MUTATORS[S.dailyChallenge.mutatorId];
+      parts.push(`<b>📅 每日挑战 · ${dm ? dm.name : S.dailyChallenge.date}</b>`);
+    }
+    if (parts.length) {
       pb.style.display = 'flex';
-      pb.innerHTML = `<span><b>${pkObj.icon} 专属特化 · ${pkObj.name}</b> — ${pkObj.desc}</span><span style="color:#ffd166;font-family:Consolas,monospace;">风格 ${S.styleRank || 'D'} · 悬赏 ${S.bountiesDone || 0}</span>`;
+      pb.innerHTML = `<span>${parts.join(' &nbsp;|&nbsp; ')}</span><span style="color:#ffd166;font-family:Consolas,monospace;">风格 ${S.styleRank || 'D'} · 悬赏 ${S.bountiesDone || 0}</span>`;
     } else {
       pb.style.display = 'none';
     }
@@ -1401,6 +1520,49 @@ function renderBuildModal() {
         </div>
       `;
     }).join('') : '<div style="text-align:center;padding:24px;font-size:12.5px;opacity:.72;">暂无战局记录，完成任意一局出击后将自动录入高光档案！</div>';
+  }
+  const ENEMY_LORE = {
+    grunt:    ['普通追迹无人机', '成群正面逼近的基础杂兵，移速中等，用来刷连击与晶体。'],
+    runner:   ['疾驰突袭蝠', '高速冲锋小怪，常在虫潮中大群包围，注意用光刃或新星清场。'],
+    tank:     ['重装泰坦矩阵', '六边形高血量慢速重坦，建议配合穿透、处决或真伤奇点模组击破。'],
+    spitter:  ['幽蓝远射炮台', '中距离停留吐射荧光毒弹，优先走位躲弹幕或用圣盾弹反。'],
+    splitter: ['裂变子母核心', '击破后分裂为 3 只小型突袭单位，警惕防线被近身突破。'],
+    mini:     ['裂变幼体', '子母裂变体碎裂出的极速小怪，血量脆但成群咬人。'],
+    charger:  ['红焰冲锋战车', '锁定目标后红线蓄力极速直线撞击，需横向直角闪避。'],
+    shielder: ['棱镜护盾重卫', '自带高额蓝色常驻护盾，先破盾再集火本体。'],
+    goldfish: ['黄金算力鱼 (宝藏)', '限时机动的摸鱼金鲤，击破必掉神秘空投箱 + 超频暴走！'],
+    boss:     ['阶段仲裁 Boss / Mega-Boss', '具备螺旋弹幕、旋转激光、阶段锁血无敌与引力黑洞的顶级强敌。'],
+  };
+  let totalKb = 0;
+  const bg = $('bestiaryGrid');
+  if (bg) {
+    bg.innerHTML = Object.entries(ENEMY_TYPES).map(([id, et]) => {
+      const k = killBook[id] | 0; totalKb += k;
+      const [cn, tip] = ENEMY_LORE[id] || [id, ''];
+      return `
+        <div class="best-card" style="border-color:${et.color}55">
+          <div class="best-top"><span style="color:${et.color}">◆ ${cn}</span><span class="best-kills">击破 ${k}</span></div>
+          <div class="best-stats">HP ${et.hp} · SPD ${et.speed} · DMG ${et.dmg} · XP ${et.xp}</div>
+          <div class="best-tip">${tip}</div>
+        </div>
+      `;
+    }).join('');
+    $('bestiaryTotal').textContent = `累计击破 ${totalKb}`;
+  }
+  const scg = $('structCodexGrid');
+  if (scg) {
+    const scList = [
+      ['⚡ 超频算力塔', '#38bdf8', '站圈充能 2.5s', '清屏附近敌弹并赋予全员 7s 算力过载 + 40% 回盾，冷却 42s。'],
+      ['🏥 纳米修复站', '#5dff9a', '站圈充能 2.0s', '立即回复 55% 生命、补满常驻护盾并净化全部禁疗/反转/减速异常。'],
+      ['🌀 相位传送门', '#c084fc', '触碰即时跃迁', '成对出现并带虚线连接，瞬间转移至另一端并附带 0.85s 无敌帧。'],
+      ['💣 电磁脉冲罐', '#fb923c', '子弹击爆引信', '打破后爆出 240px 高伤 EMP 新星并冻结周围敌群 3.0s。'],
+    ];
+    scg.innerHTML = scList.map(([nm, col, tag, desc]) => `
+      <div class="best-card" style="border-color:${col}55">
+        <div class="best-top"><span style="color:${col}">${nm}</span><span class="best-kills">${tag}</span></div>
+        <div class="best-tip">${desc}</div>
+      </div>
+    `).join('');
   }
 }
 function toggleBuildModal(force) {
@@ -1474,6 +1636,8 @@ function launchGame(opts) {
   game = createGame({
     seed: opts.seed,
     heroId: myHero, heroPerk: opts.heroPerk !== undefined ? opts.heroPerk : getSelectedPerk(myHero),
+    relicId: opts.relicId !== undefined ? opts.relicId : selectedRelic,
+    dailyChallenge: opts.dailyChallenge || null,
     gameMode: gMode, difficulty: gDiff, enemySkills: gESkills, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
     coop: opts.coop || null, saveData: opts.saveData || null,
@@ -2183,7 +2347,7 @@ function buildBackupBundle() {
     v: 1, exportedAt: Date.now(),
     profile: {
       tokens, best, metaLevels, unlockedAchs: [...unlockedAchs], unlockedCGs: [...unlockedCGs],
-      heroPerks, runHistory: runHistory.slice(0, 12),
+      heroPerks, runHistory: runHistory.slice(0, 12), selectedRelic, dailyBest, killBook, settings,
       selectedHero, selectedMode, selectedDifficulty, selectedEnemySkills, lowFx, volLevel: AudioSys.volLevel,
     },
     autoRun: readAutoSaveRun(),
@@ -2206,6 +2370,10 @@ function applyBackupBundle(bundle) {
   if (Array.isArray(pf.unlockedCGs)) unlockedCGs = new Set(pf.unlockedCGs);
   if (pf.heroPerks && typeof pf.heroPerks === 'object') heroPerks = Object.assign({}, pf.heroPerks);
   if (Array.isArray(pf.runHistory)) runHistory = pf.runHistory.slice(0, 12);
+  if (pf.selectedRelic && RELICS.some(r => r.id === pf.selectedRelic)) selectedRelic = pf.selectedRelic;
+  if (pf.dailyBest && typeof pf.dailyBest === 'object') dailyBest = Object.assign({}, pf.dailyBest);
+  if (pf.killBook && typeof pf.killBook === 'object') killBook = Object.assign({}, pf.killBook);
+  if (pf.settings && typeof pf.settings === 'object') settings = Object.assign(settings, pf.settings);
   if (pf.selectedHero && HEROES[pf.selectedHero]) selectedHero = pf.selectedHero;
   if (pf.selectedMode && GAME_MODES[pf.selectedMode]) selectedMode = pf.selectedMode;
   if (pf.selectedDifficulty && DIFFICULTIES[pf.selectedDifficulty]) selectedDifficulty = pf.selectedDifficulty;
@@ -2601,6 +2769,93 @@ bindTap($('fxToggleBtn'), () => {
   toast(lowFx ? '⚡ 已切换流畅省电画质' : '✨ 已切换高画质霓虹特效');
 });
 
+function renderDailyModal() {
+  const dc = getDailyChallenge();
+  const h = HEROES[dc.heroId] || HEROES.gemini;
+  const pk = (HERO_PERKS[dc.heroId] || []).find(x => x.id === dc.heroPerk);
+  const rel = RELICS.find(r => r.id === dc.relicId) || RELICS[0];
+  const gm = GAME_MODES[dc.gameMode] || GAME_MODES.normal;
+  const df = DIFFICULTIES[dc.difficulty] || DIFFICULTIES.standard;
+  const mut = dc.mutator || DAILY_MUTATORS[dc.mutatorId];
+  const rec = dailyBest[dc.date];
+  $('dailyBody').innerHTML = `
+    <div class="daily-hero">
+      <img src="assets/avatar_${h.id}.webp" alt="${h.name}">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:15px;font-weight:900;color:${h.color};">${dc.date} · 今日 AI 娘：${h.name}</div>
+        <div style="font-size:11.5px;color:#cbd9ff;margin-top:2px;">确定性种子 #${dc.seed} · 结算 Token +40% 加成</div>
+      </div>
+    </div>
+    <div class="daily-mut"><b>${mut.icon} 今日全局异变 · ${mut.name}</b> — ${mut.desc}</div>
+    <div class="daily-chips">
+      <div class="daily-kv"><b>专属特化</b>${pk ? `${pk.icon} ${pk.name}` : '标准'}</div>
+      <div class="daily-kv"><b>锁定遗物</b>${rel.icon} ${rel.name} (${rel.short})</div>
+      <div class="daily-kv"><b>模式 / 难度</b>${gm.name} · ${df.name}</div>
+      <div class="daily-kv"><b>今日最高战绩</b>${rec ? `${rec.score} 分 · ${rec.timeStr} (${rec.grade})` : '尚无记录 · 等待首破'}</div>
+    </div>
+    <button type="button" id="dailyStartBtn" class="cyber-btn primary" style="width:100%;">▶ 出击今日每日挑战</button>
+  `;
+  bindTap($('dailyStartBtn'), () => {
+    if (netSess) { netSess.close(); netSess = null; }
+    coopMode = null;
+    launchGame({
+      seed: dc.seed, heroId: dc.heroId, heroPerk: dc.heroPerk, relicId: dc.relicId,
+      gameMode: dc.gameMode, difficulty: dc.difficulty, enemySkills: dc.enemySkills,
+      dailyChallenge: { date: dc.date, mutatorId: dc.mutatorId }, meta: metaLevels,
+    });
+  });
+}
+bindTap($('dailyBtn'), () => { renderDailyModal(); show('dailyModal'); });
+bindTap($('closeDailyBtn'), () => show('title'));
+
+let settingsReturnMode = 'title';
+function syncSettingsUI() {
+  $('setBgmSlider').value = String(settings.bgm);
+  $('setBgmVal').textContent = `${settings.bgm}%`;
+  $('setSfxSlider').value = String(settings.sfx);
+  $('setSfxVal').textContent = `${settings.sfx}%`;
+  $('setFxSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.fx === '0') === lowFx));
+  $('setShakeSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.screenShake));
+  $('setDmgSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.showDmgNum));
+  $('setAimSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.showAimLine));
+  $('setTouchSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', Number(b.dataset.ts) === Number(settings.touchScale || 1)));
+}
+function openSettingsModal(from) {
+  settingsReturnMode = from || (mode === 'pause' ? 'pause' : 'title');
+  syncSettingsUI();
+  show('settingsModal');
+}
+bindTap($('titleSettingsBtn'), () => openSettingsModal('title'));
+bindTap($('pauseSettingsBtn'), () => openSettingsModal('pause'));
+bindTap($('closeSettingsBtn'), () => show(settingsReturnMode === 'pause' ? 'pause' : 'title'));
+$('setBgmSlider').addEventListener('input', e => {
+  settings.bgm = Math.max(0, Math.min(100, +e.target.value | 0));
+  AudioSys.bgmVol = settings.bgm / 100;
+  AudioSys.applyVol();
+  $('setBgmVal').textContent = `${settings.bgm}%`;
+  saveMeta();
+});
+$('setSfxSlider').addEventListener('input', e => {
+  settings.sfx = Math.max(0, Math.min(100, +e.target.value | 0));
+  AudioSys.sfxVol = settings.sfx / 100;
+  AudioSys.applyVol();
+  $('setSfxVal').textContent = `${settings.sfx}%`;
+  saveMeta();
+});
+$('setFxSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => {
+  lowFx = b.dataset.fx === '0';
+  localStorage.setItem('neon_lowfx', lowFx ? '1' : '0');
+  updateFxBtn(); syncSettingsUI();
+}));
+$('setShakeSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => { settings.screenShake = b.dataset.val === '1'; saveMeta(); syncSettingsUI(); }));
+$('setDmgSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => { settings.showDmgNum = b.dataset.val === '1'; saveMeta(); syncSettingsUI(); }));
+$('setAimSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => { settings.showAimLine = b.dataset.val === '1'; saveMeta(); syncSettingsUI(); }));
+$('setTouchSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => {
+  settings.touchScale = Number(b.dataset.ts) || 1;
+  document.documentElement.style.setProperty('--touch-scale', String(settings.touchScale));
+  saveMeta(); syncSettingsUI();
+}));
+
 function renderShop() {
   updateTokenBadges();
   $('shopGrid').innerHTML = META_SHOP.map(m => {
@@ -2663,6 +2918,7 @@ function switchGalleryTab(tab) {
   $('galPaneCg').style.display = curGalleryTab === 'cg' ? 'block' : 'none';
   $('galPaneAch').style.display = curGalleryTab === 'ach' ? 'block' : 'none';
   $('galPaneHist').style.display = curGalleryTab === 'hist' ? 'block' : 'none';
+  $('galPaneBestiary').style.display = curGalleryTab === 'bestiary' ? 'block' : 'none';
 }
 document.querySelectorAll('.gal-tab').forEach(b => bindTap(b, () => switchGalleryTab(b.dataset.gtab)));
 bindTap($('clearHistBtn'), () => {
@@ -2735,6 +2991,49 @@ function renderGallery() {
         </div>
       `;
     }).join('') : '<div style="text-align:center;padding:24px;font-size:12.5px;opacity:.72;">暂无战局记录，完成任意一局出击后将自动录入高光档案！</div>';
+  }
+  const ENEMY_LORE = {
+    grunt:    ['普通追迹无人机', '成群正面逼近的基础杂兵，移速中等，用来刷连击与晶体。'],
+    runner:   ['疾驰突袭蝠', '高速冲锋小怪，常在虫潮中大群包围，注意用光刃或新星清场。'],
+    tank:     ['重装泰坦矩阵', '六边形高血量慢速重坦，建议配合穿透、处决或真伤奇点模组击破。'],
+    spitter:  ['幽蓝远射炮台', '中距离停留吐射荧光毒弹，优先走位躲弹幕或用圣盾弹反。'],
+    splitter: ['裂变子母核心', '击破后分裂为 3 只小型突袭单位，警惕防线被近身突破。'],
+    mini:     ['裂变幼体', '子母裂变体碎裂出的极速小怪，血量脆但成群咬人。'],
+    charger:  ['红焰冲锋战车', '锁定目标后红线蓄力极速直线撞击，需横向直角闪避。'],
+    shielder: ['棱镜护盾重卫', '自带高额蓝色常驻护盾，先破盾再集火本体。'],
+    goldfish: ['黄金算力鱼 (宝藏)', '限时机动的摸鱼金鲤，击破必掉神秘空投箱 + 超频暴走！'],
+    boss:     ['阶段仲裁 Boss / Mega-Boss', '具备螺旋弹幕、旋转激光、阶段锁血无敌与引力黑洞的顶级强敌。'],
+  };
+  let totalKb = 0;
+  const bg = $('bestiaryGrid');
+  if (bg) {
+    bg.innerHTML = Object.entries(ENEMY_TYPES).map(([id, et]) => {
+      const k = killBook[id] | 0; totalKb += k;
+      const [cn, tip] = ENEMY_LORE[id] || [id, ''];
+      return `
+        <div class="best-card" style="border-color:${et.color}55">
+          <div class="best-top"><span style="color:${et.color}">◆ ${cn}</span><span class="best-kills">击破 ${k}</span></div>
+          <div class="best-stats">HP ${et.hp} · SPD ${et.speed} · DMG ${et.dmg} · XP ${et.xp}</div>
+          <div class="best-tip">${tip}</div>
+        </div>
+      `;
+    }).join('');
+    $('bestiaryTotal').textContent = `累计击破 ${totalKb}`;
+  }
+  const scg = $('structCodexGrid');
+  if (scg) {
+    const scList = [
+      ['⚡ 超频算力塔', '#38bdf8', '站圈充能 2.5s', '清屏附近敌弹并赋予全员 7s 算力过载 + 40% 回盾，冷却 42s。'],
+      ['🏥 纳米修复站', '#5dff9a', '站圈充能 2.0s', '立即回复 55% 生命、补满常驻护盾并净化全部禁疗/反转/减速异常。'],
+      ['🌀 相位传送门', '#c084fc', '触碰即时跃迁', '成对出现并带虚线连接，瞬间转移至另一端并附带 0.85s 无敌帧。'],
+      ['💣 电磁脉冲罐', '#fb923c', '子弹击爆引信', '打破后爆出 240px 高伤 EMP 新星并冻结周围敌群 3.0s。'],
+    ];
+    scg.innerHTML = scList.map(([nm, col, tag, desc]) => `
+      <div class="best-card" style="border-color:${col}55">
+        <div class="best-top"><span style="color:${col}">${nm}</span><span class="best-kills">${tag}</span></div>
+        <div class="best-tip">${desc}</div>
+      </div>
+    `).join('');
   }
 }
 
@@ -2888,15 +3187,25 @@ function gameOver() {
   const gradeScore = S.time * 0.65 + (S.bossesKilled || 0) * 85 + (S.bountiesDone || 0) * 40 + (S.maxCombo || 0) * 0.25 + (S.level || 1) * 4;
   const runGrade = gradeScore >= 460 ? 'S+' : gradeScore >= 280 ? 'S' : gradeScore >= 165 ? 'A' : gradeScore >= 80 ? 'B' : 'C';
   const pkObj = (HERO_PERKS[hid] || []).find(x => x.id === lp.heroPerk);
+  const relObj = RELICS.find(r => r.id === S.relicId);
+  if (S.killCounts) {
+    for (const [et, cnt] of Object.entries(S.killCounts)) killBook[et] = (killBook[et] | 0) + (cnt | 0);
+  }
+  if (S.dailyChallenge && S.dailyChallenge.date) {
+    const dDate = S.dailyChallenge.date;
+    const prevD = dailyBest[dDate];
+    if (!prevD || score > prevD.score) dailyBest[dDate] = { score, timeStr, grade: runGrade, heroId: hid };
+  }
   runHistory.unshift({
-    at: Date.now(), heroId: hid, perkName: pkObj ? pkObj.name : '', modeName: gmN, diffName: dfN,
+    at: Date.now(), heroId: hid, perkName: (pkObj ? pkObj.name : '') + (relObj && relObj.id !== 'none' ? ` · ${relObj.icon}` : ''),
+    modeName: S.dailyChallenge ? '📅每日挑战' : gmN, diffName: dfN,
     timeStr, score, kills: S.kills, level: S.level, maxCombo: S.maxCombo || 0, bounties: S.bountiesDone || 0, grade: runGrade,
   });
   if (runHistory.length > 12) runHistory.length = 12;
   saveMeta();
   updateTokenBadges();
 
-  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${gmN} · ${dfN} · +${earned} Token`;
+  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${S.dailyChallenge ? '📅 每日挑战 · ' : ''}${gmN} · ${dfN} · +${earned} Token`;
   const gs = $('runGradeStamp');
   if (gs) { gs.textContent = runGrade; gs.className = `grade-pill g-${runGrade[0]}`; }
 
@@ -3010,6 +3319,9 @@ function handleEvents() {
         toast(`🔥 算力连击评级突破 → ${ev.rank}!`);
         AudioSys.sfx('rankUp');
       }
+    }
+    if (ev.type === 'timeSlow') {
+      banner('⏳ 时空锚点触发 · 敌方慢动作 2.4s!', '#7df9ff');
     }
     if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
       unlockedAchs.add(ev.id);
@@ -3311,20 +3623,37 @@ function render(S, dt) {
   cam.x += (camTx - cam.x) * k; cam.y += (camTy - cam.y) * k;
   const targetFov = mode === 'play' ? (P.fovMult || 1) : 1;
   viewZoom += (targetFov - viewZoom) * (1 - Math.exp(-dt * 4));
-  const sh = S.shake, Z = ZOOM / viewZoom;
+  const sh = settings.screenShake ? S.shake : 0, Z = ZOOM / viewZoom;
   const ox = W / 2 - cam.x * Z + (Math.random() - 0.5) * sh, oy = H / 2 - cam.y * Z + (Math.random() - 0.5) * sh;
 
+  const BIOMES = [
+    { bg: [5, 7, 18],   grid: [110, 100, 255], star: [175, 198, 255] },
+    { bg: [5, 13, 24],  grid: [56, 189, 248],  star: [165, 228, 255] },
+    { bg: [14, 7, 26],  grid: [192, 132, 252], star: [224, 190, 255] },
+    { bg: [20, 10, 14], grid: [251, 146, 60],  star: [255, 214, 175] },
+    { bg: [22, 4, 14],  grid: [255, 0, 110],   star: [255, 170, 205] },
+  ];
+  const tgtB = BIOMES[Math.min(BIOMES.length - 1, Math.max(0, (S.stage || 1) - 1))];
+  if (!render._biome) render._biome = { bg: tgtB.bg.slice(), grid: tgtB.grid.slice(), star: tgtB.star.slice() };
+  const lerpK = 1 - Math.exp(-dt * 1.4);
+  for (let i = 0; i < 3; i++) {
+    render._biome.bg[i] += (tgtB.bg[i] - render._biome.bg[i]) * lerpK;
+    render._biome.grid[i] += (tgtB.grid[i] - render._biome.grid[i]) * lerpK;
+    render._biome.star[i] += (tgtB.star[i] - render._biome.star[i]) * lerpK;
+  }
+  const bBg = render._biome.bg.map(Math.round), bGr = render._biome.grid.map(Math.round), bSt = render._biome.star.map(Math.round);
+
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#050712'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgb(${bBg[0]},${bBg[1]},${bBg[2]})`; ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < stars.length; i += lowFx ? 2 : 1) {
     const s = stars[i];
     const x = ((s.x - cam.x * s.z) % W + W) % W, y = ((s.y - cam.y * s.z) % H + H) % H;
-    ctx.fillStyle = `rgba(175,198,255,${s.z * 1.1})`; ctx.fillRect(x, y, s.s, s.s);
+    ctx.fillStyle = `rgba(${bSt[0]},${bSt[1]},${bSt[2]},${s.z * 1.1})`; ctx.fillRect(x, y, s.s, s.s);
   }
   ctx.lineWidth = 1;
   for (const [sp0, a] of [[64, 0.05], [320, 0.13]]) {
     const sp = sp0 * Z;
-    ctx.strokeStyle = `rgba(110,100,255,${a})`; ctx.beginPath();
+    ctx.strokeStyle = `rgba(${bGr[0]},${bGr[1]},${bGr[2]},${a})`; ctx.beginPath();
     for (let x = ((ox % sp) + sp) % sp; x < W; x += sp) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
     for (let y = ((oy % sp) + sp) % sp; y < H; y += sp) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
     ctx.stroke();
@@ -3944,9 +4273,20 @@ function render(S, dt) {
         ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         ctx.restore();
 
+        if (pl === P && settings.showAimLine) {
+          ctx.save(); ctx.rotate(pl.aim);
+          ctx.strokeStyle = ph.color; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.4; ctx.setLineDash([6, 8]);
+          ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(185, 0); ctx.stroke(); ctx.setLineDash([]);
+          ctx.restore();
+        }
         ctx.save(); ctx.rotate(pl.aim);
         ctx.fillStyle = ph.color;
         ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(21, 6); ctx.lineTo(24, 0); ctx.lineTo(21, -6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      if (pl === P && S.timeSlowTimer > 0 && !pl.downed) {
+        ctx.save(); ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 38 + Math.sin(S.time * 10) * 3, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
 
@@ -3980,11 +4320,12 @@ function render(S, dt) {
     }
   }
 
-  // 伤害数字（>=1000 精简显示）
+  // 伤害数字（>=1000 精简显示，支持设置开关）
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const txtStart = (busyFx && S.texts.length > 35) ? S.texts.length - 35 : 0;
   for (let ti = txtStart; ti < S.texts.length; ti++) {
     const t = S.texts[ti];
+    if (!settings.showDmgNum && typeof t.txt === 'number') continue;
     ctx.globalAlpha = Math.min(1, t.life / t.max * 2);
     ctx.font = `bold ${Math.round((t.big ? 18 : 12) / Math.max(Z, 0.7))}px Consolas, monospace`;
     ctx.fillStyle = t.color;
@@ -3994,6 +4335,13 @@ function render(S, dt) {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+
+  if (S.timeSlowTimer > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(125, 249, 255, 0.55)'; ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+    ctx.restore();
+  }
 
   if (flash > 0) { flash -= dt; ctx.fillStyle = `rgba(255,40,80,${Math.max(0, flash) * 0.45})`; ctx.fillRect(0, 0, W, H); }
 

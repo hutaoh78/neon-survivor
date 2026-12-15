@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -959,6 +959,96 @@ for (const heroId of Object.keys(HEROES)) {
   const err14 = checkInvariants(SB, 'v14_perks_bounty_rank');
   if (err14) fail(err14);
   console.log(`v14_perks_bounty_rank ok: rank=${SB.styleRank} bountiesDone=${SB.bountiesDone} achs=${ACHIEVEMENTS.length} shop=${META_SHOP.length}`);
+}
+
+// 22) V15: 6 Relics, Deterministic Daily Challenge + Mutators, KillCounts & 14 Achievements
+{
+  if (RELICS.length !== 7 || ACHIEVEMENTS.length !== 14 || Object.keys(DAILY_MUTATORS).length !== 5) {
+    fail(`v15 catalog count mismatch: relics=${RELICS.length} achs=${ACHIEVEMENTS.length} muts=${Object.keys(DAILY_MUTATORS).length}`);
+  }
+
+  // Test Relic 1: relic_vampire_chip (HP -15% + kill heal/shield)
+  const gVc = createGame({ heroId: 'gemini', relicId: 'relic_vampire_chip', seed: 15001 });
+  if (gVc.state.player.maxHp !== Math.round(HEROES.gemini.stats.hp * 0.85)) fail('v15 vampire_chip maxHp failed');
+
+  // Test Relic 2: relic_overclock_core (rerolls+2, 12s overdrive, Lv%5 overdrive)
+  const gOc = createGame({ heroId: 'gemini', relicId: 'relic_overclock_core', seed: 15002 });
+  if (gOc.state.player.rerolls !== 4 || gOc.state.player.overdrive < 11) fail('v15 overclock_core init failed');
+  gOc.state.level = 4; gOc.state.player.overdrive = 0;
+  gOc.state.xp = gOc.state.xpNext;
+  gOc.update(DT, {});
+  if (gOc.state.level !== 5 || gOc.state.player.overdrive < 3.5) fail(`v15 overclock_core Lv5 overdrive failed: lv=${gOc.state.level} od=${gOc.state.player.overdrive}`);
+
+  // Test Relic 3: relic_glass_prism (pierce+1, multishot+1, dmg*1.22, dmgTaken*1.25)
+  const gGp = createGame({ heroId: 'gemini', relicId: 'relic_glass_prism', seed: 15003 });
+  if (gGp.state.player.pierce !== HEROES.gemini.stats.pierce + 1 || gGp.state.player.multishot !== HEROES.gemini.stats.multishot + 1) {
+    fail('v15 glass_prism pierce/multishot failed');
+  }
+
+  // Test Relic 4: relic_greed_ledger (XP+22%, Token+25%)
+  const gGl0 = createGame({ heroId: 'gemini', relicId: 'none', seed: 15004 });
+  const gGl1 = createGame({ heroId: 'gemini', relicId: 'relic_greed_ledger', seed: 15004 });
+  gGl0.state.kills = gGl1.state.kills = 200; gGl0.state.time = gGl1.state.time = 100;
+  if (!(gGl1.state.player.xpGainMult > gGl0.state.player.xpGainMult) || !(calcTokens(gGl1.state) > calcTokens(gGl0.state))) {
+    fail('v15 greed_ledger bonus failed');
+  }
+
+  // Test Relic 5: relic_time_anchor (triggers 2.4s timeSlowTimer, clears 160px ebullets, 16s cd)
+  const gTa = createGame({ heroId: 'gemini', relicId: 'relic_time_anchor', seed: 15005 });
+  const pTa = gTa.state.player;
+  pTa.shield = 0; pTa.maxShield = 0; pTa.iframes = 0; pTa.aegisLevel = 0;
+  gTa.state.ebullets.push(
+    { x: pTa.x, y: pTa.y, vx: 0, vy: 0, r: 8, dmg: 15, life: 2 },
+    { x: pTa.x + 90, y: pTa.y, vx: 10, vy: 0, r: 6, dmg: 10, life: 2 },
+    { x: pTa.x + 300, y: pTa.y, vx: 10, vy: 0, r: 6, dmg: 10, life: 2 }
+  );
+  gTa.update(DT, {});
+  if (!(gTa.state.timeSlowTimer > 2.0) || pTa.timeAnchorCd <= 14 || gTa.state.ebullets.length !== 1) {
+    fail(`v15 time_anchor failed: tsl=${gTa.state.timeSlowTimer} cd=${pTa.timeAnchorCd} eb=${gTa.state.ebullets.length}`);
+  }
+
+  // Test Relic 6: relic_mecha_blueprint (turret+1, bomber+1)
+  const gMb = createGame({ heroId: 'gemini', relicId: 'relic_mecha_blueprint', seed: 15006 });
+  if (gMb.state.player.turretLevel < 1 || gMb.state.player.bomberLevel < 1) fail('v15 mecha_blueprint failed');
+
+  // Test Deterministic Daily Challenge + Ach Daily/Relic + KillCounts + Save/Snapshot round-trip
+  const dcA = getDailyChallenge('2026-12-15');
+  const dcB = getDailyChallenge('2026-12-15');
+  if (JSON.stringify(dcA) !== JSON.stringify(dcB) || !DAILY_MUTATORS[dcA.mutatorId] || dcA.relicId === 'none') {
+    fail('v15 getDailyChallenge determinism or payload invalid');
+  }
+  const gDy = createGame({
+    seed: dcA.seed, heroId: dcA.heroId, heroPerk: dcA.heroPerk, relicId: dcA.relicId,
+    gameMode: dcA.gameMode, difficulty: dcA.difficulty, enemySkills: dcA.enemySkills,
+    dailyChallenge: { date: dcA.date, mutatorId: dcA.mutatorId },
+  });
+  const SDy = gDy.state;
+  SDy.time = 95; SDy.bossesKilled = 1; SDy.kills = 300;
+  SDy.enemies.push({ id: 80001, type: 'tank', x: SDy.player.x + 20, y: SDy.player.y, r: 20, hp: 1, maxHp: 50, shieldHp: 0, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, dead: false });
+  SDy.bullets.push({ x: SDy.player.x + 20, y: SDy.player.y, vx: 100, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 2, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+  gDy.update(DT, {});
+  if ((SDy.killCounts.tank || 0) < 1) fail('v15 killCounts did not track tank kill');
+  if (!SDy.newAchievements.some(a => a.id === 'ach_daily') || !SDy.newAchievements.some(a => a.id === 'ach_relic_win')) {
+    fail('v15 ach_daily / ach_relic_win did not unlock');
+  }
+
+  // Round-trip save & snapshot
+  SDy.timeSlowTimer = 1.7;
+  const sv15 = JSON.parse(JSON.stringify(gDy.exportSave()));
+  const gDy2 = createGame({ saveData: sv15 });
+  if (gDy2.state.relicId !== dcA.relicId || !gDy2.state.dailyChallenge || Math.abs(gDy2.state.timeSlowTimer - 1.7) > 0.05 || (gDy2.state.killCounts.tank || 0) < 1) {
+    fail('v15 save/restore lost relic/daily/timeSlow/killCounts');
+  }
+  const snap15 = serializeSnapshot(SDy);
+  const gDy3 = createGame({ seed: 1 });
+  applySnapshot(gDy3.state, snap15);
+  if (gDy3.state.relicId !== dcA.relicId || !gDy3.state.dailyChallenge || Math.abs(gDy3.state.timeSlowTimer - 1.7) > 0.05) {
+    fail('v15 snapshot lost relic/daily/timeSlow');
+  }
+
+  const err15 = checkInvariants(SDy, 'v15_relics_daily_biomes');
+  if (err15) fail(err15);
+  console.log(`v15_relics_daily_biomes ok: daily=${dcA.date}/${dcA.mutatorId} relic=${dcA.relicId} achs=${ACHIEVEMENTS.length}`);
 }
 
 if (failures.length) {

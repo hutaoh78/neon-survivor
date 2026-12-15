@@ -109,6 +109,66 @@
     return 'D';
   }
 
+  const RELICS = [
+    { id: 'none', icon: '◇', name: '无遗物', short: '标准协议', desc: '不装配战术遗物，按基础规则出击' },
+    { id: 'relic_vampire_chip', icon: '🩸', name: '嗜血超频芯片', short: '击杀回血盾·血-15%', desc: '击杀敌人 18% 概率回复 +1.5 生命与 +2.5 护盾；初始生命上限 -15%' },
+    { id: 'relic_overclock_core', icon: '⚡', name: '零号超算晶核', short: '开局超频·每5级爆发', desc: '开局重抽 +2 与 12s 超频，每升 5 级额外激活 4s 超频暴走' },
+    { id: 'relic_glass_prism', icon: '💎', name: '棱镜折射透镜', short: '全伤穿弹++·脆皮+25%', desc: '穿透 +1、并发 +1、基础伤害 +22%，所受伤害提高 25%' },
+    { id: 'relic_greed_ledger', icon: '💰', name: '量子贪婪账本', short: 'EXP+22%·Token+25%', desc: '经验 +22%、结算 Token +25%；代价：刷怪 +20%、敌速 +8%' },
+    { id: 'relic_time_anchor', icon: '⏳', name: '时空锚点怀表', short: '受击全场慢动作+消弹', desc: '受真实伤害触发 2.4s 全场敌方 0.42x 慢动作并清空 160px 弹幕 (16s 冷却)' },
+    { id: 'relic_mecha_blueprint', icon: '🤖', name: '智械母巢蓝图', short: '双机甲起手·攻速+25%', desc: '开局自带 1 座炮台 + 1 组蜂群机甲，所有浮游与小机甲攻速 +25%' },
+  ];
+
+  const DAILY_MUTATORS = {
+    turbo_horde:     { id: 'turbo_horde',     icon: '⚡', name: '算力狂潮日', desc: '刷怪 +30% / 经验 +30% / 玩家移速 +12%' },
+    boss_gauntlet:   { id: 'boss_gauntlet',   icon: '♛', name: '首领车轮日', desc: 'Boss 刷新间隔 -35%，击破 Boss 额外 +2500 分' },
+    crit_frenzy:     { id: 'crit_frenzy',     icon: '🎯', name: '暴击盛宴日', desc: '全员暴击率 +25% / 暴伤 +60%，敌军生命 +30%' },
+    shield_overload: { id: 'shield_overload', icon: '🛡', name: '圣盾共鸣日', desc: '护盾上限 +60% / 【E】冷却 -30%，地面陷阱翻倍' },
+    bounty_rush:     { id: 'bounty_rush',     icon: '💰', name: '赏金狂飙日', desc: '悬赏冷却减半 (20s)，悬赏结算 Token 收益翻倍' },
+  };
+
+  function getDailyChallenge(dateStr) {
+    if (!dateStr) {
+      const now = new Date();
+      dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < dateStr.length; i++) {
+      h ^= dateStr.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const rng = mulberry32(h || 1);
+    const pick = arr => arr[(rng() * arr.length) | 0];
+    const heroId = pick(Object.keys(HEROES));
+    const perks = HERO_PERKS[heroId] || [];
+    const heroPerk = perks.length ? pick(perks).id : null;
+    const realRelics = RELICS.filter(r => r.id !== 'none');
+    const relicId = pick(realRelics).id;
+    const gameMode = pick(['normal', 'hyper', 'bossrush', 'blitz', 'glass']);
+    const difficulty = pick(['standard', 'hard', 'abyss']);
+    const mutKeys = Object.keys(DAILY_MUTATORS);
+    const mutatorId = pick(mutKeys);
+    const allSk = ENEMY_SKILLS.map(s => s.id);
+    const skCount = 3 + ((rng() * 2) | 0);
+    const enemySkills = [];
+    while (enemySkills.length < skCount && enemySkills.length < allSk.length) {
+      const sk = pick(allSk);
+      if (!enemySkills.includes(sk)) enemySkills.push(sk);
+    }
+    return {
+      date: dateStr,
+      seed: h >>> 0,
+      heroId,
+      heroPerk,
+      relicId,
+      gameMode,
+      difficulty,
+      enemySkills,
+      mutatorId,
+      mutator: DAILY_MUTATORS[mutatorId],
+    };
+  }
+
   const ENEMY_TYPES = {
     grunt:    { hp: 10,   speed: 70,  r: 12, dmg: 10, xp: 1,  color: '#ff4d6d' },
     runner:   { hp: 6,    speed: 140, r: 9,  dmg: 8,  xp: 1,  color: '#ffb703' },
@@ -182,17 +242,22 @@
     { id: 'ach_evo_master', icon: '💠', name: '全能武装库',   desc: '单局合成 3 种以上觉醒武装',   reward: 160, check: s => (s.players || [s]).some(p => EVOLUTIONS.filter(ev => (p.upgradeLevels[ev.id] || 0) > 0).length >= 3) },
     { id: 'ach_bounty',     icon: '🎯', name: '王牌赏金猎人', desc: '单局完成 3 项战术悬赏',       reward: 140, check: s => (s.bountiesDone || 0) >= 3 },
     { id: 'ach_sss',        icon: '🔥', name: 'SSS 超频传说', desc: '单局达成 SSS 算力狂潮 (250 连击)', reward: 150, check: s => (s.maxCombo || 0) >= 250 },
+    { id: 'ach_daily',      icon: '📅', name: '每日破局者',   desc: '在每日算力挑战中存活满 90 秒', reward: 150, check: s => !!s.dailyChallenge && s.time >= 90 },
+    { id: 'ach_relic_win',  icon: '💎', name: '遗物掌控者',   desc: '装备任意战术遗物击破 1 名 Boss', reward: 140, check: s => !!(s.relicId && s.relicId !== 'none') && (s.bossesKilled || 0) >= 1 },
   ];
 
   function calcTokens(S) {
     const GM = GAME_MODES[S.gameMode] || GAME_MODES.normal;
     const DIFF = DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard;
     const skillMult = Array.isArray(S.enabledEnemySkills) ? (1 + S.enabledEnemySkills.length * 0.05) : 1;
+    const bountyUnit = (S.dailyChallenge && S.dailyChallenge.mutatorId === 'bounty_rush') ? 36 : 18;
+    const relicMult = S.relicId === 'relic_greed_ledger' ? 1.25 : 1;
+    const dailyMult = S.dailyChallenge ? 1.40 : 1;
     const base = Math.floor(
       S.kills * 0.08 + S.time * 0.35 + (S.bossesKilled || 0) * 35
-      + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25 + (S.bountiesDone || 0) * 18
+      + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25 + (S.bountiesDone || 0) * bountyUnit
     );
-    return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult));
+    return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult * relicMult * dailyMult));
   }
 
   function compact(arr, keep) {
@@ -443,6 +508,10 @@
     const rr = (a, b) => a + (b - a) * rand();
     const spawnRadius = (sd && sd.spawnRadius) || opts.spawnRadius || 760;
     const heroId = resolveHeroId((sd && sd.heroId) || opts.heroId);
+    const relicRaw = (sd && sd.relicId) || opts.relicId || 'none';
+    const relicId = RELICS.some(r => r.id === relicRaw) ? relicRaw : 'none';
+    const dailyChallenge = (sd && sd.dailyChallenge) ? sd.dailyChallenge : (opts.dailyChallenge || null);
+    const dailyMut = (dailyChallenge && dailyChallenge.mutatorId) || null;
     const gameMode = GAME_MODES[(sd && sd.gameMode) || opts.gameMode] ? ((sd && sd.gameMode) || opts.gameMode) : 'normal';
     const GM = GAME_MODES[gameMode];
     const difficulty = DIFFICULTIES[(sd && sd.difficulty) || opts.difficulty] ? ((sd && sd.difficulty) || opts.difficulty) : 'standard';
@@ -469,7 +538,7 @@
       const validPerk = (HERO_PERKS[hid] || []).some(pk => pk.id === heroPerk) ? heroPerk : null;
       const baseShield = hs.baseShield || Math.round(hs.hp * 0.42);
       const p = {
-        id, heroId: hid, heroPerk: validPerk, gemPulseAcc: 0, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
+        id, heroId: hid, heroPerk: validPerk, relicId, gemPulseAcc: 0, timeAnchorCd: 0, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
         x, y, r: 14, hp: hs.hp, maxHp: hs.hp, shield: baseShield, maxShield: baseShield,
         shieldRegenMult: hs.shieldRegenMult || 1, noHitTime: 0,
         speed: hs.speed * GM.speedMult, dmg: hs.dmg, fireInterval: hs.fireInterval, fireCd: 0,
@@ -539,6 +608,25 @@
       } else if (validPerk === 'claude_const') {
         p.maxShield += 55; p.shield += 55; p.shieldRegenMult *= 1.35; p.aegisCdMax *= 0.80;
       }
+      if (relicId === 'relic_vampire_chip') {
+        p.maxHp = Math.max(30, Math.round(p.maxHp * 0.85)); p.hp = p.maxHp;
+      } else if (relicId === 'relic_overclock_core') {
+        p.rerolls += 2; p.overdrive = Math.max(p.overdrive, 12);
+      } else if (relicId === 'relic_glass_prism') {
+        p.pierce += 1; p.multishot += 1; p.dmg *= 1.22; p.dmgTakenMult *= 1.25;
+      } else if (relicId === 'relic_greed_ledger') {
+        p.xpGainMult *= 1.22;
+      } else if (relicId === 'relic_mecha_blueprint') {
+        p.turretLevel += 1; p.upgradeLevels.turret = (p.upgradeLevels.turret || 0) + 1;
+        p.bomberLevel += 1; p.upgradeLevels.bomber_bot = (p.upgradeLevels.bomber_bot || 0) + 1;
+      }
+      if (dailyMut === 'turbo_horde') {
+        p.speed *= 1.12; p.xpGainMult *= 1.30;
+      } else if (dailyMut === 'crit_frenzy') {
+        p.critChance += 0.25; p.critMult += 0.60;
+      } else if (dailyMut === 'shield_overload') {
+        p.maxShield = Math.round(p.maxShield * 1.60); p.shield = p.maxShield; p.aegisCdMax *= 0.70;
+      }
       return p;
     }
 
@@ -558,15 +646,15 @@
     const p2 = players[1] || null;
 
     const S = {
-      seed, heroId, gameMode, difficulty, spawnRadius, coop: isCoop, time: 0, stage: 1, enabledEnemySkills, phase: 'play', kills: 0, score: 0, level: 1, xp: 0, xpNext: 6,
+      seed, heroId, relicId, dailyChallenge, gameMode, difficulty, spawnRadius, coop: isCoop, time: 0, stage: 1, enabledEnemySkills, phase: 'play', kills: 0, score: 0, level: 1, xp: 0, xpNext: 6,
       combo: 0, comboTimer: 0, maxCombo: 0, styleRank: 'D', rerolls: p1.rerolls,
       events: [], choices: null, upgradeLevels: p1.upgradeLevels,
       enemies: [], bullets: [], ebullets: [], hazards: [], gems: [], particles: [], texts: [], bolts: [], novas: [],
       beams: [], strikes: [],
-      spawnAcc: 0, bossTimer: GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
+      spawnAcc: 0, bossTimer: dailyMut === 'boss_gauntlet' ? Math.max(25, GM.firstBossAt * 0.65) : GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
-      structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0,
-      bounty: null, bountyTimer: 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
+      structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
+      bounty: null, bountyTimer: dailyMut === 'bounty_rush' ? 12 : 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
       reflectedCount: 0, beaconsDone: 0, goldfishKilled: 0, bossesKilled: 0,
       newAchievements: [],
@@ -727,7 +815,7 @@
     const effSpawnR = () => (S.spawnRadius || spawnRadius) * (1 + (maxFovMult() - 1) * 0.65);
     const hpScale = () => {
       const st = stageInfo();
-      return st.hpMult * (1 + (S.time % 90) / 90 * 0.22) * Math.pow(1.0032, S.time) * DIFF.hpMult * GM.hpMult * coopHpMult;
+      return st.hpMult * (1 + (S.time % 90) / 90 * 0.22) * Math.pow(1.0032, S.time) * DIFF.hpMult * GM.hpMult * coopHpMult * (dailyMut === 'crit_frenzy' ? 1.30 : 1);
     };
     const dmgScale = () => {
       const st = stageInfo();
@@ -947,6 +1035,7 @@
     function killEnemy(e, killer) {
       e.dead = true;
       S.kills++;
+      S.killCounts[e.type] = (S.killCounts[e.type] || 0) + 1;
       S.combo++; S.comboTimer = 2.8;
       if (S.combo > S.maxCombo) S.maxCombo = S.combo;
       if ((e.elite || e.boss) && S.bounty && S.bounty.kind === 'elite_hunt') {
@@ -959,6 +1048,10 @@
       if (killer && killer.vampLevel > 0) {
         if (killer.antiHealTimer <= 0) killer.hp = Math.min(killer.maxHp, killer.hp + killer.vampLevel * 0.4);
         killer.shield = Math.min(Math.max(killer.maxShield, killer.shield), killer.shield + killer.vampLevel * 0.5);
+      }
+      if (killer && killer.relicId === 'relic_vampire_chip' && rand() < 0.18) {
+        if (killer.antiHealTimer <= 0) killer.hp = Math.min(killer.maxHp, killer.hp + 1.5);
+        killer.shield = Math.min(Math.max(killer.maxShield, killer.shield), killer.shield + 2.5);
       }
       if (e.poisonTimer > 0 && killer && (killer.poisonLevel > 0 || killer.evoPlagueNova)) {
         const sprR = killer.evoPlagueNova ? 175 : 130;
@@ -998,7 +1091,7 @@
         if (rand() < 0.35) dropGem(e.x + 14, e.y, 1, rand() < 0.5 ? 'shield_cell' : 'ult_orb');
       } else if (!e.boss) {
         const r = rand();
-        const trapBoost = (GM.torment ? 2.4 : (S.time > 180 ? 1.45 : 1.0)) * (DIFF.bossMobs ? 1.85 : (DIFF.dmgMult >= 2.1 ? 1.35 : 1.0));
+        const trapBoost = (GM.torment ? 2.4 : (S.time > 180 ? 1.45 : 1.0)) * (DIFF.bossMobs ? 1.85 : (DIFF.dmgMult >= 2.1 ? 1.35 : 1.0)) * (dailyMut === 'shield_overload' ? 2.0 : 1);
         if (e.miniBoss && r < 0.06) dropGem(e.x, e.y, 1, 'chest');
         else if (r < 0.010) dropGem(e.x, e.y, 20, 'heart');
         else if (r < 0.0135) dropGem(e.x, e.y, 1, 'magnet_orb');
@@ -1027,7 +1120,7 @@
         for (let i = 0; i < 3; i++) spawnEnemy('mini', e.x + rr(-12, 12), e.y + rr(-12, 12));
       }
       if (e.boss) {
-        S.boss = null; S.bossesKilled++; S.score += 5000;
+        S.boss = null; S.bossesKilled++; S.score += dailyMut === 'boss_gauntlet' ? 7500 : 5000;
         for (const pl of S.players) {
           if (pl.downed) continue;
           pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.5);
@@ -1103,6 +1196,13 @@
         });
       }
       pl._dragonWave = false;
+      if (pl.relicId === 'relic_time_anchor' && (pl.timeAnchorCd || 0) <= 0 && d > 0.01) {
+        pl.timeAnchorCd = 16;
+        S.timeSlowTimer = Math.max(S.timeSlowTimer || 0, 2.4);
+        compact(S.ebullets, eb => (eb.x - pl.x) ** 2 + (eb.y - pl.y) ** 2 > 160 * 160);
+        floatText(pl.x, pl.y - 34, '⏳ 时空锚点缓速!', '#7df9ff', true);
+        emit('timeSlow', { playerId: pl.id });
+      }
       if (pl === P && d > 0.01 && S.bounty && S.bounty.kind === 'untouchable') {
         const bFail = S.bounty;
         S.bounty = null;
@@ -1444,6 +1544,7 @@
           if (!pl.downed) {
             pl.maxShield += 3;
             pl.shield = Math.min(Math.max(pl.maxShield, pl.shield), pl.shield + 3);
+            if (pl.relicId === 'relic_overclock_core' && S.level % 5 === 0) pl.overdrive = Math.max(pl.overdrive, 4.0);
           }
         }
         if (GM.autoRandomBuild) {
@@ -1500,6 +1601,9 @@
         emit('rankUp', { rank: S.styleRank, combo: S.combo });
       }
       if (S.bountyDmgBuff > 0) S.bountyDmgBuff = Math.max(0, S.bountyDmgBuff - dt);
+      if (S.timeSlowTimer > 0) S.timeSlowTimer = Math.max(0, S.timeSlowTimer - dt);
+      const enemyDt = S.timeSlowTimer > 0 ? dt * 0.42 : dt;
+      const relicSpdMult = S.relicId === 'relic_greed_ledger' ? 1.08 : 1;
 
       const rankSpeedMult = S.styleRank === 'SSS' ? 1.15 : S.styleRank === 'SS' ? 1.12 : S.styleRank === 'S' ? 1.10 : S.styleRank === 'A' ? 1.06 : 1;
       const rankRateMult = S.styleRank === 'SSS' ? 1.19 : S.styleRank === 'SS' ? 1.14 : S.styleRank === 'S' ? 1.09 : 1;
@@ -1523,6 +1627,7 @@
         if (pl.blindTimer > 0) pl.blindTimer = Math.max(0, pl.blindTimer - dt);
         if (pl.antiHealTimer > 0) pl.antiHealTimer = Math.max(0, pl.antiHealTimer - dt);
         if (pl.warpCd > 0) pl.warpCd = Math.max(0, pl.warpCd - dt);
+        if (pl.timeAnchorCd > 0) pl.timeAnchorCd = Math.max(0, pl.timeAnchorCd - dt);
         pl.dashCd -= dt; pl.iframes -= dt;
         pl.aegisCd = Math.max(0, pl.aegisCd - dt);
         pl.ultCd = Math.max(0, pl.ultCd - dt);
@@ -1911,7 +2016,7 @@
       if (!S.bounty) {
         S.bountyTimer -= dt;
         if (S.bountyTimer <= 0) {
-          S.bountyTimer = 42;
+          S.bountyTimer = dailyMut === 'bounty_rush' ? 20 : 42;
           const bKinds = ['kill_rush', 'untouchable', 'combo_peak', 'elite_hunt', 'struct_ops'];
           const bKind = bKinds[S.bountyIdx % bKinds.length];
           S.bountyIdx++;
@@ -2088,7 +2193,7 @@
       }
       const bossOn = isBossActive();
       const capNow = effSpawnCap();
-      const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult * (bossOn ? 0.24 : 1);
+      const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
       S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
       while (S.spawnAcc >= 1) {
         S.spawnAcc -= 1;
@@ -2120,7 +2225,7 @@
       }
       S.bossTimer -= dt;
       if (S.bossTimer <= 0 && !S.boss) {
-        S.bossTimer = GM.bossInterval;
+        S.bossTimer = dailyMut === 'boss_gauntlet' ? Math.max(25, GM.bossInterval * 0.65) : GM.bossInterval;
         cullForBoss();
         const [x, y] = ringPos(0);
         S.boss = spawnEnemy('boss', x, y); S.bossCount++;
@@ -2361,7 +2466,7 @@
           }
         }
 
-        e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt;
+        e.x += vx * relicSpdMult * enemyDt + e.kx * dt; e.y += vy * relicSpdMult * enemyDt + e.ky * dt;
         const kd = Math.exp(-dt * 8); e.kx *= kd; e.ky *= kd;
         if (d > effSpawnR() * 1.9 && !e.boss && !e.elite && !e.golden) { const [x, y] = ringPos(); e.x = x; e.y = y; }
       }
@@ -2446,7 +2551,7 @@
 
         // 浮游 Agent 单元 & 小机甲流派体系（炮台机甲 / 蜂群自爆机甲 / 重装泰坦僚机 / 天网主脑）
         const mechaDmgMult = (1 + (pl.mechaOverclock || 0) * 0.32) * (pl.evoMechaCommand ? 1.8 : 1);
-        const mechaRateMult = 1 + (pl.mechaOverclock || 0) * 0.22;
+        const mechaRateMult = (1 + (pl.mechaOverclock || 0) * 0.22) * (pl.relicId === 'relic_mecha_blueprint' ? 1.25 : 1);
         pl.drones.length = 0;
         if (pl.droneCount > 0) {
           pl.droneCd -= dt * rateMult * mechaRateMult;
@@ -2844,7 +2949,7 @@
       // 敌方子弹
       for (const b of S.ebullets) {
         if (b.life <= 0) continue;
-        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        b.x += b.vx * enemyDt; b.y += b.vy * enemyDt; b.life -= dt;
         for (const pl of S.players) {
           if (pl.downed) continue;
           const dx = b.x - pl.x, dy = b.y - pl.y, rs = b.r + pl.r - 4;
@@ -3113,7 +3218,7 @@
       return {
         v: 1,
         rngState: rand.getState(),
-        seed: S.seed, heroId: S.heroId, gameMode: S.gameMode, difficulty: S.difficulty,
+        seed: S.seed, heroId: S.heroId, relicId: S.relicId, dailyChallenge: S.dailyChallenge, gameMode: S.gameMode, difficulty: S.difficulty,
         spawnRadius: S.spawnRadius, coop: S.coop, stage: S.stage, enabledEnemySkills: S.enabledEnemySkills.slice(),
         time: S.time, phase: S.phase, kills: S.kills, score: S.score,
         level: S.level, xp: S.xp, xpNext: S.xpNext,
@@ -3122,7 +3227,8 @@
         spawnAcc: S.spawnAcc, bossTimer: S.bossTimer, bossCount: S.bossCount,
         swarmTimer: S.swarmTimer, eliteTimer: S.eliteTimer,
         anomalyTimer: S.anomalyTimer, anomalyIdx: S.anomalyIdx,
-        structTimer: S.structTimer, structIdx: S.structIdx, structuresUsed: S.structuresUsed,
+        structTimer: S.structTimer, structIdx: S.structIdx, structuresUsed: S.structuresUsed, timeSlowTimer: S.timeSlowTimer,
+        killCounts: Object.assign({}, S.killCounts),
         bounty: S.bounty ? Object.assign({}, S.bounty) : null,
         bountyTimer: S.bountyTimer, bountyIdx: S.bountyIdx, bountiesDone: S.bountiesDone, bountyDmgBuff: S.bountyDmgBuff,
         broadcastTimer: S.broadcastTimer, broadcastIdx: S.broadcastIdx,
@@ -3163,7 +3269,8 @@
         'time', 'stage', 'phase', 'kills', 'score', 'level', 'xp', 'xpNext',
         'combo', 'comboTimer', 'maxCombo', 'styleRank', 'rerolls', 'spawnAcc', 'bossTimer',
         'bossCount', 'swarmTimer', 'eliteTimer', 'anomalyTimer', 'anomalyIdx',
-        'structTimer', 'structIdx', 'structuresUsed',
+        'structTimer', 'structIdx', 'structuresUsed', 'timeSlowTimer',
+        'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
@@ -3174,6 +3281,7 @@
       S.zone = data.zone ? Object.assign({}, data.zone) : null;
       S.meteorRain = data.meteorRain ? Object.assign({}, data.meteorRain) : null;
       S.bounty = data.bounty ? Object.assign({}, data.bounty) : null;
+      S.killCounts = data.killCounts ? Object.assign({}, data.killCounts) : {};
       if (data.dmgStats) S.dmgStats = Object.assign({ main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 }, data.dmgStats);
       if (Array.isArray(data.players)) {
         for (let i = 0; i < S.players.length && i < data.players.length; i++) {
@@ -3372,7 +3480,7 @@
     return {
       t: +S.time.toFixed(2), st: S.stage || 1, ph: S.phase, k: S.kills, sc: Math.round(S.score),
       lv: S.level, xp: Math.round(S.xp), xn: S.xpNext, cb: S.combo, mc: S.maxCombo, sr: S.styleRank || 'D', bdn: S.bountiesDone || 0,
-      diff: S.difficulty,
+      diff: S.difficulty, rel: S.relicId || 'none', tsl: +(S.timeSlowTimer || 0).toFixed(2), dly: S.dailyChallenge ? { dt: S.dailyChallenge.date, m: S.dailyChallenge.mutatorId } : null,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
       bd: S.beaconsDone, gk: S.goldfishKilled, rc: S.reflectedCount, sh: +S.shake.toFixed(1),
       ds: S.dmgStats,
@@ -3426,6 +3534,9 @@
     S.bossTimer = snap.bt; S.bossCount = snap.bc; S.bossesKilled = snap.bk;
     S.beaconsDone = snap.bd; S.goldfishKilled = snap.gk; S.reflectedCount = snap.rc; S.shake = snap.sh || 0;
     if (snap.diff) S.difficulty = snap.diff;
+    if (snap.rel) S.relicId = snap.rel;
+    S.timeSlowTimer = snap.tsl || 0;
+    if (snap.dly) S.dailyChallenge = { date: snap.dly.dt, mutatorId: snap.dly.m };
     if (snap.ds) S.dmgStats = snap.ds;
 
     if (Array.isArray(snap.ps)) {
@@ -3495,5 +3606,5 @@
     S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });
