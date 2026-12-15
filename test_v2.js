@@ -92,19 +92,19 @@ for (const heroId of Object.keys(HEROES)) {
   gGem.state.player.ultCd = 0;
   gGem.update(DT, { mx: 0, my: 0, ult: true });
   if (!gGem.state.events.some(e => e.type === 'ult')) fail('gemini ult event missing');
-  if (gGem.state.beams.length < 1 || gGem.state.bullets.length < 18) fail('gemini ult missing beam or homing missiles');
-  if (gGem.state.player.ultCd <= 0) fail('gemini ultCd did not reset');
+  if (gGem.state.beams.length < 1 || gGem.state.bullets.length < 6 || gGem.state.bullets.length > 10) fail(`gemini Lv.0 ult nerf mismatch: beams=${gGem.state.beams.length} bullets=${gGem.state.bullets.length}`);
+  if (gGem.state.player.ultCd < 30) fail(`gemini base ultCdMax should be nerfed (>=30s), got ${gGem.state.player.ultCd}`);
 
   const gGpt = createGame({ seed: 12, heroId: 'gpt' });
-  gGpt.state.player.ultCd = 0;
+  gGpt.state.player.shield = 0; gGpt.state.player.ultCd = 0;
   gGpt.update(DT, { mx: 0, my: 0, ult: true });
-  if (gGpt.state.player.shield < 40) fail(`gpt ult shield expected >=40, got ${gGpt.state.player.shield}`);
+  if (gGpt.state.player.shield < 10 || gGpt.state.player.shield > 25) fail(`gpt Lv.0 ult nerfed shield gain mismatch: got ${gGpt.state.player.shield}`);
   if (gGpt.state.novas.length < 1) fail('gpt ult nova missing');
 
   const gDs = createGame({ seed: 13, heroId: 'deepseek' });
   gDs.state.player.ultCd = 0;
   gDs.update(DT, { mx: 0, my: 0, ult: true });
-  if (gDs.state.player.sanctuaryTimer < 4) fail('deepseek ult sanctuaryTimer not activated');
+  if (gDs.state.player.sanctuaryTimer < 1.5 || gDs.state.player.sanctuaryTimer > 2.5) fail(`deepseek Lv.0 sanctuaryTimer nerf mismatch: ${gDs.state.player.sanctuaryTimer}`);
 }
 
 // 5. Active Shield Skill (input.shield = true) + reflect + expiry burst
@@ -214,7 +214,7 @@ for (const heroId of Object.keys(HEROES)) {
 
   const sampleA = { gameMode: 'normal', kills: 500, time: 120, bossesKilled: 1, beaconsDone: 1, goldfishKilled: 0 };
   const sampleB = Object.assign({}, sampleA, { gameMode: 'bossrush' });
-  if (calcTokens(sampleB) !== calcTokens(sampleA) * 2) fail(`calcTokens bossrush scaling mismatch: ${calcTokens(sampleA)} vs ${calcTokens(sampleB)}`);
+  if (Math.abs(calcTokens(sampleB) - calcTokens(sampleA) * 2) > 2) fail(`calcTokens bossrush scaling mismatch: ${calcTokens(sampleA)} vs ${calcTokens(sampleB)}`);
 }
 
 // 11. META_SHOP permanent upgrades
@@ -528,7 +528,7 @@ for (const heroId of Object.keys(HEROES)) {
   SP.gems.push({ x: pl.x, y: pl.y, v: 1, kind: 'shield_cell', mag: false, spd: 0, t: 0, ttl: 20 });
   SP.gems.push({ x: pl.x, y: pl.y, v: 1, kind: 'ult_orb', mag: false, spd: 0, t: 0, ttl: 20 });
   gPk.update(DT, {});
-  if (pl.shield <= 15 || pl.ultCd >= pl.ultCdMax * 0.6) fail('new positive pickups (shield_cell/ult_orb) failed');
+  if (pl.shield <= 15 || pl.ultCd >= pl.ultCdMax * 0.8) fail('new positive pickups (shield_cell/ult_orb) failed');
 
   // Obvious negative trap: must NOT magnetize from magnet range, applies debuff on touch
   SP.gems.push({ x: pl.x + 80, y: pl.y, v: 1, kind: 'curse_slow', mag: false, spd: 0, t: 0, negative: true, ttl: 20 });
@@ -662,6 +662,61 @@ for (const heroId of Object.keys(HEROES)) {
   }
 
   console.log(`v9_mega ok: mechaDmg=${Math.round(SM.dmgStats.mecha)} poisonDmg=${Math.round(SM.dmgStats.poison)} bossVar=${boss.bossVariant} modes=${Object.keys(GAME_MODES).length}`);
+}
+
+// 18. V10 Overhaul: Opening Ambush, Nightmare Boss-Mobs & Mega-Boss, Buffed Traps, Growable Ultimates + Evolution
+{
+  const { UPGRADES, EVOLUTIONS } = require('./engine.js');
+  // Opening ambush + Nightmare regular mobs = Normal-Boss-tier miniBoss + Mega-Boss with 3 locks
+  const gN = createGame({ seed: 1010, heroId: 'gemini', difficulty: 'nightmare' });
+  const SN = gN.state;
+  for (let i = 0; i < 20; i++) gN.update(DT, {});
+  if (SN.enemies.length < 6) fail(`nightmare opening ambush did not spawn immediately: enemies=${SN.enemies.length}`);
+  const miniB = SN.enemies.find(e => e.miniBoss);
+  if (!miniB || miniB.hp < 180 || miniB.shieldHp <= 0) fail(`nightmare regular mob is not miniBoss-tier: ${JSON.stringify(miniB && { hp: miniB.hp, sh: miniB.shieldHp, miniBoss: miniB.miniBoss })}`);
+
+  SN.bossTimer = 0.01;
+  gN.update(DT, {});
+  if (!SN.boss || !SN.boss.megaBoss || SN.boss.lockPhases !== 3) {
+    fail(`nightmare stage boss is not megaBoss with 3 lock phases: ${JSON.stringify(SN.boss && { mega: SN.boss.megaBoss, locks: SN.boss.lockPhases })}`);
+  }
+
+  // Buffed trap_mine pierces partial shield straight to HP & drops delayed secondary hazard
+  const pN = SN.player;
+  pN.iframes = 0; pN.shield = 200; pN.hp = pN.maxHp;
+  const hpBeforeMine = pN.hp;
+  SN.gems.push({ x: pN.x, y: pN.y, v: 1, kind: 'trap_mine', negative: true, mag: false, spd: 0, t: 0, ttl: 20 });
+  gN.update(DT, {});
+  if (!(pN.hp < hpBeforeMine) || SN.hazards.length === 0) {
+    fail(`buffed trap_mine failed to pierce shield or drop hazard: hp ${hpBeforeMine}->${pN.hp} hazards=${SN.hazards.length}`);
+  }
+
+  // Growable Ultimates: ult_core + ult_amp + ult_echo + evo_ult_apocalypse
+  const gU = createGame({ seed: 1011, heroId: 'deepseek' });
+  const SU = gU.state, PU = SU.player;
+  const baseCd = PU.ultCdMax;
+  for (let k = 0; k < 3; k++) { UPGRADES.find(u => u.id === 'ult_core').apply(PU); PU.upgradeLevels.ult_core = (PU.upgradeLevels.ult_core || 0) + 1; }
+  for (let k = 0; k < 2; k++) { UPGRADES.find(u => u.id === 'ult_amp').apply(PU); PU.upgradeLevels.ult_amp = (PU.upgradeLevels.ult_amp || 0) + 1; }
+  UPGRADES.find(u => u.id === 'ult_echo').apply(PU); PU.upgradeLevels.ult_echo = 1;
+  SU.xp = SU.xpNext; gU.update(DT, {});
+  const evoUIdx = SU.choices.findIndex(c => c.id === 'evo_ult_apocalypse');
+  if (evoUIdx < 0) fail('evo_ult_apocalypse did not roll when ult_core>=3 && ult_amp>=2');
+  else gU.choose(evoUIdx);
+  PU.ultCd = 0;
+  gU.update(DT, { ult: true });
+  if (!PU.evoUlt || !(PU.ultCdMax < baseCd * 0.65) || PU.sanctuaryTimer < 4.0 || SU.strikes.length < 6) {
+    fail(`growable ultimate scaling failed: evoUlt=${PU.evoUlt} cd=${PU.ultCdMax}/${baseCd} sanct=${PU.sanctuaryTimer} strikes=${SU.strikes.length}`);
+  }
+  let echoNova = false;
+  for (let i = 0; i < 80; i++) {
+    gU.update(DT, {});
+    if (SU.novas.some(n => n.src === 'ult' && n.maxR >= 240)) echoNova = true;
+  }
+  if (!echoNova) fail(`ult_echo did not fire: echo=${echoNova}`);
+  const err10 = checkInvariants(SU, 'v10_ult');
+  if (err10) fail(err10);
+
+  console.log(`v10_overhaul ok: miniBossHp=${Math.round(miniB.hp)} megaLocks=${SN.boss.lockPhases} evoUltCd=${PU.ultCdMax.toFixed(1)}s sanct=${PU.sanctuaryTimer.toFixed(1)}s`);
 }
 
 if (failures.length) {

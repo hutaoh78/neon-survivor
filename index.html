@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -163,14 +163,17 @@
 <!-- 暂停 -->
 <div id="pause" class="overlay">
   <h2>战术暂停</h2>
-  <div id="pauseSaveTag" class="pause-save-tag">✓ 战局进度已自动保存（关闭网页/返回整备均可继续）</div>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+  <div id="pauseSaveTag" class="pause-save-tag">✓ 战局进度实时自动保存（关闭网页/返回整备均可继续）</div>
+  <div id="pauseVoteBar" class="pause-vote-bar" style="display:none;"></div>
+  <div class="pause-actions">
     <button id="resumeBtn" class="cyber-btn primary">继续作战<span class="desk-only"> · P</span></button>
+    <button id="votePauseBtn" class="cyber-btn primary" style="display:none;">⏸ 发起全局暂停投票</button>
     <button id="pauseOrientBtn" class="cyber-btn ghost">🔄 横屏/竖屏切换</button>
     <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
     <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
-    <button id="quitBtn" class="cyber-btn ghost">💾 保存并返回整备</button>
+    <button id="quitBtn" class="cyber-btn ghost">💾 保存并退出</button>
+    <button id="quitNoSaveBtn" class="cyber-btn danger">🚪 直接退出 (不保存)</button>
   </div>
 </div>
 
@@ -308,7 +311,7 @@
   </div>
 </div>
 
-<!-- 存档中心（退出自动断点续战 + 3手动槽位 + 跨设备存档码/文件） -->
+<!-- 存档中心（退出自动断点续战 + 6手动槽位 + 跨设备存档码/文件） -->
 <div id="saveModal" class="overlay">
   <div class="save-panel">
     <div class="save-head">
@@ -333,7 +336,7 @@
     <div id="saveSlotsGrid" class="save-slots-grid"></div>
 
     <div class="save-box">
-      <div style="font-size:12.5px;font-weight:800;color:#ffd166;">📦 跨设备导入 / 导出完整备份（含工坊属性、CG成就、当前战局与 3 个存档槽）</div>
+      <div style="font-size:12.5px;font-weight:800;color:#ffd166;">📦 跨设备导入 / 导出完整备份（含工坊属性、CG成就、当前战局与 6 个存档槽）</div>
       <textarea id="saveCodeInput" class="save-code-area" placeholder="点击「生成并复制存档码」导出完整档案；或把存档码/JSON粘贴到这里后点「导入存档码」恢复"></textarea>
       <div class="coop-row">
         <button type="button" id="copySaveCodeBtn" class="cyber-btn ghost" style="padding:7px 12px;font-size:12px;">📋 生成并复制存档码</button>
@@ -381,7 +384,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=9"></script>
+<script src="engine.js?v=10"></script>
 <script>
 (() => {
 'use strict';
@@ -1214,6 +1217,8 @@ while (localSquadHeroes.length < 3) localSquadHeroes.push(HERO_ORDER[localSquadH
 let lastSnapAt = 0, lastInpAt = 0, lastCoopChoicesRef = null;
 let remoteAllyInps = {};
 let pendingNetEvents = [];
+const SAVE_SLOT_COUNT = 6;
+let netPaused = false, localPauseOpen = false, pauseVotes = new Set(), pauseVoteNeeded = 1, pauseVoteTotal = 1;
 
 function localPlayerIdx() { return coopMode === 'guest' ? guestPlayerIdx : 0; }
 function localPlayer() {
@@ -1268,6 +1273,8 @@ function launchGame(opts) {
   $('lvAvatar').src = curHudExpr;
   $('hudHeroName').textContent = SLabelName(lp);
   hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0; lastCoopChoicesRef = null;
+  netPaused = false; localPauseOpen = false; pauseVotes = new Set(); pauseVoteNeeded = 1; pauseVoteTotal = 1;
+  syncPauseVoteUI();
   $('coopCards').classList.remove('show');
   $('coopCards').innerHTML = '';
   cam.x = lp.x; cam.y = lp.y; mode = 'play'; running = true;
@@ -1298,9 +1305,10 @@ function startGame() {
 
 function backToTitle() {
   running = false; mode = 'title';
+  netPaused = false; localPauseOpen = false; pauseVotes = new Set(); pauseVoteNeeded = 1; pauseVoteTotal = 1;
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = null; netPingMs = 0; guestPlayerIdx = 1; voiceStates = {};
-  updateVoiceUI();
+  updateVoiceUI(); syncPauseVoteUI();
   $('hud').classList.remove('show', 'has-ally');
   $('allyHudList').classList.remove('show');
   $('allyHudList').innerHTML = '';
@@ -1314,16 +1322,101 @@ function backToTitle() {
   show('title');
 }
 
-function togglePause() {
-  if (coopMode === 'host' || coopMode === 'guest') {
-    if (mode === 'play') {
+function isOnlineCoop() {
+  return coopMode === 'host' || coopMode === 'guest';
+}
+function myNetSlot() {
+  return coopMode === 'guest' ? guestSlot : 0;
+}
+function countOnlineHumans() {
+  if (coopMode !== 'host') return pauseVoteTotal || 1;
+  let n = 1;
+  for (const s of [1, 2, 3]) if (hostSlots[s] && hostSlots[s].connected) n++;
+  return n;
+}
+function calcPauseVoteNeeded(total) {
+  return total <= 1 ? 1 : (total === 2 ? 2 : Math.ceil(total / 2));
+}
+function syncPauseVoteUI() {
+  const bar = $('pauseVoteBar');
+  const vBtn = $('votePauseBtn');
+  if (!bar || !vBtn) return;
+  if (!isOnlineCoop()) {
+    bar.style.display = 'none';
+    vBtn.style.display = 'none';
+    return;
+  }
+  const total = coopMode === 'host' ? countOnlineHumans() : (pauseVoteTotal || 1);
+  const needed = coopMode === 'host' ? calcPauseVoteNeeded(total) : (pauseVoteNeeded || 1);
+  const meVoted = pauseVotes.has(myNetSlot());
+  bar.style.display = 'block';
+  vBtn.style.display = '';
+  bar.classList.toggle('paused', netPaused);
+  if (netPaused) {
+    bar.textContent = '⏸ 全局已暂停（存档已同步保存） · 任一玩家点击下方即可恢复战斗';
+    vBtn.textContent = '▶ 解除全局暂停并恢复作战';
+  } else {
+    bar.textContent = pauseVotes.size > 0
+      ? `🗳 全局暂停投票进行中：${pauseVotes.size}/${needed} 票同意（共 ${total} 名在线玩家）`
+      : `🌐 联机模式：可随时个人退出；或发起全局暂停投票（需 ${needed}/${total} 票）并保存`;
+    vBtn.textContent = meVoted ? `✕ 取消我的暂停投票 (${pauseVotes.size}/${needed})` : `⏸ 发起/同意全局暂停投票 (${pauseVotes.size}/${needed})`;
+  }
+}
+function applyHostPauseVote(slot) {
+  if (coopMode !== 'host') return;
+  const total = countOnlineHumans();
+  const needed = calcPauseVoteNeeded(total);
+  pauseVoteTotal = total; pauseVoteNeeded = needed;
+  if (netPaused) {
+    netPaused = false;
+    pauseVotes.clear();
+    if (netSess) netSess.send({ type: 'netPause', paused: false });
+    toast('▶ 全局暂停已解除，继续作战！');
+    pushSysChat(`${slot + 1}P 恢复了全员联机作战`);
+  } else {
+    if (pauseVotes.has(slot)) pauseVotes.delete(slot);
+    else pauseVotes.add(slot);
+    if (pauseVotes.size >= needed) {
+      netPaused = true;
       autoSaveAll('pause');
-      toast('联机中无法冻结时间，已自动同步存档进度');
-      return;
+      if (netSess) netSess.send({ type: 'netPause', paused: true, saved: true });
+      banner('⏸ 全票通过 · 全局已暂停并存档', '#ffd166');
+      pushSysChat('全局暂停投票通过，已同步冻结战局并保存进度！');
+    } else {
+      if (netSess) netSess.send({ type: 'pauseVoteState', votes: [...pauseVotes], needed, total });
+      if (pauseVotes.size > 0) {
+        toast(`🗳 ${slot + 1}P 发起全局暂停投票 (${pauseVotes.size}/${needed})`);
+        pushSysChat(`${slot + 1}P 发起全局暂停投票 (${pauseVotes.size}/${needed})`);
+      }
     }
   }
+  syncPauseVoteUI();
+}
+function handlePauseVoteClick() {
+  if (!isOnlineCoop()) return;
+  if (coopMode === 'guest') {
+    if (netSess) netSess.send({ type: 'votePause' });
+  } else {
+    applyHostPauseVote(0);
+  }
+}
+function sendNetLeave() {
+  if (isOnlineCoop() && netSess) {
+    try { netSess.send({ type: 'leave', slot: myNetSlot() }); } catch (_) {}
+  }
+}
+
+function togglePause() {
+  if (isOnlineCoop()) {
+    if (mode !== 'play') return;
+    localPauseOpen = !localPauseOpen;
+    touch = null;
+    updatePauseSaveTag();
+    syncPauseVoteUI();
+    show(localPauseOpen ? 'pause' : (game.state.phase === 'levelup' ? 'levelup' : null));
+    return;
+  }
   if (mode === 'play') {
-    autoSaveAll('pause');
     mode = 'pause'; touch = null;
     updatePauseSaveTag();
     show('pause');
@@ -1536,6 +1629,22 @@ function startHostRoom() {
           game.chooseFor(pIdx, msg.i | 0);
         } else if (msg.type === 'reroll') {
           game.rerollFor(pIdx);
+        } else if (msg.type === 'votePause') {
+          applyHostPauseVote(fromSlot);
+        } else if (msg.type === 'leave') {
+          if (hostSlots[fromSlot]) { hostSlots[fromSlot].connected = false; hostSlots[fromSlot].ping = 0; }
+          pauseVotes.delete(fromSlot);
+          const pl = game.state.players[pIdx];
+          if (pl) pl.bot = true;
+          toast(`${pIdx + 1}P 主动退出房间，AI 搭档接管`);
+          pushSysChat(`${pIdx + 1}P 已主动离开房间，AI 搭档接管战斗`);
+          if (!netPaused && pauseVotes.size >= calcPauseVoteNeeded(countOnlineHumans()) && pauseVotes.size > 0) {
+            netPaused = true; autoSaveAll('pause');
+            if (netSess) netSess.send({ type: 'netPause', paused: true, saved: true });
+          } else if (!netPaused && netSess) {
+            netSess.send({ type: 'pauseVoteState', votes: [...pauseVotes], needed: calcPauseVoteNeeded(countOnlineHumans()), total: countOnlineHumans() });
+          }
+          syncPauseVoteUI();
         }
       }
     },
@@ -1587,6 +1696,18 @@ function joinRoomByCode(rawCode) {
           handleEvents();
         }
         if (mode === 'play') syncCoopCards();
+      } else if (msg.type === 'pauseVoteState' && coopMode === 'guest') {
+        pauseVotes = new Set(Array.isArray(msg.votes) ? msg.votes : []);
+        pauseVoteNeeded = msg.needed || 1;
+        pauseVoteTotal = msg.total || 1;
+        syncPauseVoteUI();
+        if (pauseVotes.size > 0 && !localPauseOpen) toast(`🗳 队友发起全局暂停投票 (${pauseVotes.size}/${pauseVoteNeeded}) · 按 [P] 响应`);
+      } else if (msg.type === 'netPause' && coopMode === 'guest') {
+        netPaused = !!msg.paused;
+        if (!netPaused) pauseVotes.clear();
+        syncPauseVoteUI();
+        if (netPaused) banner('⏸ 联机全员已暂停并保存', '#ffd166');
+        else banner('▶ 联机全局暂停已解除', '#5dff9a');
       }
     },
     onClose: () => {
@@ -1664,7 +1785,19 @@ bindTap($('againBtn'), () => {
   else startGame();
 });
 bindTap($('resumeBtn'), togglePause);
-bindTap($('quitBtn'), () => { autoSaveAll('quit'); backToTitle(); toast('💾 战局已自动保存，可随时继续！'); });
+bindTap($('votePauseBtn'), handlePauseVoteClick);
+bindTap($('quitBtn'), () => {
+  sendNetLeave();
+  if (coopMode !== 'guest') autoSaveAll('quit');
+  backToTitle();
+  toast(coopMode === 'guest' ? '💾 已保存档案并退出房间' : '💾 战局与档案已保存，可随时继续！');
+});
+bindTap($('quitNoSaveBtn'), () => {
+  sendNetLeave();
+  saveMeta();
+  backToTitle();
+  toast('🚪 已直接退出本局（未更新当前断点存档）');
+});
 bindTap($('backTitleBtn'), backToTitle);
 bindTap($('rerollBtn'), doReroll);
 bindTap($('pureCgBtn'), () => $('over').classList.add('clean'));
@@ -1728,8 +1861,13 @@ function autoSaveAll(reason) {
 function updatePauseSaveTag() {
   const el = $('pauseSaveTag');
   if (!el) return;
-  const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-  el.textContent = `✓ 已自动保存至本地浏览器 (${now} · 关闭网页/返回整备均可续战)`;
+  if (coopMode === 'guest') {
+    el.textContent = '🌐 联机队员端 · 可随时直接退出或参与全局暂停投票（不中断队友）';
+    return;
+  }
+  const p = readAutoSaveRun();
+  const tStr = p && p.savedAt ? new Date(p.savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '尚未手动保存';
+  el.textContent = `⏸ 暂停菜单 · 最近断点: ${tStr} · 点击「保存并退出」更新断点或「直接退出」放弃本次进度`;
 }
 function renderResumeBar() {
   const bar = $('resumeBar'), btn = $('continueBtn');
@@ -1753,9 +1891,9 @@ function resumeSavedRun(payload) {
 }
 function readSaveSlots() {
   try {
-    const arr = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[null,null,null]');
-    return [0, 1, 2].map(i => (Array.isArray(arr) && arr[i] ? arr[i] : null));
-  } catch { return [null, null, null]; }
+    const arr = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]');
+    return Array.from({ length: SAVE_SLOT_COUNT }, (_, i) => (Array.isArray(arr) && arr[i] ? arr[i] : null));
+  } catch { return Array(SAVE_SLOT_COUNT).fill(null); }
 }
 function writeSaveSlots(slots) {
   try { localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); } catch (_) {}
@@ -1855,7 +1993,7 @@ function applyBackupBundle(bundle) {
   if (Array.isArray(pf.selectedEnemySkills)) selectedEnemySkills = pf.selectedEnemySkills.filter(id => ENEMY_SKILLS.some(s => s.id === id));
   saveMeta();
   if (bundle.autoRun && bundle.autoRun.run) localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(bundle.autoRun));
-  if (Array.isArray(bundle.slots)) writeSaveSlots(bundle.slots.slice(0, 3));
+  if (Array.isArray(bundle.slots)) writeSaveSlots(bundle.slots.slice(0, SAVE_SLOT_COUNT));
   updateTokenBadges();
   if (mode === 'title') renderRoster();
   renderSaveModal();
@@ -2488,26 +2626,6 @@ function gameOver() {
   const gmN = (GAME_MODES[S.gameMode] || GAME_MODES.normal).name;
   const dfN = (DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard).name;
   $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${gmN} · ${dfN} · +${earned} Token`;
-  const stIdx = Math.min(STAGES.length - 1, Math.max(0, (S.stage || 1) - 1));
-  const stObj = STAGES[stIdx] || STAGES[0];
-  const stEl = $('hudStage');
-  if (stEl) {
-    stEl.textContent = S.stage > 5 ? `STAGE ${S.stage} · 无尽深渊` : `STAGE ${S.stage || 1} · ${stObj.name}`;
-    stEl.className = `st${Math.min(5, S.stage || 1)}`;
-  }
-  const dbEl = $('hudDebuffs');
-  if (dbEl) {
-    const pills = [];
-    if (P.reverseTimer > 0) pills.push(`<span class="debuff-pill">🔀 方向反转 ${Math.ceil(P.reverseTimer)}s</span>`);
-    if (P.blindTimer > 0) pills.push(`<span class="debuff-pill">🌑 视野遮蔽 ${Math.ceil(P.blindTimer)}s</span>`);
-    if (P.antiHealTimer > 0) pills.push(`<span class="debuff-pill">🚫 禁疗 ${Math.ceil(P.antiHealTimer)}s</span>`);
-    if (P.curseSlowTimer > 0) pills.push(`<span class="debuff-pill">⛓ 减速 ${Math.ceil(P.curseSlowTimer)}s</span>`);
-    if (P.jamTimer > 0) pills.push(`<span class="debuff-pill">✖ 干扰 ${Math.ceil(P.jamTimer)}s</span>`);
-    if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
-    if (P.shieldBoostTimer > 0) pills.push(`<span class="debuff-pill good">🛡 充能加速 ${Math.ceil(P.shieldBoostTimer)}s</span>`);
-    const nextHtml = pills.join('');
-    if (dbEl.innerHTML !== nextHtml) dbEl.innerHTML = nextHtml;
-  }
 
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   const evos = Object.keys(S.upgradeLevels).filter(k => k.startsWith('evo_')).length;
@@ -2630,14 +2748,14 @@ function loop(now) {
     }
   } else if (mode === 'play' || mode === 'over') {
     if (coopMode === 'guest') {
-      if (mode === 'play' && netSess && netSess.connected && now - lastInpAt >= 32) {
+      if (mode === 'play' && !netPaused && netSess && netSess.connected && now - lastInpAt >= 32) {
         lastInpAt = now;
         const gi = readInput();
         netSess.send({ type: 'inp', mx: gi.mx, my: gi.my, dash: gi.dash, shield: gi.shield, ult: gi.ult });
       }
       if (game.state.phase === 'dead' && mode === 'play') gameOver();
       if (mode === 'play') syncCoopCards();
-    } else {
+    } else if (!(coopMode === 'host' && netPaused)) {
       let allyInp = null;
       if (mode === 'play' && game.state.coop) {
         if (coopMode === 'local2p') allyInp = readAllyLocalInput();
@@ -2673,6 +2791,9 @@ function loop(now) {
       if (mode === 'play' && canAutoSaveRun() && now - lastAutoSaveAt >= 5000) {
         autoSaveAll('tick');
       }
+    } else if (coopMode === 'host' && netPaused && netSess && netSess.connected && now - lastSnapAt >= 250) {
+      lastSnapAt = now;
+      netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: [] });
     }
   }
 
@@ -2686,7 +2807,7 @@ function loop(now) {
   const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
   if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); }
   if (tOn) {
-    const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.1));
+    const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.35));
     btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
     const sp = lp.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - lp.aegisCd / lp.aegisCdMax));
     btnShield.style.setProperty('--p', sp.toFixed(3));
@@ -2726,7 +2847,7 @@ function updateAnimeHud(S, dt) {
     : ((S.combo >= 50 || P.overdrive > 0 || P.aegisTimer > 0) ? `assets/avatar_${hid}_fever.webp` : `assets/avatar_${hid}.webp`);
   if (expr !== curHudExpr) { curHudExpr = expr; $('hudAvatar').src = expr; }
 
-  const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.1) * 100));
+  const dashPct = Math.max(0, Math.min(100, (1 - P.dashCd / 1.35) * 100));
   const aegisPct = P.aegisTimer > 0 ? (P.aegisTimer / P.aegisMax * 100) : Math.max(0, Math.min(100, (1 - P.aegisCd / P.aegisCdMax) * 100));
   const ultPct = Math.max(0, Math.min(100, (1 - P.ultCd / P.ultCdMax) * 100));
   $('dashBarFill').style.width = `${dashPct.toFixed(1)}%`;
@@ -2739,7 +2860,8 @@ function updateAnimeHud(S, dt) {
   $('hudAegisState').innerHTML = P.aegisTimer > 0
     ? '<span class="aegis-ready-tag">⛨ 棱镜展开</span>'
     : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
-  $('hudUltState').innerHTML = ultPct >= 100 ? '<span class="ult-ready-tag">★ [Q] 终极技就绪</span>' : `[Q] ${Math.floor(ultPct)}%`;
+  const ultTag = P.evoUlt ? '终焉★' : `Lv.${P.ultLevel || 0}`;
+  $('hudUltState').innerHTML = ultPct >= 100 ? `<span class="ult-ready-tag">★ [Q·${ultTag}] 就绪</span>` : `[Q·${ultTag}] ${Math.floor(ultPct)}%`;
 
   const mates = S.coop ? S.players.filter(p => p !== P) : [];
   const allyListEl = $('allyHudList');
@@ -2772,7 +2894,8 @@ function updateAnimeHud(S, dt) {
   const stObj = STAGES[stIdx] || STAGES[0];
   const stEl = $('hudStage');
   if (stEl) {
-    stEl.textContent = S.stage > 5 ? `STAGE ${S.stage} · 无尽深渊` : `STAGE ${S.stage || 1} · ${stObj.name}`;
+    const compact = W <= 820;
+    stEl.textContent = S.stage > 5 ? (compact ? `S${S.stage}·深渊` : `STAGE ${S.stage} · 无尽深渊`) : (compact ? `S${S.stage || 1}·${stObj.name}` : `STAGE ${S.stage || 1} · ${stObj.name}`);
     stEl.className = `st${Math.min(5, S.stage || 1)}`;
   }
   const dbEl = $('hudDebuffs');
@@ -3084,6 +3207,14 @@ function render(S, dt) {
     ctx.drawImage(img, -half, -half);
     ctx.restore();
 
+    if (e.miniBoss && !e.boss) {
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.megaBoss) {
+      ctx.strokeStyle = `rgba(255, 0, 64, ${0.22 + Math.sin(S.time * 5) * 0.08})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.arc(e.x, e.y, 260, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (e.shieldHp > 0) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5, 0, Math.PI * 2); ctx.stroke();
@@ -3405,13 +3536,20 @@ function render(S, dt) {
   if (ch) drawEdgeArrow(ch.x, ch.y, '#ffd166', '空投');
 
   function drawMinimap() {
-    if (mode !== 'play') { minimapRect = null; return; }
+    if (mode !== 'play') { minimapRect = null; window.__minimapRect = null; return; }
     const isLand = IS_TOUCH && W > H;
+    const portraitMobile = W <= 820 && H > W;
     const sz = minimapCollapsed ? 0 : (IS_TOUCH ? (isLand ? 82 : 84) : 122);
     const mw = minimapCollapsed ? 76 : sz, mh = minimapCollapsed ? 24 : sz;
     const mx = W - SAFE.r - (IS_TOUCH ? 12 : 14) - mw;
-    const my = SAFE.t + (IS_TOUCH ? (isLand ? 52 : 114) : 64);
+    const tcEl = document.querySelector('.hud-tc');
+    const tcRect = tcEl ? tcEl.getBoundingClientRect() : null;
+    const trRect = topBtnsEl ? topBtnsEl.getBoundingClientRect() : null;
+    let my = SAFE.t + (isLand ? 52 : (portraitMobile ? 126 : 64));
+    if (portraitMobile && tcRect && tcRect.bottom > 0) my = Math.max(my, Math.ceil(tcRect.bottom + 8));
+    else if (trRect && trRect.bottom > 0) my = Math.max(my, Math.ceil(trRect.bottom + 6));
     minimapRect = { x: mx, y: my, w: mw, h: mh };
+    window.__minimapRect = minimapRect;
 
     ctx.save();
     ctx.fillStyle = 'rgba(6, 10, 24, 0.78)';
@@ -3479,10 +3617,13 @@ function render(S, dt) {
       if (e.dead) continue;
       const [ex, ey] = mp(e.x, e.y);
       if (e.boss) {
-        ctx.fillStyle = '#ff006e';
-        ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = e.megaBoss ? '#ff0040' : '#ff006e';
+        const rs = e.megaBoss ? 6 : 5;
+        ctx.beginPath(); ctx.moveTo(ex, ey - rs); ctx.lineTo(ex + rs, ey); ctx.lineTo(ex, ey + rs); ctx.lineTo(ex - rs, ey); ctx.closePath(); ctx.fill();
       } else if (e.golden) {
         ctx.fillStyle = '#fde047'; ctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);
+      } else if (e.miniBoss) {
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(ex - 2.2, ey - 2.2, 4.4, 4.4);
       } else if (e.elite) {
         ctx.fillStyle = '#ffd166'; ctx.fillRect(ex - 2, ey - 2, 4, 4);
       } else {
