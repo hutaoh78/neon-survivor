@@ -2892,27 +2892,93 @@
     return { state: S, update, choose, reroll, chooseFor, rerollFor, exportSave, rand };
   }
 
-  // 演示 / 测试 / AI 搭档用自动驾驶
+  // 演示 / 测试 / AI 搭档 / 60FPS 弹道闪避托管用自动驾驶
   function autopilotFor(S, pl) {
     pl = pl || S.player;
     if (pl.downed) return { mx: 0, my: 0, dash: false, shield: false, ult: false };
-    let fx = 0, fy = 0, danger = false;
+    let fx = 0, fy = 0, danger = false, bulletDanger = false, nearBullets = 0;
     for (const e of S.enemies) {
       const dx = pl.x - e.x, dy = pl.y - e.y, d2 = dx * dx + dy * dy;
-      const R = e.boss ? 380 : (e.charger && (e.windup > 0 || e.charge > 0) ? 260 : 200);
+      const R = e.boss ? 420 : (e.miniBoss ? 255 : (e.charger && (e.windup > 0 || e.charge > 0) ? 270 : 205));
       if (d2 < R * R && d2 > 1) {
-        const d = Math.sqrt(d2), w = (R - d) / R * (e.boss ? 3 : 1);
-        fx += dx / d * w * w * 3; fy += dy / d * w * w * 3;
-        if (d < e.r + pl.r + 26) danger = true;
+        const d = Math.sqrt(d2), w = (R - d) / R * (e.boss ? 3.2 : (e.miniBoss ? 1.45 : 1));
+        fx += dx / d * w * w * 3.4; fy += dy / d * w * w * 3.4;
+        if (d < e.r + pl.r + 30) danger = true;
+      }
+      // 躲避冲锋与瞬移突袭航线
+      if ((e.charger && (e.windup > 0 || e.charge > 0)) || (e.boss && e.blinkWarn > 0)) {
+        const cvx = e.cvx || ((e.blinkTx || pl.x) - e.x);
+        const cvy = e.cvy || ((e.blinkTy || pl.y) - e.y);
+        const cvLen = Math.hypot(cvx, cvy);
+        if (cvLen > 1 && d2 < 420 * 420) {
+          const ux = cvx / cvLen, uy = cvy / cvLen;
+          const rx = pl.x - e.x, ry = pl.y - e.y;
+          const proj = rx * ux + ry * uy;
+          const signedPerp = -rx * uy + ry * ux;
+          if (proj > -30 && proj < 380 && Math.abs(signedPerp) < 76) {
+            const side = signedPerp >= 0 ? 1 : -1;
+            const sw = (76 - Math.abs(signedPerp)) / 76 * 7.5;
+            fx += -uy * side * sw; fy += ux * side * sw;
+            if (Math.abs(signedPerp) < 38) danger = true;
+          }
+        }
+      }
+      // 躲避 Boss 十字旋转激光束
+      if (e.boss && (e.laserWarmup > 0 || e.laserActive > 0)) {
+        for (let k = 0; k < 4; k++) {
+          const la = (e.laserAngle || 0) + k * Math.PI * 0.5;
+          const lx = Math.cos(la), ly = Math.sin(la);
+          const rx = pl.x - e.x, ry = pl.y - e.y;
+          const proj = rx * lx + ry * ly;
+          const signedPerp = -rx * ly + ry * lx;
+          if (proj > 0 && proj < 480 && Math.abs(signedPerp) < 74) {
+            const side = signedPerp >= 0 ? 1 : -1;
+            const lw = (74 - Math.abs(signedPerp)) / 74 * 9.5;
+            fx += -ly * side * lw; fy += lx * side * lw;
+            if (e.laserActive > 0 && Math.abs(signedPerp) < 34) danger = true;
+          }
+        }
       }
     }
+    // 真实弹道预测垂向闪避敌方子弹
     for (const b of S.ebullets) {
-      const dx = pl.x - b.x, dy = pl.y - b.y, d2 = dx * dx + dy * dy;
-      if (d2 < 130 * 130 && d2 > 1) { const d = Math.sqrt(d2), w = (130 - d) / 130; fx += dx / d * w * 4; fy += dy / d * w * 4; }
+      const rx = pl.x - b.x, ry = pl.y - b.y;
+      const d2 = rx * rx + ry * ry;
+      if (d2 > 290 * 290) continue;
+      if (d2 < 150 * 150) nearBullets++;
+      const vx = b.vx || 0, vy = b.vy || 0, v2 = vx * vx + vy * vy;
+      const safeR = pl.r + (b.r || 6) + 46;
+      if (v2 > 1) {
+        let t = (rx * vx + ry * vy) / v2;
+        if (t < 0) t = 0;
+        else if (t > 0.85) t = 0.85;
+        const cx = b.x + vx * t, cy = b.y + vy * t;
+        const ox = pl.x - cx, oy = pl.y - cy;
+        const od2 = ox * ox + oy * oy;
+        if (od2 < safeR * safeR) {
+          const od = Math.sqrt(od2) || 0.001;
+          let ex, ey;
+          if (od < 4) {
+            const vLen = Math.sqrt(v2);
+            const px = -vy / vLen, py = vx / vLen;
+            const dot = rx * px + ry * py;
+            const s = dot >= 0 ? 1 : -1;
+            ex = px * s; ey = py * s;
+          } else {
+            ex = ox / od; ey = oy / od;
+          }
+          const w = ((safeR - od) / safeR) * (1.2 + (0.85 - t) * 4.5);
+          fx += ex * w * 9.5; fy += ey * w * 9.5;
+          if (t < 0.24 && od < pl.r + (b.r || 6) + 18) bulletDanger = true;
+        }
+      } else if (d2 < 140 * 140 && d2 > 1) {
+        const d = Math.sqrt(d2), w = (140 - d) / 140;
+        fx += rx / d * w * 6; fy += ry / d * w * 6;
+      }
     }
     for (const hz of S.hazards) {
-      const dx = pl.x - hz.x, dy = pl.y - hz.y, d2 = dx * dx + dy * dy, R = (hz.r || 74) + 60;
-      if (d2 < R * R && d2 > 1) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 4.5; fy += dy / d * w * 4.5; danger = true; }
+      const dx = pl.x - hz.x, dy = pl.y - hz.y, d2 = dx * dx + dy * dy, R = (hz.r || 74) + 64;
+      if (d2 < R * R && d2 > 1) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 5.8; fy += dy / d * w * 5.8; danger = true; }
     }
     const downedMate = S.coop && S.players.find(o => o !== pl && o.downed);
     if (downedMate) {
@@ -2923,9 +2989,9 @@
       for (const g of S.gems) {
         if (g.negative && !g.mimic) {
           const tdx = pl.x - g.x, tdy = pl.y - g.y, td2 = tdx * tdx + tdy * tdy;
-          if (td2 < 110 * 110 && td2 > 1) {
-            const td = Math.sqrt(td2), tw = (110 - td) / 110;
-            fx += tdx / td * tw * 3.5; fy += tdy / td * tw * 3.5;
+          if (td2 < 120 * 120 && td2 > 1) {
+            const td = Math.sqrt(td2), tw = (120 - td) / 120;
+            fx += tdx / td * tw * 4.2; fy += tdy / td * tw * 4.2;
           }
           continue;
         }
@@ -2935,26 +3001,27 @@
         const effD = prioPickup ? d * 0.25 : d;
         if (effD < bd) { bd = effD; best = g; }
       }
-      if (best) {
+      if (best && !bulletDanger && !danger) {
         const d = Math.hypot(best.x - pl.x, best.y - pl.y) || 1;
-        fx += (best.x - pl.x) / d * 0.9; fy += (best.y - pl.y) / d * 0.9;
+        fx += (best.x - pl.x) / d * 0.85; fy += (best.y - pl.y) / d * 0.85;
       }
-      if (S.zone && !danger && !S.boss) {
+      if (S.zone && !danger && !bulletDanger && !S.boss) {
         const d = Math.hypot(S.zone.x - pl.x, S.zone.y - pl.y) || 1;
-        fx += (S.zone.x - pl.x) / d * 1.6; fy += (S.zone.y - pl.y) / d * 1.6;
-      } else if (!danger && !S.boss) {
+        fx += (S.zone.x - pl.x) / d * 1.5; fy += (S.zone.y - pl.y) / d * 1.5;
+      } else if (!danger && !bulletDanger && !S.boss) {
         const gf = S.enemies.find(e => e.golden && !e.dead);
         if (gf) {
           const d = Math.hypot(gf.x - pl.x, gf.y - pl.y) || 1;
-          if (d < 480) { fx += (gf.x - pl.x) / d * 1.3; fy += (gf.y - pl.y) / d * 1.3; }
+          if (d < 480) { fx += (gf.x - pl.x) / d * 1.2; fy += (gf.y - pl.y) / d * 1.2; }
         }
       }
     }
-    fx += -fy * 0.25; fy += fx * 0.25;
+    fx += -fy * 0.22; fy += fx * 0.22;
+    if (pl.reverseTimer > 0) { fx = -fx; fy = -fy; }
     const L = Math.hypot(fx, fy);
-    const shield = pl.aegisCd <= 0 && (danger || !!downedMate || S.ebullets.length >= 6 || S.enemies.length >= 22 || pl.hp < pl.maxHp * 0.75);
-    const ult = pl.ultCd <= 0 && (S.enemies.length >= 28 || !!S.boss || pl.hp < pl.maxHp * 0.65);
-    return { mx: L > 0.05 ? fx / L : 0, my: L > 0.05 ? fy / L : 0, dash: danger, shield, ult };
+    const shield = pl.aegisCd <= 0 && (bulletDanger || nearBullets >= 3 || danger || !!downedMate || S.enemies.length >= 22 || pl.hp < pl.maxHp * 0.72);
+    const ult = pl.ultCd <= 0 && (S.enemies.length >= 16 || !!S.boss || pl.hp < pl.maxHp * 0.6);
+    return { mx: L > 0.05 ? fx / L : 0, my: L > 0.05 ? fy / L : 0, dash: bulletDanger || danger, shield, ult };
   }
   const autopilot = S => autopilotFor(S, S.player);
 

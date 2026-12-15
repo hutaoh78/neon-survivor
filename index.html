@@ -65,6 +65,7 @@
 
 <!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、横竖屏、音量与暂停） -->
 <div id="topBtns" class="hud-tr">
+  <div id="btnAuto" class="icon-pill" role="button" tabindex="0" title="60FPS AI 实时弹道闪避托管 [G]">🤖</div>
   <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
   <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
   <div id="btnOrient" class="icon-pill" role="button" tabindex="0" title="切换横屏/竖屏全屏">🔄</div>
@@ -384,7 +385,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=11"></script>
+<script src="engine.js?v=12"></script>
 <script>
 (() => {
 'use strict';
@@ -921,6 +922,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && (mode === 'play' || coopMode === 'host' || coopMode === 'guest')) { toggleLiveVoice(); }
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if (e.code === 'KeyN' && mode === 'play') { minimapCollapsed = !minimapCollapsed; toast(minimapCollapsed ? '🗺 小地图已折叠 [N]' : '🗺 小地图已展开'); }
+  if (e.code === 'KeyG' && mode === 'play') toggleAutoDemo();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (mode === 'play' && (game.state.phase === 'levelup' || (game.state.coop && localPlayer().pendingChoices))) {
@@ -935,7 +937,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
+const btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -1153,6 +1155,7 @@ function toggleMute() {
 }
 AudioSys.applyVol();
 updateVolUI();
+bindInstantTap(btnAutoEl, () => toggleAutoDemo());
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
 bindInstantTap(btnChatEl, () => toggleChat());
@@ -1219,6 +1222,17 @@ let remoteAllyInps = {};
 let pendingNetEvents = [];
 const SAVE_SLOT_COUNT = 6;
 let netPaused = false, localPauseOpen = false, pauseVotes = new Set(), pauseVoteNeeded = 1, pauseVoteTotal = 1;
+let autoDemo = params.get('ai') === '1', autoPickTimer = 0;
+function syncAutoBtnUI() {
+  if (btnAutoEl) btnAutoEl.classList.toggle('mic-on', !!autoDemo);
+}
+function toggleAutoDemo(force) {
+  autoDemo = typeof force === 'boolean' ? force : !autoDemo;
+  autoPickTimer = 0;
+  syncAutoBtnUI();
+  toast(autoDemo ? '🤖 60FPS 弹道闪避 AI 托管已开启 [按 G 接管]' : '🎮 已切回玩家手动控制');
+}
+syncAutoBtnUI();
 
 function localPlayerIdx() { return coopMode === 'guest' ? guestPlayerIdx : 0; }
 function localPlayer() {
@@ -2775,7 +2789,24 @@ function loop(now) {
       if (mode === 'play') {
         game.state.spawnRadius = Math.max(760, Math.max(W, H) / ZOOM * 0.62 + 60);
       }
-      game.update(dt, mode === 'play' ? readInput() : {}, allyInp);
+      const aiDrive = mode === 'play' && autoDemo && coopMode !== 'guest';
+      const pInp = mode === 'play' ? (aiDrive ? autopilotFor(game.state, localPlayer()) : readInput()) : {};
+      game.update(dt, pInp, allyInp);
+      if (aiDrive && game.state.phase === 'levelup') {
+        autoPickTimer += dt;
+        if (autoPickTimer >= 0.32) {
+          autoPickTimer = 0;
+          if (autoChoose(game)) { syncOverlay(); handleEvents(); autoSaveAll('pick'); }
+        }
+      } else if (aiDrive && game.state.coop && localPlayer().pendingChoices) {
+        autoPickTimer += dt;
+        if (autoPickTimer >= 0.32) {
+          autoPickTimer = 0;
+          if (autoChoose(game, localPlayerIdx())) { syncCoopCards(); handleEvents(); autoSaveAll('pick'); }
+        }
+      } else {
+        autoPickTimer = 0;
+      }
       if (mode === 'play' && game.state.coop) {
         for (let pi = 1; pi < game.state.players.length; pi++) {
           const pl = game.state.players[pi];
@@ -3706,6 +3737,10 @@ function render(S, dt) {
     }
     ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
     ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
+    if (autoDemo) {
+      ctx.textAlign = 'center'; ctx.font = 'bold 12px "Segoe UI", sans-serif'; ctx.fillStyle = 'rgba(125,249,255,.92)';
+      ctx.fillText('🤖 AI 60FPS 实时弹道闪避托管中 [按 G 或点右上角🤖接管]', W / 2, H - 14 - SAFE.b);
+    }
   }
 }
 
