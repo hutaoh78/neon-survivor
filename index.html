@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -47,10 +47,12 @@
         <span id="hudAegisState">[E] 护盾就绪</span>
         <span id="hudUltState">[Q] 40%</span>
       </div>
+      <div id="hudDebuffs" class="hud-debuffs"></div>
     </div>
   </div>
 
   <div class="hud-tc">
+    <div id="hudStage">STAGE 1 · I · 序幕协议</div>
     <div id="hudTime">00:00</div>
     <div id="hudBossCd">BOSS 150s</div>
     <div id="comboBadge">0 COMBO</div>
@@ -61,10 +63,11 @@
   <div id="commBubble"></div>
 </div>
 
-<!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、音量与暂停） -->
+<!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、横竖屏、音量与暂停） -->
 <div id="topBtns" class="hud-tr">
   <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
   <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
+  <div id="btnOrient" class="icon-pill" role="button" tabindex="0" title="切换横屏/竖屏全屏">🔄</div>
   <div id="btnMute" class="icon-pill" role="button" tabindex="0" title="音量切换 [M]">🔊</div>
   <div id="btnPause" class="icon-pill" role="button" tabindex="0" title="暂停 [P]">❚❚</div>
 </div>
@@ -114,6 +117,7 @@
       <div id="heroDetail" class="hero-detail"></div>
       <div id="modeRow" class="mode-row"></div>
       <div id="diffRow" class="diff-row"></div>
+      <div id="enemySkillBar" class="eskill-bar"></div>
 
       <div id="resumeBar" class="resume-bar">
         <button id="continueBtn" type="button" class="cyber-btn primary">▶ 继续上次作战</button>
@@ -129,11 +133,12 @@
       </div>
 
       <div class="title-foot">
-        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>终极技 · <kbd>T</kbd>聊天</span>
+        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>大招 · <kbd>N</kbd>雷达 · <kbd>T</kbd>聊天</span>
         <span class="touch-only">拖动任意位置移动 · 右下角控制冲刺、护盾与终极技</span>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" id="titleChatBtn" class="cyber-btn ghost" style="padding:3px 9px;font-size:11px;">💬 对话记录</button>
-          <span>最高记录 <b id="bestT">0</b></span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="titleOrientBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">🔄 横屏全屏</button>
+          <button type="button" id="titleChatBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">💬 对话</button>
+          <span>最高 <b id="bestT">0</b></span>
         </div>
       </div>
     </div>
@@ -161,6 +166,7 @@
   <div id="pauseSaveTag" class="pause-save-tag">✓ 战局进度已自动保存（关闭网页/返回整备均可继续）</div>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
     <button id="resumeBtn" class="cyber-btn primary">继续作战<span class="desk-only"> · P</span></button>
+    <button id="pauseOrientBtn" class="cyber-btn ghost">🔄 横屏/竖屏切换</button>
     <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
     <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
@@ -373,13 +379,13 @@
   </div>
 </div>
 
-<script src="peerjs.min.js?v=7"></script>
-<script src="net.js?v=7"></script>
-<script src="engine.js?v=7"></script>
+<script src="peerjs.min.js?v=8"></script>
+<script src="net.js?v=8"></script>
+<script src="engine.js?v=8"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -491,16 +497,68 @@ let IS_TOUCH = params.get('touch') === '1' || ('ontouchstart' in window) || navi
 if (IS_TOUCH) document.body.classList.add('touch');
 
 let W = 0, H = 0, DPR = 1, ZOOM = 1, SAFE = { t: 0, r: 0, b: 0, l: 0 };
+let minimapCollapsed = false, minimapRect = null;
+let orientPref = localStorage.getItem('neon_orient') || 'auto';
+function toViewXY(cx, cy) {
+  return document.body.classList.contains('force-landscape') ? { x: cy, y: innerWidth - cx } : { x: cx, y: cy };
+}
+function syncOrientUI() {
+  const isLand = document.body.classList.contains('force-landscape') || innerWidth > innerHeight;
+  const lbl = isLand ? '📱 切回竖屏' : '🔄 横屏全屏';
+  if ($('titleOrientBtn')) $('titleOrientBtn').textContent = lbl;
+  if ($('pauseOrientBtn')) $('pauseOrientBtn').textContent = isLand ? '📱 切换竖屏模式' : '🔄 切换横屏全屏';
+  if ($('btnOrient')) $('btnOrient').textContent = isLand ? '📱' : '🔄';
+}
+async function applyOrientation(nextPref) {
+  orientPref = nextPref;
+  try { localStorage.setItem('neon_orient', orientPref); } catch (_) {}
+  if (orientPref === 'landscape') {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (_) {}
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      try { await screen.orientation.lock('landscape'); } catch (_) {}
+    }
+    if (innerHeight > innerWidth) document.body.classList.add('force-landscape');
+    else document.body.classList.remove('force-landscape');
+    toast('📺 已切换横屏全屏视野');
+  } else {
+    document.body.classList.remove('force-landscape');
+    if (screen.orientation && screen.orientation.lock) {
+      try { await screen.orientation.lock('portrait'); } catch (_) {}
+    } else if (screen.orientation && screen.orientation.unlock) {
+      try { screen.orientation.unlock(); } catch (_) {}
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    toast('📱 已切换竖屏模式');
+  }
+  resize();
+  syncOrientUI();
+}
+function toggleOrientation() {
+  const curLand = document.body.classList.contains('force-landscape') || (orientPref === 'landscape' && innerWidth > innerHeight) || innerWidth > innerHeight;
+  applyOrientation(curLand ? 'portrait' : 'landscape');
+}
 function resize() {
+  if (document.body.classList.contains('force-landscape') && innerWidth > innerHeight) {
+    document.body.classList.remove('force-landscape');
+  }
+  const forceLand = document.body.classList.contains('force-landscape');
   DPR = Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2);
-  W = innerWidth; H = innerHeight;
+  W = forceLand ? innerHeight : innerWidth;
+  H = forceLand ? innerWidth : innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   cgCv.width = Math.round(W * DPR); cgCv.height = Math.round(H * DPR);
   cgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ZOOM = Math.max(0.56, Math.min(1, Math.min(W, H) / 720));
   const cs = getComputedStyle($('safe'));
-  SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  SAFE = forceLand
+    ? { t: 4, r: 4, b: 4, l: 4 }
+    : { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  syncOrientUI();
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -669,6 +727,17 @@ let selectedMode = localStorage.getItem('neon_mode') || 'normal';
 if (!GAME_MODES[selectedMode]) selectedMode = 'normal';
 let selectedDifficulty = localStorage.getItem('neon_diff') || 'standard';
 if (!DIFFICULTIES[selectedDifficulty]) selectedDifficulty = 'standard';
+let selectedEnemySkills = (() => {
+  try {
+    const raw = localStorage.getItem('neon_eskills');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr.filter(id => ENEMY_SKILLS.some(s => s.id === id));
+    }
+  } catch (_) {}
+  return ENEMY_SKILLS.map(s => s.id);
+})();
+let eskillOpen = !IS_TOUCH && W > 820 && H > 540;
 let tokens = Math.max(0, +(localStorage.getItem('neon_tokens') || 0) | 0);
 let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_meta') || '{}') || {}; } catch { return {}; } })();
 let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
@@ -690,6 +759,7 @@ function saveMeta() {
     localStorage.setItem('neon_hero', selectedHero);
     localStorage.setItem('neon_mode', selectedMode);
     localStorage.setItem('neon_diff', selectedDifficulty);
+    localStorage.setItem('neon_eskills', JSON.stringify(selectedEnemySkills));
   } catch (_) {}
 }
 function updateTokenBadges() {
@@ -778,6 +848,35 @@ function renderModes() {
       if (coopMode === 'host' && netSess) broadcastLobbyState();
     });
   });
+
+  const esBar = $('enemySkillBar');
+  if (esBar) {
+    const bonusPct = selectedEnemySkills.length * 5;
+    esBar.classList.toggle('collapsed', !eskillOpen);
+    esBar.innerHTML = `
+      <div class="eskill-head" id="eskillToggle">
+        <span>☠ 敌方进化技能 (${selectedEnemySkills.length}/${ENEMY_SKILLS.length}) ${eskillOpen ? '▾' : '▸ 点选配置'}</span>
+        <span class="es-bonus">+${bonusPct}% Token</span>
+      </div>
+      <div class="eskill-chips">
+        ${ENEMY_SKILLS.map(sk => {
+          const on = selectedEnemySkills.includes(sk.id);
+          return `<button type="button" class="eskill-chip ${on ? 'on' : ''}" data-esid="${sk.id}" title="${sk.desc}">${sk.icon} ${sk.name}</button>`;
+        }).join('')}
+      </div>
+    `;
+    bindTap($('eskillToggle'), () => { eskillOpen = !eskillOpen; renderModes(); });
+    esBar.querySelectorAll('.eskill-chip').forEach(el => {
+      bindTap(el, () => {
+        const id = el.dataset.esid;
+        if (selectedEnemySkills.includes(id)) selectedEnemySkills = selectedEnemySkills.filter(x => x !== id);
+        else selectedEnemySkills.push(id);
+        saveMeta();
+        renderModes();
+        if (coopMode === 'host' && netSess) broadcastLobbyState();
+      });
+    });
+  }
 }
 
 $('standeeStage').onclick = () => {
@@ -818,10 +917,11 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && mode === 'play' && coopMode !== 'local2p') { e.preventDefault(); toggleChat(true); return; }
   if (e.code === 'KeyV' && (mode === 'play' || coopMode === 'host' || coopMode === 'guest')) { toggleLiveVoice(); }
   if (e.code === 'KeyR' && mode === 'over') startGame();
+  if (e.code === 'KeyN' && mode === 'play') { minimapCollapsed = !minimapCollapsed; toast(minimapCollapsed ? '🗺 小地图已折叠 [N]' : '🗺 小地图已展开'); }
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (mode === 'play' && (game.state.phase === 'levelup' || (game.state.coop && localPlayer().pendingChoices))) {
-    if (/^Digit[123]$/.test(e.code)) pick(+e.code.slice(5) - 1);
+    if (/^Digit[1234]$/.test(e.code)) pick(+e.code.slice(5) - 1);
     if (e.code === 'KeyF') doReroll();
   }
 });
@@ -832,7 +932,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), topBtnsEl = $('topBtns');
+const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -875,6 +975,11 @@ window.addEventListener('touchstart', e => {
         fireBtnOnce('chat', btnChatEl, () => toggleChat(), true);
         intercepted = true; continue;
       }
+      if (hitTestEl(btnOrientEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('orient', btnOrientEl, toggleOrientation, true);
+        intercepted = true; continue;
+      }
       if (hitTestEl(btnPauseEl, x, y, 10)) {
         consumedTouches.add(t.identifier);
         fireBtnOnce('pause', btnPauseEl, togglePause, true);
@@ -891,6 +996,14 @@ window.addEventListener('touchstart', e => {
       if (hitTestEl(btnShield, x, y, 8)) { consumedTouches.add(t.identifier); fireBtnOnce('shield', btnShield, () => { shieldReq = true; }, true); intercepted = true; continue; }
       if (hitTestEl(btnUlt, x, y, 8)) { consumedTouches.add(t.identifier); fireBtnOnce('ult', btnUlt, () => { ultReq = true; }, true); intercepted = true; continue; }
     }
+    if (minimapRect) {
+      const vp = toViewXY(x, y);
+      if (vp.x >= minimapRect.x && vp.x <= minimapRect.x + minimapRect.w && vp.y >= minimapRect.y && vp.y <= minimapRect.y + minimapRect.h) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('map', null, () => { minimapCollapsed = !minimapCollapsed; }, true);
+        intercepted = true; continue;
+      }
+    }
   }
   if (intercepted) { e.preventDefault(); e.stopPropagation(); }
 }, { capture: true, passive: false });
@@ -904,14 +1017,16 @@ cv.addEventListener('touchstart', e => {
   e.preventDefault(); AudioSys.init();
   for (const t of e.changedTouches) {
     if (consumedTouches.has(t.identifier)) continue;
-    if (!touch) touch = { id: t.identifier, sx: t.clientX, sy: t.clientY, x: t.clientX, y: t.clientY };
+    const p = toViewXY(t.clientX, t.clientY);
+    if (!touch) touch = { id: t.identifier, sx: p.x, sy: p.y, x: p.x, y: p.y };
     else if (!touchUIOn) dashReq = true;
   }
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   e.preventDefault();
   for (const t of e.changedTouches) if (touch && t.identifier === touch.id) {
-    touch.x = t.clientX; touch.y = t.clientY;
+    const p = toViewXY(t.clientX, t.clientY);
+    touch.x = p.x; touch.y = p.y;
     const dx = touch.x - touch.sx, dy = touch.y - touch.sy, d = Math.hypot(dx, dy);
     if (d > 90) { touch.sx = touch.x - dx / d * 90; touch.sy = touch.y - dy / d * 90; }
   }
@@ -920,7 +1035,13 @@ const endTouch = e => { for (const t of e.changedTouches) if (touch && t.identif
 cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
 addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('mousedown', e => {
-  if (e.button === 2 && mode === 'play' && game.state.phase === 'play') { shieldReq = true; }
+  if (e.button === 2 && mode === 'play' && game.state.phase === 'play') { shieldReq = true; return; }
+  if (e.button === 0 && mode === 'play' && minimapRect) {
+    const vp = toViewXY(e.clientX, e.clientY);
+    if (vp.x >= minimapRect.x && vp.x <= minimapRect.x + minimapRect.w && vp.y >= minimapRect.y && vp.y <= minimapRect.y + minimapRect.h) {
+      minimapCollapsed = !minimapCollapsed;
+    }
+  }
 });
 
 btnDash.addEventListener('mousedown', () => { dashReq = true; });
@@ -963,6 +1084,9 @@ bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
 bindInstantTap(btnChatEl, () => toggleChat());
 bindInstantTap(btnMicEl, () => toggleLiveVoice());
+bindInstantTap(btnOrientEl, () => toggleOrientation());
+bindTap($('titleOrientBtn'), () => toggleOrientation());
+bindTap($('pauseOrientBtn'), () => toggleOrientation());
 bindTap($('volPauseBtn'), () => toggleMute());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -1050,15 +1174,16 @@ function showCutin(hidOverride) {
 function launchGame(opts) {
   opts = opts || {};
   AudioSys.init();
-  if (IS_TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+  if (IS_TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement && orientPref === 'landscape') {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => setTimeout(resize, 200)).catch(() => {});
   }
   const myHero = opts.heroId || selectedHero;
   const gMode = opts.gameMode || selectedMode;
   const gDiff = opts.difficulty || selectedDifficulty;
+  const gESkills = Array.isArray(opts.enemySkills) ? opts.enemySkills : selectedEnemySkills;
   game = createGame({
     seed: opts.seed,
-    heroId: myHero, gameMode: gMode, difficulty: gDiff, meta: opts.meta || metaLevels,
+    heroId: myHero, gameMode: gMode, difficulty: gDiff, enemySkills: gESkills, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
     coop: opts.coop || null, saveData: opts.saveData || null,
   });
@@ -1098,7 +1223,7 @@ function SLabelName(lp) {
 function startGame() {
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = null;
-  launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels });
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, enemySkills: selectedEnemySkills, meta: metaLevels });
 }
 
 function backToTitle() {
@@ -1229,7 +1354,7 @@ document.querySelectorAll('.coop-tab').forEach(b => bindTap(b, () => switchCoopT
 function broadcastLobbyState() {
   if (!netSess) return;
   netSess.send({
-    type: 'lobbyState', p1Hero: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty,
+    type: 'lobbyState', p1Hero: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, enemySkills: selectedEnemySkills,
     slots: [1, 2, 3].map(s => ({ slot: s, connected: hostSlots[s].connected, heroId: hostSlots[s].heroId, aiFill: hostSlots[s].aiFill })),
   });
 }
@@ -1383,7 +1508,7 @@ function joinRoomByCode(rawCode) {
         guestPlayerIdx = (k >= 0 ? k : 0) + 1;
         launchGame({
           seed: msg.seed, heroId: msg.p1Hero || 'gemini', gameMode: msg.gameMode,
-          difficulty: msg.difficulty || 'standard', meta: msg.p1Meta, coop: { allies },
+          difficulty: msg.difficulty || 'standard', enemySkills: msg.enemySkills, meta: msg.p1Meta, coop: { allies },
         });
       } else if (msg.type === 'snap' && coopMode === 'guest') {
         applySnapshot(game.state, msg.snap);
@@ -1436,16 +1561,16 @@ bindTap($('hostStartBtn'), () => {
   if (!allies.length) return;
   netSess.send({
     type: 'start', seed, p1Hero: selectedHero, gameMode: selectedMode,
-    difficulty: selectedDifficulty, p1Meta: metaLevels, allies,
+    difficulty: selectedDifficulty, enemySkills: selectedEnemySkills, p1Meta: metaLevels, allies,
   });
-  launchGame({ seed, heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies } });
+  launchGame({ seed, heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, enemySkills: selectedEnemySkills, meta: metaLevels, coop: { allies } });
 });
 bindTap($('joinRoomBtn'), () => joinRoomByCode($('joinCodeInput').value));
 function launchSquad4() {
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = 'squad4';
   launchGame({
-    heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels,
+    heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, enemySkills: selectedEnemySkills, meta: metaLevels,
     coop: { allies: localSquadHeroes.map(hid => ({ heroId: hid, bot: true, meta: metaLevels })) },
   });
 }
@@ -1634,7 +1759,7 @@ function buildBackupBundle() {
     v: 1, exportedAt: Date.now(),
     profile: {
       tokens, best, metaLevels, unlockedAchs: [...unlockedAchs], unlockedCGs: [...unlockedCGs],
-      selectedHero, selectedMode, selectedDifficulty, lowFx, volLevel: AudioSys.volLevel,
+      selectedHero, selectedMode, selectedDifficulty, selectedEnemySkills, lowFx, volLevel: AudioSys.volLevel,
     },
     autoRun: readAutoSaveRun(),
     slots: readSaveSlots(),
@@ -1657,6 +1782,7 @@ function applyBackupBundle(bundle) {
   if (pf.selectedHero && HEROES[pf.selectedHero]) selectedHero = pf.selectedHero;
   if (pf.selectedMode && GAME_MODES[pf.selectedMode]) selectedMode = pf.selectedMode;
   if (pf.selectedDifficulty && DIFFICULTIES[pf.selectedDifficulty]) selectedDifficulty = pf.selectedDifficulty;
+  if (Array.isArray(pf.selectedEnemySkills)) selectedEnemySkills = pf.selectedEnemySkills.filter(id => ENEMY_SKILLS.some(s => s.id === id));
   saveMeta();
   if (bundle.autoRun && bundle.autoRun.run) localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(bundle.autoRun));
   if (Array.isArray(bundle.slots)) writeSaveSlots(bundle.slots.slice(0, 3));
@@ -2117,9 +2243,9 @@ function renderGallery() {
 }
 
 function toast(msg) { toastMsg = { msg, t: 1.6 }; }
-function banner(txt, color) {
+function banner(txt, color, glitch) {
   const b = $('banner'); b.textContent = txt; b.style.color = color; b.style.textShadow = `0 0 24px ${color}`;
-  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  b.classList.remove('go', 'glitch'); void b.offsetWidth; b.classList.add(glitch ? 'glitch' : 'go');
 }
 
 function renderCards() {
@@ -2160,7 +2286,7 @@ function syncCoopCards() {
   lastCoopChoicesRef = cs;
   el.innerHTML = `
     <div class="cc-head">
-      <span>★ LV.${S.level} 实时超频选牌 (战斗不暂停 · 点选或按 1-3)</span>
+      <span>★ LV.${S.level} 实时超频选牌 (战斗不暂停 · 点选或按 1-4)</span>
       <button type="button" class="cyber-btn ghost cc-rr" id="ccRerollBtn" ${lp.rerolls <= 0 ? 'disabled' : ''}>↻ 重抽 (${lp.rerolls})</button>
     </div>
     <div class="cc-list">
@@ -2256,6 +2382,24 @@ function gameOver() {
   const gmN = (GAME_MODES[S.gameMode] || GAME_MODES.normal).name;
   const dfN = (DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard).name;
   $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${gmN} · ${dfN} · +${earned} Token`;
+  const stIdx = Math.min(STAGES.length - 1, Math.max(0, (S.stage || 1) - 1));
+  const stObj = STAGES[stIdx] || STAGES[0];
+  const stEl = $('hudStage');
+  if (stEl) {
+    stEl.textContent = S.stage > 5 ? `STAGE ${S.stage} · 无尽深渊` : `STAGE ${S.stage || 1} · ${stObj.name}`;
+    stEl.className = `st${Math.min(5, S.stage || 1)}`;
+  }
+  const dbEl = $('hudDebuffs');
+  if (dbEl) {
+    const pills = [];
+    if (P.curseSlowTimer > 0) pills.push(`<span class="debuff-pill">⛓ 减速 ${Math.ceil(P.curseSlowTimer)}s</span>`);
+    if (P.jamTimer > 0) pills.push(`<span class="debuff-pill">✖ 干扰 ${Math.ceil(P.jamTimer)}s</span>`);
+    if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
+    if (P.shieldBoostTimer > 0) pills.push(`<span class="debuff-pill good">🛡 充能加速 ${Math.ceil(P.shieldBoostTimer)}s</span>`);
+    const nextHtml = pills.join('');
+    if (dbEl.innerHTML !== nextHtml) dbEl.innerHTML = nextHtml;
+  }
+
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   const evos = Object.keys(S.upgradeLevels).filter(k => k.startsWith('evo_')).length;
   $('stats').innerHTML = `
@@ -2263,9 +2407,9 @@ function gameOver() {
     <span>得分</span><b>${score}</b>
     <span>击杀</span><b>${S.kills}</b>
     <span>最高连击</span><b>${S.maxCombo}</b>
-    <span>等级</span><b>LV.${S.level}</b>
+    <span>等级</span><b>LV.${S.level} (阶段${S.stage || 1})</b>
     <span>BOSS击破</span><b>${S.bossesKilled || 0}</b>
-    <span>觉醒武装</span><b>${evos} / 5</b>
+    <span>觉醒武装</span><b>${evos} / ${EVOLUTIONS.length}</b>
     <span>获得 Token</span><b>+${earned}</b>
   `;
   const DMG_LABELS = {
@@ -2321,6 +2465,16 @@ function handleEvents() {
     if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; autoSaveAll('boss'); }
     if (ev.type === 'downed') { banner(`⚠ ${ev.playerId}P 破防倒地 · 靠近救援!`, '#ff4d6d'); toast('站在倒地队友光圈内 2.5 秒即可将其拉起！'); }
     if (ev.type === 'revive') { banner(`✚ ${ev.playerId}P 救援复活!`, '#5dff9a'); AudioSys.sfx('chest'); }
+    if (ev.type === 'stageUp') { banner(`★ STAGE ${ev.stage} · ${ev.name} ★`, '#c084fc'); toast(ev.desc); AudioSys.sfx('levelup'); }
+    if (ev.type === 'autoPick') { toast(`🎲 系统分配：${ev.icon} ${ev.name} Lv.${ev.level}`); AudioSys.sfx('pick'); }
+    if (ev.type === 'broadcast') {
+      banner(ev.title, ev.fake ? '#ff4d6d' : '#38bdf8', !!ev.fake);
+      toast(ev.desc);
+      showComm(ev.title);
+      pushSysChat(`${ev.title} — ${ev.desc}`);
+    }
+    if (ev.type === 'trap') { flash = Math.max(flash, 0.22); AudioSys.sfx('hurt'); }
+    if (ev.type === 'mimic') { banner('😈 伪装陷阱触发!', '#ff006e', true); flash = Math.max(flash, 0.30); AudioSys.sfx('hurt'); }
     if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
     if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
     if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
@@ -2499,6 +2653,24 @@ function updateAnimeHud(S, dt) {
     if (allyListEl.innerHTML) allyListEl.innerHTML = '';
   }
 
+  const stIdx = Math.min(STAGES.length - 1, Math.max(0, (S.stage || 1) - 1));
+  const stObj = STAGES[stIdx] || STAGES[0];
+  const stEl = $('hudStage');
+  if (stEl) {
+    stEl.textContent = S.stage > 5 ? `STAGE ${S.stage} · 无尽深渊` : `STAGE ${S.stage || 1} · ${stObj.name}`;
+    stEl.className = `st${Math.min(5, S.stage || 1)}`;
+  }
+  const dbEl = $('hudDebuffs');
+  if (dbEl) {
+    const pills = [];
+    if (P.curseSlowTimer > 0) pills.push(`<span class="debuff-pill">⛓ 减速 ${Math.ceil(P.curseSlowTimer)}s</span>`);
+    if (P.jamTimer > 0) pills.push(`<span class="debuff-pill">✖ 干扰 ${Math.ceil(P.jamTimer)}s</span>`);
+    if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
+    if (P.shieldBoostTimer > 0) pills.push(`<span class="debuff-pill good">🛡 充能加速 ${Math.ceil(P.shieldBoostTimer)}s</span>`);
+    const nextHtml = pills.join('');
+    if (dbEl.innerHTML !== nextHtml) dbEl.innerHTML = nextHtml;
+  }
+
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   $('hudTime').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
   $('hudBossCd').textContent = S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`;
@@ -2619,33 +2791,123 @@ function render(S, dt) {
     }
   }
 
-  // 宝石 & 战术补给
+  // 广播地图信标波纹
+  if (S.broadcastPing) {
+    const bp = S.broadcastPing;
+    const wave = (S.time * 1.4) % 1;
+    ctx.save(); ctx.translate(bp.x, bp.y);
+    ctx.strokeStyle = bp.color || '#ffd166';
+    ctx.globalAlpha = Math.max(0.2, 1 - wave);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 18 + wave * 42, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.font = 'bold 11px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = bp.color || '#ffd166';
+    ctx.fillText(bp.label || '信号', 0, -24);
+    ctx.restore();
+  }
+
+  // 敌方亡语地面危险区
+  if (S.hazards && S.hazards.length) {
+    for (const hz of S.hazards) {
+      if (!vis(hz.x, hz.y, hz.r + 20)) continue;
+      const p = 1 - Math.max(0, hz.timer) / (hz.max || 0.55);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 77, 109, 0.85)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255, 51, 102, 0.24)';
+      ctx.beginPath(); ctx.arc(hz.x, hz.y, hz.r * p, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 宝石 / 战术补给 / 负面陷阱 / 伪装陷阱
   ctx.globalCompositeOperation = 'lighter';
-  for (const g of S.gems) {
-    if (!vis(g.x, g.y, 26)) continue;
-    const bob = Math.sin(g.t * 5) * 2.5;
-    if (g.kind === 'heart') {
-      ctx.drawImage(glow('#5dff9a'), g.x - 18, g.y - 18, 36, 36);
+  const drawPickupVisual = (kind, gx, gy, bob, glitchTell) => {
+    const jx = glitchTell ? (Math.sin(S.time * 27 + gy) > 0.84 ? (Math.random() - 0.5) * 3 : 0) : 0;
+    const x = gx + jx, y = gy;
+    if (glitchTell && Math.sin(S.time * 16 + gx * 0.1) > 0.78) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 0, 110, 0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(x, y + bob, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (kind === 'heart') {
+      ctx.drawImage(glow(glitchTell ? '#c084fc' : '#5dff9a'), x - 18, y - 18, 36, 36);
       ctx.fillStyle = '#5dff9a'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('♥', g.x, g.y + 1 + bob); continue;
+      ctx.fillText('♥', x, y + 1 + bob);
+      return true;
     }
-    if (g.kind === 'magnet_orb') {
-      ctx.drawImage(glow('#38bdf8'), g.x - 22, g.y - 22, 44, 44);
+    if (kind === 'shield_cell') {
+      ctx.drawImage(glow('#2dd4bf'), x - 20, y - 20, 40, 40);
+      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🛡', x, y + bob);
+      return true;
+    }
+    if (kind === 'freeze_orb') {
+      ctx.drawImage(glow('#7dd3fc'), x - 21, y - 21, 42, 42);
+      ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('❄', x, y + bob);
+      return true;
+    }
+    if (kind === 'nuke_orb') {
+      ctx.drawImage(glow('#fb923c'), x - 26, y - 26, 52, 52);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y + bob, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☢', x, y + 1 + bob);
+      return true;
+    }
+    if (kind === 'ult_orb') {
+      ctx.drawImage(glow('#f472b6'), x - 22, y - 22, 44, 44);
+      ctx.fillStyle = '#fbcfe8'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✦', x, y + bob);
+      return true;
+    }
+    if (kind === 'magnet_orb') {
+      ctx.drawImage(glow('#38bdf8'), x - 22, y - 22, 44, 44);
       ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('◎', g.x, g.y + bob); continue;
+      ctx.fillText('◎', x, y + bob);
+      return true;
     }
-    if (g.kind === 'overdrive') {
-      ctx.drawImage(glow('#ffd166'), g.x - 22, g.y - 22, 44, 44);
+    if (kind === 'overdrive') {
+      ctx.drawImage(glow('#ffd166'), x - 22, y - 22, 44, 44);
       ctx.fillStyle = '#fef08a'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⚡', g.x, g.y + bob); continue;
+      ctx.fillText('⚡', x, y + bob);
+      return true;
     }
-    if (g.kind === 'chest') {
-      ctx.drawImage(glow('#ffd166'), g.x - 32, g.y - 32, 64, 64);
+    if (kind === 'chest') {
+      ctx.drawImage(glow(glitchTell ? '#f43f5e' : '#ffd166'), x - 32, y - 32, 64, 64);
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
-      ctx.strokeRect(g.x - 11, g.y - 11 + bob, 22, 22);
+      ctx.strokeRect(x - 11, y - 11 + bob, 22, 22);
       ctx.fillStyle = '#fff3b0'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('★', g.x, g.y + 1 + bob); continue;
+      ctx.fillText(glitchTell ? '✧' : '★', x, y + 1 + bob);
+      return true;
     }
+    return false;
+  };
+  for (const g of S.gems) {
+    if (!vis(g.x, g.y, 28)) continue;
+    const bob = Math.sin(g.t * 5) * 2.5;
+    if (g.mimic) {
+      drawPickupVisual(g.fakeKind || 'chest', g.x, g.y, bob, true);
+      continue;
+    }
+    if (g.kind === 'trap_mine' || g.kind === 'curse_slow' || g.kind === 'jam_trap') {
+      ctx.globalCompositeOperation = 'source-over';
+      const col = g.kind === 'trap_mine' ? '#ef4444' : (g.kind === 'curse_slow' ? '#a855f7' : '#f97316');
+      const icon = g.kind === 'trap_mine' ? '☠' : (g.kind === 'curse_slow' ? '⛓' : '✖');
+      ctx.save(); ctx.translate(g.x, g.y);
+      ctx.fillStyle = g.kind === 'trap_mine' ? 'rgba(239, 68, 68, 0.24)' : 'rgba(168, 85, 247, 0.24)';
+      ctx.beginPath(); ctx.arc(0, 0, 14 + Math.sin(g.t * 8) * 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, 16, S.time * 2, S.time * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(icon, 0, 1);
+      ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';
+      continue;
+    }
+    if (drawPickupVisual(g.kind, g.x, g.y, bob, false)) continue;
     const col = g.v >= 100 ? '#ffd166' : g.v >= 25 ? '#ff4dff' : g.v >= 5 ? '#4dd2ff' : '#5dff9a';
     const s = g.v >= 100 ? 11 : g.v >= 25 ? 9 : g.v >= 5 ? 7 : 5;
     if (!lowFx) ctx.drawImage(glow(col), g.x - s * 2.5, g.y - s * 2.5 + bob, s * 5, s * 5);
@@ -2705,6 +2967,22 @@ function render(S, dt) {
     if (e.shieldHp > 0) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.frostTimer > 0) {
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.enraged) {
+      ctx.strokeStyle = 'rgba(255, 60, 100, 0.9)'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.skills && e.skills.length) {
+      const skMap = { blink: '⚡', barrage: '✦', frost_aura: '❄', berserk_e: '🔥', vamp_link: '🩸', death_nova: '💥' };
+      const tag = e.skills.map(s => skMap[s] || '').join('');
+      if (tag) {
+        ctx.fillStyle = '#ff9ebb'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
+        ctx.fillText(tag, e.x, e.y - e.r - 16);
+      }
     }
     if (e.charger && e.windup > 0) {
       ctx.strokeStyle = 'rgba(255, 123, 0, 0.65)'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 6]);
@@ -2956,7 +3234,106 @@ function render(S, dt) {
   const ch = S.gems.find(g => g.kind === 'chest' && !g.dead);
   if (ch) drawEdgeArrow(ch.x, ch.y, '#ffd166', '空投');
 
+  function drawMinimap() {
+    if (mode !== 'play') { minimapRect = null; return; }
+    const isLand = IS_TOUCH && W > H;
+    const sz = minimapCollapsed ? 0 : (IS_TOUCH ? (isLand ? 82 : 84) : 122);
+    const mw = minimapCollapsed ? 76 : sz, mh = minimapCollapsed ? 24 : sz;
+    const mx = W - SAFE.r - (IS_TOUCH ? 12 : 14) - mw;
+    const my = SAFE.t + (IS_TOUCH ? (isLand ? 52 : 114) : 64);
+    minimapRect = { x: mx, y: my, w: mw, h: mh };
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 10, 24, 0.78)';
+    ctx.strokeStyle = 'rgba(125, 249, 255, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(mx, my, mw, mh, 10);
+    else ctx.rect(mx, my, mw, mh);
+    ctx.fill(); ctx.stroke();
+
+    if (minimapCollapsed) {
+      ctx.fillStyle = '#7df9ff'; ctx.font = 'bold 10.5px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🗺 雷达 [N]', mx + mw / 2, my + mh / 2);
+      ctx.restore();
+      return;
+    }
+
+    ctx.clip();
+    const cx = mx + sz / 2, cy = my + sz / 2, R = 1450, sc = (sz * 0.48) / R;
+    ctx.strokeStyle = 'rgba(125, 249, 255, 0.14)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(mx, cy); ctx.lineTo(mx + sz, cy); ctx.moveTo(cx, my); ctx.lineTo(cx, my + sz); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, sz * 0.25, 0, Math.PI * 2); ctx.stroke();
+
+    const vw = (W / Z) * sc, vh = (H / Z) * sc;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.strokeRect(cx + (cam.x - P.x) * sc - vw / 2, cy + (cam.y - P.y) * sc - vh / 2, vw, vh);
+
+    const mp = (wx, wy) => {
+      const rx = (wx - P.x) * sc, ry = (wy - P.y) * sc;
+      const lim = sz * 0.45;
+      return [cx + Math.max(-lim, Math.min(lim, rx)), cy + Math.max(-lim, Math.min(lim, ry))];
+    };
+
+    if (S.zone) {
+      const [zx, zy] = mp(S.zone.x, S.zone.y);
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(zx, zy, 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (S.broadcastPing) {
+      const [bx, by] = mp(S.broadcastPing.x, S.broadcastPing.y);
+      ctx.strokeStyle = S.broadcastPing.color || '#ffd166'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(bx, by, 4 + ((S.time * 4) % 4), 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const hz of S.hazards) {
+      const [hx, hy] = mp(hz.x, hz.y);
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.78)';
+      ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
+    }
+    for (const g of S.gems) {
+      if (g.dead || g.kind === 'xp') continue;
+      const [gx, gy] = mp(g.x, g.y);
+      if (g.negative && !g.mimic) {
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(gx - 2.2, gy - 2.2); ctx.lineTo(gx + 2.2, gy + 2.2);
+        ctx.moveTo(gx + 2.2, gy - 2.2); ctx.lineTo(gx - 2.2, gy + 2.2); ctx.stroke();
+      } else {
+        const effK = g.mimic ? g.fakeKind : g.kind;
+        ctx.fillStyle = (effK === 'chest' || effK === 'overdrive' || effK === 'nuke_orb') ? '#ffd166'
+          : (effK === 'heart' ? '#5dff9a' : (effK === 'ult_orb' ? '#f472b6' : '#38bdf8'));
+        if (g.mimic && Math.sin(S.time * 18 + g.t) > 0.86) ctx.fillStyle = '#ff006e';
+        ctx.fillRect(gx - 2, gy - 2, 4, 4);
+      }
+    }
+    for (const e of S.enemies) {
+      if (e.dead) continue;
+      const [ex, ey] = mp(e.x, e.y);
+      if (e.boss) {
+        ctx.fillStyle = '#ff006e';
+        ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey); ctx.closePath(); ctx.fill();
+      } else if (e.golden) {
+        ctx.fillStyle = '#fde047'; ctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);
+      } else if (e.elite) {
+        ctx.fillStyle = '#ffd166'; ctx.fillRect(ex - 2, ey - 2, 4, 4);
+      } else {
+        ctx.fillStyle = 'rgba(255, 82, 120, 0.72)'; ctx.fillRect(ex - 1, ey - 1, 2, 2);
+      }
+    }
+    for (const pl of players) {
+      if (pl === P) continue;
+      const [px, py] = mp(pl.x, pl.y);
+      ctx.fillStyle = pl.downed ? '#ff4d6d' : '#5dff9a';
+      ctx.beginPath(); ctx.arc(px, py, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(125,249,255,.78)'; ctx.font = 'bold 9px Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('RADAR [N]', mx + 5, my + 4);
+    ctx.restore();
+  }
+
   if (mode === 'play') {
+    drawMinimap();
     const isLandTouch = IS_TOUCH && W > H;
     const hasCoopDrawer = S.coop && P.pendingChoices;
     if (S.boss && !S.boss.dead) {

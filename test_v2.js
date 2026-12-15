@@ -271,7 +271,7 @@ for (const heroId of Object.keys(HEROES)) {
     if (S2.dmgStats.nova <= 0) fail('dmgStats.nova was not recorded');
     if (!S2.newAchievements.some(a => a.id === 'ach_goldfish')) fail('ach_goldfish did not unlock');
   }
-  if (!Array.isArray(ACHIEVEMENTS) || ACHIEVEMENTS.length < 8 || META_SHOP.length !== 6 || Object.keys(GAME_MODES).length !== 3) {
+  if (!Array.isArray(ACHIEVEMENTS) || ACHIEVEMENTS.length < 8 || META_SHOP.length !== 6 || Object.keys(GAME_MODES).length < 6) {
     fail('exported GAME_MODES / META_SHOP / ACHIEVEMENTS shape unexpected');
   }
   console.log(`v3_features ok: beacons=${S.beaconsDone} mainDmg=${Math.round(S.dmgStats.main)} achSeen=${achSeen} gfKilled=${S2.goldfishKilled}`);
@@ -443,6 +443,124 @@ for (const heroId of Object.keys(HEROES)) {
   const errS = checkInvariants(sb, 'saveRestore');
   if (errS) fail(errS);
   console.log(`save_v6 ok: t=${sb.time.toFixed(1)}s lv=${sb.level} kills=${sb.kills} x=${sb.player.x.toFixed(2)}`);
+}
+
+// 16. V8 Mega Expansion: 5 Stages, 30/8/10 Buffs, 6 Modes, 5 Difficulties, Enemy Skills, Active Shield Rebalance, Pickups/Traps/Mimics & Broadcasts
+{
+  const { STAGES, ENEMY_SKILLS, OVERCLOCK_UPGRADES, DIFFICULTIES, UPGRADES, EVOLUTIONS, calcTokens, serializeSnapshot, applySnapshot } = require('./engine.js');
+  if (!Array.isArray(STAGES) || STAGES.length < 5) fail('STAGES < 5');
+  if (!Array.isArray(ENEMY_SKILLS) || ENEMY_SKILLS.length !== 6) fail('ENEMY_SKILLS != 6');
+  if (UPGRADES.length < 28 || EVOLUTIONS.length < 8 || OVERCLOCK_UPGRADES.length < 10) {
+    fail(`V8 pool sizes too small: up=${UPGRADES.length} evo=${EVOLUTIONS.length} oc=${OVERCLOCK_UPGRADES.length}`);
+  }
+  if (!DIFFICULTIES.nightmare || !(DIFFICULTIES.abyss.hpMult < DIFFICULTIES.nightmare.hpMult)) {
+    fail('nightmare difficulty missing or weaker than abyss');
+  }
+
+  // Stage progression, exponential enemy scaling & Stage 3+ 4-card roll
+  const gSt = createGame({ seed: 303, enemySkills: ENEMY_SKILLS.map(s => s.id) });
+  const SS = gSt.state;
+  gSt.update(DT, {});
+  const e1 = SS.enemies[0] || (() => { for (let i = 0; i < 60 && !SS.enemies.length; i++) gSt.update(DT, {}); return SS.enemies[0]; })();
+  const baseHp1 = e1 ? e1.maxHp : 0;
+  SS.time = 455; // Stage 5
+  SS.enemies.length = 0;
+  let stageUpSeen = false;
+  for (let i = 0; i < 90; i++) {
+    gSt.update(DT, {});
+    if (SS.events.some(ev => ev.type === 'stageUp' && ev.stage >= 5)) stageUpSeen = true;
+    if (SS.phase === 'levelup') gSt.choose(0);
+  }
+  const e5 = SS.enemies[0];
+  if (!stageUpSeen || SS.stage < 5) fail(`stageUp to 5 failed: seen=${stageUpSeen} stage=${SS.stage}`);
+  if (!e5 || e5.maxHp < baseHp1 * 5) fail(`exponential Stage 5 scaling too weak: e1=${baseHp1} e5=${e5 && e5.maxHp}`);
+  SS.xp = SS.xpNext; gSt.update(DT, {});
+  if (!SS.choices || SS.choices.length !== 4) fail(`expected 4 cards at Stage 5, got ${SS.choices && SS.choices.length}`);
+  gSt.choose(0);
+
+  // Enemy skills & death_nova hazard
+  const gSk = createGame({ seed: 404, enemySkills: ['death_nova', 'blink', 'barrage'] });
+  const SK = gSk.state;
+  SK.time = 460;
+  for (let i = 0; i < 120; i++) { gSk.update(DT, {}); if (SK.phase === 'levelup') gSk.choose(0); }
+  const skilled = SK.enemies.find(e => e.skills && e.skills.length > 0);
+  if (!skilled) fail('late-stage enemies did not receive selectable enemy skills');
+  const killerE = Object.assign({}, skilled, { id: 99991, skills: ['death_nova'], hp: 1, shieldHp: 0, dead: false });
+  SK.enemies.push(killerE);
+  SK.novas.push({ x: killerE.x, y: killerE.y, r: 10, maxR: 80, dmg: 999, color: '#fff', ownerIdx: 0, hit: new Set() });
+  gSk.update(DT, {});
+  if (SK.hazards.length === 0) fail('death_nova enemy skill did not spawn hazard on death');
+
+  // Token bonus scales with enabled enemy skills
+  const gNoSk = createGame({ seed: 404, enemySkills: [] });
+  gNoSk.state.kills = SK.kills = 600; gNoSk.state.time = SK.time = 150;
+  if (!(calcTokens(SK) > calcTokens(gNoSk.state))) fail('enabled enemy skills did not increase calcTokens');
+
+  // Active [E] rebalance (not invincible) + optional shield buffs
+  const gSh = createGame({ seed: 505, heroId: 'claude' });
+  const SSh = gSh.state;
+  if (SSh.player.aegisCdMax < 11 || SSh.player.aegisMax > 2.0) fail('active shield rebalance parameters incorrect');
+  SSh.player.shield = 0; SSh.player.hp = SSh.player.maxHp;
+  gSh.update(DT, { shield: true });
+  if (SSh.player.aegisTimer <= 0) fail('[E] active shield did not activate');
+  const hpPre = SSh.player.hp;
+  SSh.enemies.push({ id: 88888, type: 'grunt', x: SSh.player.x, y: SSh.player.y, r: 22, hp: 50, maxHp: 50, shieldHp: 0, speed: 0, dmg: 120, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 1, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false });
+  gSh.update(DT, {});
+  if (SSh.player.hp >= hpPre) fail('active shield remained invincible instead of mitigated damage');
+
+  // Chaos / Glass / Blitz modes
+  const gCh = createGame({ seed: 606, gameMode: 'chaos' });
+  gCh.state.xp = gCh.state.xpNext;
+  gCh.update(DT, {});
+  if (gCh.state.phase !== 'play' || !gCh.state.events.some(e => e.type === 'autoPick')) fail('chaos mode did not auto-assign skill cleanly');
+  const gGl = createGame({ seed: 606, gameMode: 'glass' });
+  const gNm = createGame({ seed: 606, gameMode: 'normal' });
+  if (!(gGl.state.player.maxHp < gNm.state.player.maxHp * 0.6 && gGl.state.player.dmg > gNm.state.player.dmg * 1.5)) fail('glass cannon mode stats mismatch');
+  const gBl = createGame({ seed: 606, gameMode: 'blitz' });
+  gBl.state.time = 50; gBl.update(DT, {});
+  if (gBl.state.stage < 2) fail('blitz mode did not accelerate stage progression');
+
+  // Positive, Obvious Negative, Disguised Mimic pickups & Misleading Broadcasts
+  const gPk = createGame({ seed: 707, heroId: 'claude' });
+  const SP = gPk.state;
+  const pl = SP.player;
+  pl.shield = 10; pl.ultCd = pl.ultCdMax;
+  SP.gems.push({ x: pl.x, y: pl.y, v: 1, kind: 'shield_cell', mag: false, spd: 0, t: 0, ttl: 20 });
+  SP.gems.push({ x: pl.x, y: pl.y, v: 1, kind: 'ult_orb', mag: false, spd: 0, t: 0, ttl: 20 });
+  gPk.update(DT, {});
+  if (pl.shield <= 15 || pl.ultCd >= pl.ultCdMax * 0.6) fail('new positive pickups (shield_cell/ult_orb) failed');
+
+  // Obvious negative trap: must NOT magnetize from magnet range, applies debuff on touch
+  SP.gems.push({ x: pl.x + 80, y: pl.y, v: 1, kind: 'curse_slow', mag: false, spd: 0, t: 0, negative: true, ttl: 20 });
+  gPk.update(DT, {});
+  const farTrap = SP.gems.find(g => g.kind === 'curse_slow');
+  if (!farTrap || farTrap.mag) fail('obvious negative pickup magnetized toward player');
+  farTrap.x = pl.x; farTrap.y = pl.y;
+  gPk.update(DT, {});
+  if (pl.curseSlowTimer <= 0) fail('curse_slow did not apply curseSlowTimer on touch');
+
+  // Disguised mimic chest: does NOT give upgrade cards, emits mimic
+  SP.gems.push({ x: pl.x, y: pl.y, v: 1, kind: 'mimic', negative: true, mimic: true, fakeKind: 'chest', mag: false, spd: 0, t: 0, ttl: 20 });
+  gPk.update(DT, {});
+  if (SP.phase === 'levelup' || !SP.events.some(e => e.type === 'mimic')) fail('mimic chest triggered real upgrade or failed to emit mimic');
+
+  // Broadcast trigger
+  SP.broadcastTimer = 0.01;
+  gPk.update(DT, {});
+  if (!SP.events.some(e => e.type === 'broadcast')) fail('tactical broadcast event did not fire');
+
+  // Save/Restore + Snapshot round-trip
+  const sv = JSON.parse(JSON.stringify(gSk.exportSave()));
+  const gSk2 = createGame({ saveData: sv });
+  if (gSk2.state.stage !== gSk.state.stage || gSk2.state.enabledEnemySkills.length !== 3 || gSk2.state.hazards.length !== gSk.state.hazards.length) {
+    fail('V8 save/restore lost stage/enemySkills/hazards');
+  }
+  const snp = serializeSnapshot(SP);
+  const gSn = createGame({ seed: 707 });
+  applySnapshot(gSn.state, snp);
+  if (gSn.state.player.curseSlowTimer <= 0) fail('V8 snapshot lost curseSlowTimer');
+
+  console.log(`v8_mega ok: stage=${SS.stage} stage5Hp=${e5.maxHp.toFixed(0)} skills=${skilled.skills.join('+')} modes=${Object.keys(GAME_MODES).length} diffs=${Object.keys(DIFFICULTIES).length}`);
 }
 
 if (failures.length) {
