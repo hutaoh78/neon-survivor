@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -76,8 +76,9 @@
   <div id="btnPause" class="icon-pill" role="button" tabindex="0" title="暂停 [P]">❚❚</div>
 </div>
 
-<!-- 联机非阻塞即时升级抽屉 -->
+<!-- 联机非阻塞即时升级抽屉 & 赛博黑市浮动入口 -->
 <div id="coopCards"></div>
+<button id="merchantPrompt" type="button">🛒 进入赛博黑市 [B] · 🪙 0</button>
 
 <!-- 终极技立绘切入条 -->
 <div id="ultCutin">
@@ -215,6 +216,10 @@
 
     <div id="stats" class="cg-report"></div>
     <div id="dmgChart" class="dmg-wrap"></div>
+    <div id="dpsSparkWrap" class="dps-spark-wrap">
+      <div class="dps-spark-head"><span>📈 秒伤时间线波动 (DPS TIMELINE)</span><span id="dpsSparkMeta">Peak 0/s · Avg 0/s</span></div>
+      <canvas id="dpsSparkCv" width="420" height="58"></canvas>
+    </div>
 
     <div class="cg-actions">
       <button id="pureCgBtn" class="cyber-btn ghost">👁 全屏纯享 CG</button>
@@ -245,7 +250,7 @@
     <div id="galPaneAch" style="display:none;">
       <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
         <h3>🏆 成就里程碑</h3>
-        <span id="achSummary" class="token-pill">0 / 14 已解锁</span>
+        <span id="achSummary" class="token-pill">0 / 16 已解锁</span>
       </div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
@@ -368,7 +373,7 @@
           <button type="button" id="autoClearBtn" class="cyber-btn ghost" style="padding:7px 10px;font-size:12px;">🗑 清除</button>
         </div>
       </div>
-      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/14 · CG 0/4</div>
+      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/16 · CG 0/4</div>
     </div>
 
     <div id="saveSlotsGrid" class="save-slots-grid"></div>
@@ -384,6 +389,20 @@
         <input id="saveFileInput" type="file" accept=".json,application/json,text/plain" style="display:none;">
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 赛博黑市战地商店弹窗 -->
+<div id="merchantModal" class="overlay">
+  <div class="merchant-panel">
+    <div class="merchant-head">
+      <h2>🛒 赛博黑市补给无人机 · FIELD SHOP</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span id="mercCreditsPill" class="token-pill">🪙 0 Credits · 36s</span>
+        <button type="button" id="closeMerchantBtn" class="cyber-btn ghost">返回战局 [B]</button>
+      </div>
+    </div>
+    <div id="mercGrid" class="merc-grid"></div>
   </div>
 </div>
 
@@ -490,11 +509,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=15"></script>
+<script src="engine.js?v=16"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -771,6 +790,7 @@ const AudioSys = {
       case 'structPortal': if (this.ok('sprt', 200)) { this.tone(420, 0.24, 'sine', 0.11, 1480); this.noise(0.14, 0.08, 3200, null, null, 'bandpass'); } break;
       case 'structBarrel': if (this.ok('sbrl', 200)) { this.tone(180, 0.36, 'sawtooth', 0.15, 42); this.noise(0.26, 0.18, 1600); } break;
       case 'timeSlow':     if (this.ok('tsl', 400)) { this.tone(920, 0.48, 'sine', 0.14, 160); this.tone(540, 0.48, 'triangle', 0.09, 110); } break;
+      case 'merchantBuy':  if (this.ok('mbuy', 120)) [784, 1047, 1318].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.11, 0, null, this.ctx.currentTime + i * 0.045)); break;
       case 'dead':   if (this.ok('dead', 1000)) {
         [523, 493.9, 440, 349.2].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.13, f * 0.85, null, this.ctx.currentTime + i * 0.16));
       } break;
@@ -824,6 +844,9 @@ function shapePath(g, type, r) {
     case 'mini': poly(4, r * 1.1, Math.PI / 4); break;
     case 'charger': g.moveTo(r * 1.35, 0); g.lineTo(-r * 0.9, r * 0.95); g.lineTo(-r * 0.25, 0); g.lineTo(-r * 0.9, -r * 0.95); g.closePath(); break;
     case 'shielder': poly(8, r, Math.PI / 8); g.moveTo(r * 0.55, 0); g.arc(0, 0, r * 0.55, 0, Math.PI * 2); break;
+    case 'sniper': g.moveTo(r * 1.45, 0); g.lineTo(0, r * 0.72); g.lineTo(-r * 1.1, 0); g.lineTo(0, -r * 0.72); g.closePath(); g.moveTo(r * 0.25, 0); g.arc(0, 0, r * 0.25, 0, Math.PI * 2); break;
+    case 'healer': g.arc(0, 0, r, 0, Math.PI * 2); g.moveTo(0, -r * 0.6); g.lineTo(0, r * 0.6); g.moveTo(-r * 0.6, 0); g.lineTo(r * 0.6, 0); break;
+    case 'leech': g.moveTo(r * 1.25, -r * 0.35); g.lineTo(-r * 0.85, -r * 0.9); g.lineTo(-r * 0.2, 0); g.lineTo(-r * 0.85, r * 0.9); g.lineTo(r * 1.25, r * 0.35); g.closePath(); break;
     case 'goldfish': g.ellipse(0, 0, r * 0.92, r * 0.6, 0, 0, Math.PI * 2); g.moveTo(-r * 0.85, 0); g.lineTo(-r * 1.45, -r * 0.65); g.lineTo(-r * 1.45, r * 0.65); g.closePath(); break;
     case 'boss': for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rad = i % 2 ? r * 0.72 : r * 1.08; i ? g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : g.moveTo(rad, 0); }
                  g.moveTo(r * 0.38, 0); g.arc(0, 0, r * 0.38, 0, Math.PI * 2); break;
@@ -876,6 +899,7 @@ let selectedRelic = localStorage.getItem('neon_relic_v1') || 'none';
 if (!RELICS.some(r => r.id === selectedRelic)) selectedRelic = 'none';
 let dailyBest = (() => { try { return JSON.parse(localStorage.getItem('neon_daily_best_v1') || '{}') || {}; } catch { return {}; } })();
 let killBook = (() => { try { return JSON.parse(localStorage.getItem('neon_killbook_v1') || '{}') || {}; } catch { return {}; } })();
+let heroMastery = (() => { try { return JSON.parse(localStorage.getItem('neon_mastery_v1') || '{}') || {}; } catch { return {}; } })();
 let settings = (() => {
   const def = { bgm: 65, sfx: 80, screenShake: true, showDmgNum: true, showAimLine: true, touchScale: 1 };
   try { return Object.assign(def, JSON.parse(localStorage.getItem('neon_settings_v1') || '{}') || {}); } catch { return def; }
@@ -913,6 +937,7 @@ function saveMeta() {
     localStorage.setItem('neon_relic_v1', selectedRelic);
     localStorage.setItem('neon_daily_best_v1', JSON.stringify(dailyBest));
     localStorage.setItem('neon_killbook_v1', JSON.stringify(killBook));
+    localStorage.setItem('neon_mastery_v1', JSON.stringify(heroMastery));
     localStorage.setItem('neon_settings_v1', JSON.stringify(settings));
     localStorage.setItem('neon_best', String(best));
     localStorage.setItem('neon_hero', selectedHero);
@@ -942,19 +967,22 @@ function renderRoster() {
   $('quoteName').textContent = hero.name;
   $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
 
-  $('rosterList').innerHTML = Object.values(HEROES).map(h => `
-    <div class="hero-card ${h.id === selectedHero ? 'active' : ''}" data-hero="${h.id}" style="--hacc:${h.color}">
-      <img class="hero-av" src="assets/avatar_${h.id}.webp" alt="${h.name}">
-      <div class="hero-info">
-        <div class="h-top">
-          <span class="h-name">${h.name}</span>
-          <span class="h-tag">${h.shortName}</span>
+  $('rosterList').innerHTML = Object.values(HEROES).map(h => {
+    const ml = getMasteryLevel(heroMastery[h.id] || 0);
+    return `
+      <div class="hero-card ${h.id === selectedHero ? 'active' : ''}" data-hero="${h.id}" style="--hacc:${h.color}">
+        <img class="hero-av" src="assets/avatar_${h.id}.webp" alt="${h.name}">
+        <div class="hero-info">
+          <div class="h-top">
+            <span class="h-name">${h.name}</span>
+            <span class="h-bond ${ml.level >= 10 ? 'max' : ''}">♥Lv.${ml.level}</span>
+          </div>
+          <div class="h-wpn">${h.weapon} · HP ${h.stats.hp}</div>
+          <div class="h-ult">终极技：${h.ultName}</div>
         </div>
-        <div class="h-wpn">${h.weapon} · HP ${h.stats.hp}</div>
-        <div class="h-ult">终极技：${h.ultName}</div>
       </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   $('rosterList').querySelectorAll('.hero-card').forEach(el => {
     bindTap(el, () => {
@@ -970,9 +998,16 @@ function renderRoster() {
 
   const curPerk = getSelectedPerk(hero.id);
   const perks = HERO_PERKS[hero.id] || [];
+  const ml = getMasteryLevel(heroMastery[hero.id] || 0);
+  const mPct = ml.next ? Math.min(100, Math.round(ml.xp / ml.next * 100)) : 100;
   $('heroDetail').innerHTML = `
     <div><b>专属武器</b> ${hero.weapon} · <b>固有被动「${hero.passiveName}」</b>${hero.passiveDesc}</div>
     <div><b>终极技「${hero.ultName}」</b>${hero.ultDesc}</div>
+    <div class="mastery-bar-wrap">
+      <span>♥ 羁绊 Lv.${ml.level}「${ml.title}」 (全伤 +${(ml.level - 1) * 2}% · HP +${(ml.level - 1) * 4})</span>
+      <div class="mastery-bar"><div class="mastery-fill" style="width:${mPct}%"></div></div>
+      <span style="font-family:Consolas,monospace;">${ml.next ? `${ml.xp}/${ml.next}` : 'MAX'}</span>
+    </div>
     <div class="perk-row">
       ${perks.map(pk => `
         <button type="button" class="perk-pill ${pk.id === curPerk ? 'active' : ''}" data-perk="${pk.id}">
@@ -1118,6 +1153,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if (e.code === 'KeyN' && mode === 'play') { minimapCollapsed = !minimapCollapsed; toast(minimapCollapsed ? '🗺 小地图已折叠 [N]' : '🗺 小地图已展开'); }
   if (e.code === 'Tab' && (mode === 'play' || mode === 'pause')) { e.preventDefault(); toggleBuildModal(); return; }
+  if (e.code === 'KeyB' && (mode === 'play' || mode === 'merchant')) { e.preventDefault(); toggleMerchantModal(); return; }
+  if (e.code === 'Escape' && mode === 'merchant') { e.preventDefault(); toggleMerchantModal(false); return; }
   if (e.code === 'KeyG' && mode === 'play') toggleAutoDemo();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
@@ -1437,7 +1474,7 @@ function localPlayer() {
   return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'dailyModal', 'settingsModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'dailyModal', 'settingsModal', 'merchantModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 let buildReturnMode = null;
 function renderBuildModal() {
   const S = game.state;
@@ -1470,8 +1507,8 @@ function renderBuildModal() {
     ['暴击率 / 暴伤', `${Math.round(P.critChance * 100)}% · ${P.critMult.toFixed(2)}x`],
     ['移动速度', `${Math.round(P.speed)}`],
     ['生命 / 护盾', `${Math.ceil(P.hp)}/${P.maxHp} · 🛡${Math.ceil(P.shield)}/${P.maxShield}`],
-    ['视野倍率', `${(P.fovMult || 1).toFixed(2)}x`],
-    ['终极技', `Lv.${P.ultLevel || 0}${P.evoUlt ? ' ★终焉' : ''} (${P.ultCdMax.toFixed(1)}s)`],
+    ['实时 / 峰值 DPS', `${Math.round(S.curDps || 0)}/s · 峰值 ${Math.round(S.peakDps || 0)}`],
+    ['终极技 / 黑市币', `Lv.${P.ultLevel || 0}${P.evoUlt ? '★' : ''} (${P.ultCdMax.toFixed(1)}s) · 🪙${S.credits || 0}`],
   ];
   $('buildStatsGrid').innerHTML = stats.map(([k, v]) => `<div class="build-stat-pill"><span>${k}</span><b>${v}</b></div>`).join('');
 
@@ -1530,8 +1567,11 @@ function renderBuildModal() {
     mini:     ['裂变幼体', '子母裂变体碎裂出的极速小怪，血量脆但成群咬人。'],
     charger:  ['红焰冲锋战车', '锁定目标后红线蓄力极速直线撞击，需横向直角闪避。'],
     shielder: ['棱镜护盾重卫', '自带高额蓝色常驻护盾，先破盾再集火本体。'],
+    sniper:   ['红线量子狙击手', '远距锁定后蓄力 1.05s 发射高速狙击光束，见红线需立刻直角走位。'],
+    healer:   ['纳米支援医疗机', '周期展开 185px 绿色修复光环回复周围敌军生命与护盾，优先集火点杀。'],
+    leech:    ['暗能吸盾蛭', 'Z字高频侧翼突进，贴近会吸取常驻护盾并附加缓速。'],
     goldfish: ['黄金算力鱼 (宝藏)', '限时机动的摸鱼金鲤，击破必掉神秘空投箱 + 超频暴走！'],
-    boss:     ['阶段仲裁 Boss / Mega-Boss', '具备螺旋弹幕、旋转激光、阶段锁血无敌与引力黑洞的顶级强敌。'],
+    boss:     ['阶段仲裁 Boss / Mega / OMEGA-NULL', '含阿撒托斯/塞壬/零号天灾与第4变体 OMEGA-NULL（弹幕缺口+四向狙击射）。'],
   };
   let totalKb = 0;
   const bg = $('bestiaryGrid');
@@ -1589,6 +1629,48 @@ function toggleBuildModal(force) {
 bindTap($('pauseBuildBtn'), () => toggleBuildModal(true));
 bindTap($('closeBuildBtn'), () => toggleBuildModal(false));
 
+function renderMerchantModal() {
+  const S = game.state;
+  const mer = S.merchant;
+  $('mercCreditsPill').textContent = `🪙 ${S.credits || 0} Credits${mer ? ` · 剩余 ${Math.max(0, Math.ceil(mer.ttl))}s` : ''}`;
+  if (!mer || !mer.items) { $('mercGrid').innerHTML = '<div style="grid-column:1/-1;padding:24px;opacity:.72;">当前附近暂无赛博黑市无人机。</div>'; return; }
+  $('mercGrid').innerHTML = mer.items.map((it, idx) => {
+    const canBuy = !it.bought && (S.credits || 0) >= it.cost;
+    return `
+      <div class="merc-card ${it.bought ? 'bought' : ''}">
+        <div class="merc-top"><span>${it.icon} ${it.name}</span><span style="color:#ffd166;font-family:Consolas,monospace;">🪙 ${it.cost}</span></div>
+        <div class="merc-desc">${it.desc}</div>
+        <button type="button" class="cyber-btn ${canBuy ? 'primary' : 'ghost'} merc-buy" data-mi="${idx}" ${canBuy ? '' : 'disabled'}>
+          ${it.bought ? '✓ 已购入' : (canBuy ? `购买 · 🪙 ${it.cost}` : `Credits 不足 (${S.credits || 0}/${it.cost})`)}
+        </button>
+      </div>
+    `;
+  }).join('');
+  $('mercGrid').querySelectorAll('.merc-buy').forEach(btn => {
+    bindTap(btn, () => {
+      if (game.buyMerchant(+btn.dataset.mi, localPlayerIdx())) {
+        handleEvents();
+        renderMerchantModal();
+      }
+    });
+  });
+}
+function toggleMerchantModal(force) {
+  const isOpen = $('merchantModal').classList.contains('show');
+  const next = typeof force === 'boolean' ? force : !isOpen;
+  if (next) {
+    if (mode !== 'play' || !game.state.merchant) return;
+    if (!isOnlineCoop()) { mode = 'merchant'; touch = null; }
+    renderMerchantModal();
+    show('merchantModal');
+  } else {
+    if (mode === 'merchant') mode = 'play';
+    show(game.state.phase === 'levelup' ? 'levelup' : null);
+  }
+}
+bindTap($('merchantPrompt'), () => toggleMerchantModal(true));
+bindTap($('closeMerchantBtn'), () => toggleMerchantModal(false));
+
 function getSynergyTag(upId, lvls) {
   const curLv = (lvls && lvls[upId]) || 0;
   for (const ev of EVOLUTIONS) {
@@ -1638,6 +1720,7 @@ function launchGame(opts) {
     heroId: myHero, heroPerk: opts.heroPerk !== undefined ? opts.heroPerk : getSelectedPerk(myHero),
     relicId: opts.relicId !== undefined ? opts.relicId : selectedRelic,
     dailyChallenge: opts.dailyChallenge || null,
+    masteryLv: getMasteryLevel(heroMastery[myHero] || 0).level,
     gameMode: gMode, difficulty: gDiff, enemySkills: gESkills, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
     coop: opts.coop || null, saveData: opts.saveData || null,
@@ -2347,7 +2430,7 @@ function buildBackupBundle() {
     v: 1, exportedAt: Date.now(),
     profile: {
       tokens, best, metaLevels, unlockedAchs: [...unlockedAchs], unlockedCGs: [...unlockedCGs],
-      heroPerks, runHistory: runHistory.slice(0, 12), selectedRelic, dailyBest, killBook, settings,
+      heroPerks, runHistory: runHistory.slice(0, 12), selectedRelic, dailyBest, killBook, heroMastery, settings,
       selectedHero, selectedMode, selectedDifficulty, selectedEnemySkills, lowFx, volLevel: AudioSys.volLevel,
     },
     autoRun: readAutoSaveRun(),
@@ -2373,6 +2456,7 @@ function applyBackupBundle(bundle) {
   if (pf.selectedRelic && RELICS.some(r => r.id === pf.selectedRelic)) selectedRelic = pf.selectedRelic;
   if (pf.dailyBest && typeof pf.dailyBest === 'object') dailyBest = Object.assign({}, pf.dailyBest);
   if (pf.killBook && typeof pf.killBook === 'object') killBook = Object.assign({}, pf.killBook);
+  if (pf.heroMastery && typeof pf.heroMastery === 'object') heroMastery = Object.assign({}, pf.heroMastery);
   if (pf.settings && typeof pf.settings === 'object') settings = Object.assign(settings, pf.settings);
   if (pf.selectedHero && HEROES[pf.selectedHero]) selectedHero = pf.selectedHero;
   if (pf.selectedMode && GAME_MODES[pf.selectedMode]) selectedMode = pf.selectedMode;
@@ -3001,8 +3085,11 @@ function renderGallery() {
     mini:     ['裂变幼体', '子母裂变体碎裂出的极速小怪，血量脆但成群咬人。'],
     charger:  ['红焰冲锋战车', '锁定目标后红线蓄力极速直线撞击，需横向直角闪避。'],
     shielder: ['棱镜护盾重卫', '自带高额蓝色常驻护盾，先破盾再集火本体。'],
+    sniper:   ['红线量子狙击手', '远距锁定后蓄力 1.05s 发射高速狙击光束，见红线需立刻直角走位。'],
+    healer:   ['纳米支援医疗机', '周期展开 185px 绿色修复光环回复周围敌军生命与护盾，优先集火点杀。'],
+    leech:    ['暗能吸盾蛭', 'Z字高频侧翼突进，贴近会吸取常驻护盾并附加缓速。'],
     goldfish: ['黄金算力鱼 (宝藏)', '限时机动的摸鱼金鲤，击破必掉神秘空投箱 + 超频暴走！'],
-    boss:     ['阶段仲裁 Boss / Mega-Boss', '具备螺旋弹幕、旋转激光、阶段锁血无敌与引力黑洞的顶级强敌。'],
+    boss:     ['阶段仲裁 Boss / Mega / OMEGA-NULL', '含阿撒托斯/塞壬/零号天灾与第4变体 OMEGA-NULL（弹幕缺口+四向狙击射）。'],
   };
   let totalKb = 0;
   const bg = $('bestiaryGrid');
@@ -3196,6 +3283,9 @@ function gameOver() {
     const prevD = dailyBest[dDate];
     if (!prevD || score > prevD.score) dailyBest[dDate] = { score, timeStr, grade: runGrade, heroId: hid };
   }
+  const bondGain = Math.max(10, Math.round(S.time * 0.8 + S.kills * 0.12 + (S.bossesKilled || 0) * 60 + (S.bountiesDone || 0) * 25));
+  heroMastery[hid] = (heroMastery[hid] || 0) + bondGain;
+  const postMastery = getMasteryLevel(heroMastery[hid]);
   runHistory.unshift({
     at: Date.now(), heroId: hid, perkName: (pkObj ? pkObj.name : '') + (relObj && relObj.id !== 'none' ? ` · ${relObj.icon}` : ''),
     modeName: S.dailyChallenge ? '📅每日挑战' : gmN, diffName: dfN,
@@ -3205,7 +3295,7 @@ function gameOver() {
   saveMeta();
   updateTokenBadges();
 
-  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${S.dailyChallenge ? '📅 每日挑战 · ' : ''}${gmN} · ${dfN} · +${earned} Token`;
+  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${S.dailyChallenge ? '📅 每日挑战 · ' : ''}${gmN} · ${dfN} · +${earned} Token · ♥+${bondGain}羁绊(Lv.${postMastery.level})`;
   const gs = $('runGradeStamp');
   if (gs) { gs.textContent = runGrade; gs.className = `grade-pill g-${runGrade[0]}`; }
 
@@ -3240,6 +3330,35 @@ function gameOver() {
       return `<div class="dmg-row"><span class="dmg-label">${DMG_LABELS[k] || k}</span><div class="dmg-bar"><div class="dmg-fill" style="width:${wPct}%"></div></div><span class="dmg-val">${valTxt} (${pct}%)</span></div>`;
     }).join('') || '<div style="font-size:11px;opacity:.65;text-align:center;">暂无伤害记录</div>'}
   `;
+  const dpsCv = $('dpsSparkCv');
+  if (dpsCv) {
+    const dCtx = dpsCv.getContext('2d');
+    const hist = Array.isArray(S.dpsHistory) && S.dpsHistory.length ? S.dpsHistory : [0];
+    const peakV = Math.max(1, Math.round(S.peakDps || Math.max(...hist)));
+    const avgV = Math.round(hist.reduce((a, b) => a + b, 0) / hist.length);
+    $('dpsSparkMeta').textContent = `Peak ${peakV >= 1000 ? (peakV / 1000).toFixed(1) + 'k' : peakV}/s · Avg ${avgV >= 1000 ? (avgV / 1000).toFixed(1) + 'k' : avgV}/s`;
+    const dw = dpsCv.width, dh = dpsCv.height;
+    dCtx.clearRect(0, 0, dw, dh);
+    const stepX = hist.length > 1 ? dw / (hist.length - 1) : dw;
+    const gr = dCtx.createLinearGradient(0, 0, 0, dh);
+    gr.addColorStop(0, 'rgba(125, 249, 255, 0.45)');
+    gr.addColorStop(1, 'rgba(125, 249, 255, 0.02)');
+    dCtx.beginPath();
+    dCtx.moveTo(0, dh);
+    for (let i = 0; i < hist.length; i++) {
+      const px = hist.length === 1 ? dw : i * stepX;
+      const py = dh - 6 - Math.min(1, hist[i] / peakV) * (dh - 14);
+      dCtx.lineTo(px, py);
+    }
+    dCtx.lineTo(dw, dh); dCtx.closePath(); dCtx.fillStyle = gr; dCtx.fill();
+    dCtx.beginPath();
+    for (let i = 0; i < hist.length; i++) {
+      const px = hist.length === 1 ? dw : i * stepX;
+      const py = dh - 6 - Math.min(1, hist[i] / peakV) * (dh - 14);
+      if (i === 0) dCtx.moveTo(px, py); else dCtx.lineTo(px, py);
+    }
+    dCtx.strokeStyle = '#7df9ff'; dCtx.lineWidth = 2; dCtx.stroke();
+  }
   const cgSrc = `assets/defeat_${hid}.webp?v=2`;
   $('defeatBg').src = cgSrc;
   $('pureDefeatImg').src = cgSrc;
@@ -3268,7 +3387,9 @@ function handleEvents() {
     if (coopMode === 'host' && netSess && ev.type !== 'hit' && ev.type !== 'shoot' && ev.type !== 'pickup') {
       pendingNetEvents.push(ev);
     }
-    if (ev.type === 'boss') { banner(ev.variant === 3 ? '💀 绝望仲裁者 · 零号天灾 降临 💀' : (ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠'), ev.variant === 3 ? '#ff0040' : '#ff006e', ev.variant === 3); showComm(comms.boss); }
+    if (ev.type === 'boss') { banner(ev.variant === 4 ? '🌌 量子熵灭主脑 · OMEGA-NULL 降临 🌌' : (ev.variant === 3 ? '💀 绝望仲裁者 · 零号天灾 降临 💀' : (ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠')), ev.variant === 4 ? '#00f5d4' : (ev.variant === 3 ? '#ff0040' : '#ff006e'), ev.variant >= 3); showComm(comms.boss); }
+    if (ev.type === 'merchant') { banner(ev.title, '#ffd166'); toast(ev.desc); AudioSys.sfx('bountyStart'); }
+    if (ev.type === 'merchantBuy') { toast(`🛒 已装备: ${ev.name}`); }
     if (ev.type === 'bossLock') { banner('🔒 BOSS 触发锁血无敌护盾!', '#ff006e', true); AudioSys.sfx('bossCharge'); }
     if (ev.type === 'jackpot') {
       if (ev.win) { banner(`🎰 顶级大奖命中 · ${ev.name}!`, '#ffd166'); AudioSys.sfx('bossDown'); }
@@ -3498,7 +3619,13 @@ function updateAnimeHud(S, dt) {
   $('ultBarFill').style.width = `${ultPct.toFixed(1)}%`;
   $('ultBarFill').classList.toggle('ready', ultPct >= 100);
 
-  $('hudKills').textContent = `击杀 ${S.kills}`;
+  $('hudKills').textContent = `击杀 ${S.kills} · 🪙${S.credits || 0}`;
+  const mpEl = $('merchantPrompt');
+  if (mpEl) {
+    const showMp = mode === 'play' && S.merchant && S.merchant.near && !autoDemo;
+    mpEl.classList.toggle('show', !!showMp);
+    if (showMp) mpEl.textContent = `🛒 进入赛博黑市 [B] · 🪙 ${S.credits || 0}`;
+  }
   $('hudAegisState').innerHTML = P.aegisTimer > 0
     ? '<span class="aegis-ready-tag">⛨ 棱镜展开</span>'
     : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
@@ -3805,21 +3932,6 @@ function render(S, dt) {
 
   // 敌方亡语地面危险区
   if (S.hazards && S.hazards.length) {
-    if (S.structures && S.structures.length) {
-      for (const st of S.structures) {
-        if (st.dead) continue;
-        const [sx, sy] = mp(st.x, st.y);
-        if (st.kind === 'pylon') {
-          ctx.fillStyle = st.cd <= 0 ? '#38bdf8' : '#64748b'; ctx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
-        } else if (st.kind === 'medbay') {
-          ctx.fillStyle = '#5dff9a'; ctx.fillRect(sx - 3, sy - 1, 6, 2); ctx.fillRect(sx - 1, sy - 3, 2, 6);
-        } else if (st.kind === 'portal') {
-          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sx, sy, 3, 0, Math.PI * 2); ctx.stroke();
-        } else if (st.kind === 'barrel') {
-          ctx.fillStyle = '#fb923c'; ctx.fillRect(sx - 2, sy - 2, 4, 4);
-        }
-      }
-    }
     for (const hz of S.hazards) {
       if (!vis(hz.x, hz.y, hz.r + 20)) continue;
       const p = 1 - Math.max(0, hz.timer) / (hz.max || 0.55);
@@ -4031,6 +4143,27 @@ function render(S, dt) {
       ctx.strokeStyle = 'rgba(192, 132, 252, 0.52)'; ctx.lineWidth = 2.2; ctx.setLineDash([12, 10]);
       ctx.beginPath(); ctx.arc(0, 0, 180 + Math.sin(S.time * 6) * 14, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, 290, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (S.merchant) {
+      const m = S.merchant;
+      ctx.save(); ctx.translate(m.x, m.y);
+      ctx.fillStyle = m.near ? 'rgba(255, 209, 102, 0.16)' : 'rgba(255, 209, 102, 0.08)';
+      ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = m.near ? '#fde047' : 'rgba(255, 209, 102, 0.72)'; ctx.lineWidth = 2.4; ctx.setLineDash([10, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      const rPct = Math.max(0, Math.min(1, m.ttl / (m.maxTtl || 36)));
+      ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, m.r - 6, -Math.PI / 2, -Math.PI / 2 + rPct * Math.PI * 2); ctx.stroke();
+      ctx.font = 'bold 12px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+      ctx.fillText(`🛒 黑市无人机 ${Math.ceil(m.ttl)}s`, 0, -4);
+      ctx.font = 'bold 10px Consolas, monospace'; ctx.fillStyle = '#7df9ff';
+      ctx.fillText(m.near ? '[按 B 采购]' : '靠近补给', 0, 14);
+      ctx.restore();
+    }
+    if (e.aimWarmup > 0) {
+      ctx.save(); ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(e.aimAngle) * 580, e.y + Math.sin(e.aimAngle) * 580); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore();
     }
     if (e.boss && e.blinkWarn > 0) {
@@ -4369,6 +4502,7 @@ function render(S, dt) {
   if (gf) drawEdgeArrow(gf.x, gf.y, '#fde047', '黄金鱼');
   const ch = S.gems.find(g => g.kind === 'chest' && !g.dead);
   if (ch) drawEdgeArrow(ch.x, ch.y, '#ffd166', '空投');
+  if (S.merchant) drawEdgeArrow(S.merchant.x, S.merchant.y, '#fde047', '黑市');
 
   function drawMinimap() {
     if (mode !== 'play') { minimapRect = null; window.__minimapRect = null; return; }
@@ -4422,6 +4556,11 @@ function render(S, dt) {
       const [zx, zy] = mp(S.zone.x, S.zone.y);
       ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(zx, zy, 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (S.merchant) {
+      const [mx, my] = mp(S.merchant.x, S.merchant.y);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.moveTo(mx, my - 4.5); ctx.lineTo(mx + 4.5, my); ctx.lineTo(mx, my + 4.5); ctx.lineTo(mx - 4.5, my); ctx.closePath(); ctx.fill();
     }
     if (S.broadcastPing) {
       const [bx, by] = mp(S.broadcastPing.x, S.broadcastPing.y);

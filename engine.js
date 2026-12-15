@@ -169,6 +169,32 @@
     };
   }
 
+  const MERCHANT_ITEMS = [
+    { id: 'merc_heal', icon: '💉', name: '战地纳米针', cost: 45, desc: '立刻回复 60% 生命、补满常驻护盾并净化全部负面异常' },
+    { id: 'merc_evo_boost', icon: '⚡', name: '模组直推卡', cost: 80, desc: '随机将 1 项已学未满级模组直升 +1 级（全满则全伤 +15%）' },
+    { id: 'merc_reroll_pack', icon: '🎲', name: '算力骰子包', cost: 50, desc: '重抽次数 +3，常驻护盾上限 +25' },
+    { id: 'merc_curse_power', icon: '💀', name: '禁忌超频契约', cost: 30, desc: '全伤永久 +24%、暴击 +8%；代价：立即失去 25% 当前生命' },
+    { id: 'merc_ult_battery', icon: '★', name: '奇点高能电池', cost: 60, desc: '【Q】终极技冷却立刻归零，冷却上限缩短 6%' },
+    { id: 'merc_shield_matrix', icon: '🛡', name: '泰坦护盾核心', cost: 70, desc: '常驻护盾上限 +60 并回满，护盾再生速度 +20%' },
+    { id: 'merc_gamble_box', icon: '🎁', name: '神秘黑市盲盒', cost: 65, desc: '75% 概率直得 2 级随机模组强化；25% 召唤空投精英' },
+  ];
+
+  const MASTERY_TITLES = [
+    '初识算力', '同步搭档', '高频共鸣', '算力默契', '架构同频',
+    '深层链接', '核心信赖', '双生协议', '奇点契约', '灵魂共振 MAX',
+  ];
+
+  function getMasteryLevel(xp) {
+    let lv = 1, cur = Math.max(0, xp | 0);
+    while (lv < 10) {
+      const need = lv * 180 + lv * lv * 60;
+      if (cur < need) return { level: lv, xp: cur, next: need, title: MASTERY_TITLES[lv - 1] };
+      cur -= need;
+      lv++;
+    }
+    return { level: 10, xp: cur, next: 0, title: MASTERY_TITLES[9] };
+  }
+
   const ENEMY_TYPES = {
     grunt:    { hp: 10,   speed: 70,  r: 12, dmg: 10, xp: 1,  color: '#ff4d6d' },
     runner:   { hp: 6,    speed: 140, r: 9,  dmg: 8,  xp: 1,  color: '#ffb703' },
@@ -178,6 +204,9 @@
     mini:     { hp: 5,    speed: 115, r: 8,  dmg: 6,  xp: 0,  color: '#ff8fd8' },
     charger:  { hp: 24,   speed: 75,  r: 14, dmg: 14, xp: 3,  color: '#ff7b00', charger: true },
     shielder: { hp: 42,   speed: 55,  r: 18, dmg: 15, xp: 5,  color: '#38bdf8', shielded: true },
+    sniper:   { hp: 20,   speed: 56,  r: 14, dmg: 16, xp: 5,  color: '#fb7185', sniper: true },
+    healer:   { hp: 30,   speed: 62,  r: 15, dmg: 10, xp: 5,  color: '#34d399', healer: true },
+    leech:    { hp: 18,   speed: 128, r: 11, dmg: 11, xp: 4,  color: '#818cf8', leech: true },
     goldfish: { hp: 32,   speed: 150, r: 16, dmg: 6,  xp: 22, color: '#fde047', golden: true },
     boss:     { hp: 1050, speed: 58,  r: 48, dmg: 28, xp: 80, color: '#ff006e', boss: true },
   };
@@ -244,6 +273,8 @@
     { id: 'ach_sss',        icon: '🔥', name: 'SSS 超频传说', desc: '单局达成 SSS 算力狂潮 (250 连击)', reward: 150, check: s => (s.maxCombo || 0) >= 250 },
     { id: 'ach_daily',      icon: '📅', name: '每日破局者',   desc: '在每日算力挑战中存活满 90 秒', reward: 150, check: s => !!s.dailyChallenge && s.time >= 90 },
     { id: 'ach_relic_win',  icon: '💎', name: '遗物掌控者',   desc: '装备任意战术遗物击破 1 名 Boss', reward: 140, check: s => !!(s.relicId && s.relicId !== 'none') && (s.bossesKilled || 0) >= 1 },
+    { id: 'ach_merchant',   icon: '🛒', name: '黑市大金主',   desc: '单局在赛博黑市购买 3 件战术物品', reward: 140, check: s => (s.merchantBuys || 0) >= 3 },
+    { id: 'ach_dps_10k',    icon: '📈', name: '算力破万输出', desc: '单局峰值实时 DPS 突破 1,500',    reward: 150, check: s => (s.peakDps || 0) >= 1500 },
   ];
 
   function calcTokens(S) {
@@ -532,13 +563,14 @@
               ? opts.enemySkills.filter(id => allSkillIds.includes(id))
               : allSkillIds.slice()));
 
-    function makePlayerState(hid, id, x, y, meta, isBot, heroPerk) {
+    function makePlayerState(hid, id, x, y, meta, isBot, heroPerk, masteryLvArg) {
       const hero = HEROES[hid];
       const hs = hero.stats;
       const validPerk = (HERO_PERKS[hid] || []).some(pk => pk.id === heroPerk) ? heroPerk : null;
+      const masteryLv = Math.min(10, Math.max(1, (masteryLvArg | 0) || 1));
       const baseShield = hs.baseShield || Math.round(hs.hp * 0.42);
       const p = {
-        id, heroId: hid, heroPerk: validPerk, relicId, gemPulseAcc: 0, timeAnchorCd: 0, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
+        id, heroId: hid, heroPerk: validPerk, relicId, masteryLv, gemPulseAcc: 0, timeAnchorCd: 0, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
         x, y, r: 14, hp: hs.hp, maxHp: hs.hp, shield: baseShield, maxShield: baseShield,
         shieldRegenMult: hs.shieldRegenMult || 1, noHitTime: 0,
         speed: hs.speed * GM.speedMult, dmg: hs.dmg, fireInterval: hs.fireInterval, fireCd: 0,
@@ -627,6 +659,11 @@
       } else if (dailyMut === 'shield_overload') {
         p.maxShield = Math.round(p.maxShield * 1.60); p.shield = p.maxShield; p.aegisCdMax *= 0.70;
       }
+      if (masteryLv > 1) {
+        p.dmg *= 1 + (masteryLv - 1) * 0.02;
+        p.maxHp += (masteryLv - 1) * 4;
+        p.hp = p.maxHp;
+      }
       return p;
     }
 
@@ -636,12 +673,12 @@
           ? coopCfg.allies.slice(0, 3)
           : [{ heroId: coopCfg.p2HeroId || heroId, meta: coopCfg.p2Meta || opts.meta, bot: !!coopCfg.botAlly }])
       : [];
-    const p1 = makePlayerState(heroId, 1, isCoop ? spawnPts[0][0] : 0, isCoop ? spawnPts[0][1] : 0, opts.meta, false, opts.heroPerk);
+    const p1 = makePlayerState(heroId, 1, isCoop ? spawnPts[0][0] : 0, isCoop ? spawnPts[0][1] : 0, opts.meta, false, opts.heroPerk, opts.masteryLv);
     const players = [p1];
     for (let i = 0; i < alliesCfg.length; i++) {
       const ac = alliesCfg[i] || {};
       const pt = spawnPts[i + 1] || [0, 44];
-      players.push(makePlayerState(resolveHeroId(ac.heroId || heroId), i + 2, pt[0], pt[1], ac.meta || opts.meta, !!ac.bot, ac.heroPerk || null));
+      players.push(makePlayerState(resolveHeroId(ac.heroId || heroId), i + 2, pt[0], pt[1], ac.meta || opts.meta, !!ac.bot, ac.heroPerk || null, 1));
     }
     const p2 = players[1] || null;
 
@@ -654,6 +691,8 @@
       spawnAcc: 0, bossTimer: dailyMut === 'boss_gauntlet' ? Math.max(25, GM.firstBossAt * 0.65) : GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
+      credits: 0, merchant: null, merchantTimer: 62, merchantBuys: 0,
+      dpsHistory: [], curDps: 0, peakDps: 0, _dpsAcc: 0, _dpsTick: 0,
       bounty: null, bountyTimer: dailyMut === 'bounty_rush' ? 12 : 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
       reflectedCount: 0, beaconsDone: 0, goldfishKilled: 0, bossesKilled: 0,
@@ -856,7 +895,11 @@
       if (isMiniBoss && skills.length === 0 && S.enabledEnemySkills.length) {
         skills = [S.enabledEnemySkills[(rand() * S.enabledEnemySkills.length) | 0]];
       }
-      const bv = T.boss ? ((isMegaBoss || GM.torment || (S.bossCount >= 2 && S.bossCount % 3 === 2)) ? 3 : ((S.bossCount % 2) + 1)) : 0;
+      const bv = T.boss
+        ? ((!GM.torment && !DIFF.bossMobs && S.bossCount >= 3 && S.bossCount % 4 === 3)
+            ? 4
+            : ((isMegaBoss || GM.torment || (S.bossCount >= 2 && S.bossCount % 3 === 2)) ? 3 : ((S.bossCount % 2) + 1)))
+        : 0;
       const lockN = T.boss ? (isMegaBoss && DIFF.bossMobs ? 3 : (GM.torment ? 2 : (np > 0.35 ? (st.stage >= 4 ? 2 : 1) : 0))) : 0;
       const lockThresholds = lockN >= 3 ? [0.75, 0.50, 0.25] : (lockN === 2 ? [0.65, 0.30] : (lockN === 1 ? [0.50] : []));
       const e = {
@@ -881,8 +924,11 @@
         cd: rr(1, 2.5), flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false, rot: rr(0, 6.28),
         attackN: 0, charge: 0, windup: 0, cvx: 0, cvy: 0,
         laserWarmup: 0, laserActive: 0, laserAngle: 0,
+        aimWarmup: 0, aimAngle: 0, healCd: rr(1.8, 3.0), leechCd: 0,
+        sniper: !!T.sniper, healer: !!T.healer, leech: !!T.leech,
       };
       if (e.boss && e.bossVariant === 2) e.color = '#c77dff';
+      if (e.boss && e.bossVariant === 4) e.color = '#00f5d4';
       spawnQueue.push(e);
       return e;
     }
@@ -899,9 +945,12 @@
         ['runner', t > 20 ? 6 : 0],
         ['spitter', t > 45 ? 3.5 : 0],
         ['charger', t > 55 ? 3.2 : 0],
+        ['sniper', t > 65 ? 2.4 : 0],
         ['splitter', t > 75 ? 4 : 0],
         ['shielder', t > 85 ? 2.8 : 0],
         ['tank', t > 100 ? 2.5 + t / 200 : 0],
+        ['healer', t > 120 ? 1.8 : 0],
+        ['leech', t > 150 ? 2.2 : 0],
       ];
       let sum = 0; for (const x of w) sum += x[1];
       let r = rand() * sum;
@@ -950,8 +999,10 @@
         atkP.shield = Math.min(Math.max(atkP.maxShield, atkP.shield), atkP.shield + atkP.vampLevel * 1.2);
       }
       const preTotal = Math.max(0, e.hp) + Math.max(0, e.shieldHp);
+      const dealt = Math.min(Math.max(0, amt), preTotal);
       const key = src && S.dmgStats[src] != null ? src : 'main';
-      S.dmgStats[key] += Math.min(Math.max(0, amt), preTotal);
+      S.dmgStats[key] += dealt;
+      S._dpsAcc += dealt;
       let rem = amt;
       if (e.shieldHp > 0) {
         const ab = Math.min(e.shieldHp, rem);
@@ -1035,6 +1086,7 @@
     function killEnemy(e, killer) {
       e.dead = true;
       S.kills++;
+      S.credits += e.boss ? 45 : (e.golden ? 25 : (e.elite ? 12 : 1));
       S.killCounts[e.type] = (S.killCounts[e.type] || 0) + 1;
       S.combo++; S.comboTimer = 2.8;
       if (S.combo > S.maxCombo) S.maxCombo = S.combo;
@@ -1127,6 +1179,7 @@
           pl.ultCd *= 0.72;
         }
         S.ebullets.length = 0;
+        S.merchantTimer = Math.min(S.merchantTimer, 2);
         dropGem(e.x, e.y, 1, 'chest');
         S.shake = Math.max(S.shake, 24);
         emit('bossDown', { x: e.x, y: e.y });
@@ -1602,6 +1655,16 @@
       }
       if (S.bountyDmgBuff > 0) S.bountyDmgBuff = Math.max(0, S.bountyDmgBuff - dt);
       if (S.timeSlowTimer > 0) S.timeSlowTimer = Math.max(0, S.timeSlowTimer - dt);
+      S._dpsTick += dt;
+      if (S._dpsTick >= 1.0) {
+        const val = S._dpsAcc / S._dpsTick;
+        S.dpsHistory.push(Math.round(val));
+        if (S.dpsHistory.length > 120) S.dpsHistory.shift();
+        const win = S.dpsHistory.slice(-3);
+        S.curDps = win.reduce((a, b) => a + b, 0) / Math.max(1, win.length);
+        if (S.curDps > S.peakDps) S.peakDps = S.curDps;
+        S._dpsAcc = 0; S._dpsTick = 0;
+      }
       const enemyDt = S.timeSlowTimer > 0 ? dt * 0.42 : dt;
       const relicSpdMult = S.relicId === 'relic_greed_ledger' ? 1.08 : 1;
 
@@ -1881,6 +1944,7 @@
         if (inZone > 0) S.zone.progress += dt * (inZone > 1 ? 1.5 : 1);
         if (S.zone.progress >= S.zone.need) {
           S.beaconsDone++;
+          S.credits += 15;
           S.score += 1200;
           for (const pl of S.players) if (!pl.downed) pl.overdrive = Math.max(pl.overdrive, 6.0);
           dropGem(S.zone.x, S.zone.y, 1, 'chest');
@@ -2052,6 +2116,7 @@
         if (bt.progress >= bt.need) {
           S.bounty = null;
           S.bountiesDone++;
+          S.credits += 20;
           if (bt.kind === 'kill_rush') {
             P.rerolls++; S.rerolls = P.rerolls;
             for (const pl of S.players) if (!pl.downed) pl.overdrive = Math.max(pl.overdrive, 6.0);
@@ -2084,6 +2149,31 @@
           S.bounty = null;
           emit('bounty', { status: 'fail', kind: bt.kind, title: bt.title });
         }
+      }
+
+      // 赛博黑市补给站 (🪙 Credits 消费点，非阻塞靠近按 [B] 打开)
+      if (!S.merchant) {
+        S.merchantTimer -= dt;
+        if (S.merchantTimer <= 0) {
+          S.merchantTimer = 78;
+          const pool = MERCHANT_ITEMS.slice();
+          const picked = [];
+          while (picked.length < 4 && pool.length) {
+            const idx = (rand() * pool.length) | 0;
+            const it = pool.splice(idx, 1)[0];
+            picked.push(Object.assign({}, it, { bought: false }));
+          }
+          const ma = rr(0, Math.PI * 2), md = rr(230, 320);
+          S.merchant = { x: anchor.x + Math.cos(ma) * md, y: anchor.y + Math.sin(ma) * md, r: 62, ttl: 36, maxTtl: 36, near: false, items: picked };
+          emit('merchant', { title: '赛博黑市无人机空降', desc: '靠近补给圈按 [B] 消耗 Credits 采购强化道具！' });
+        }
+      } else {
+        S.merchant.ttl -= dt;
+        S.merchant.near = false;
+        for (const pl of S.players) {
+          if (!pl.downed && Math.hypot(pl.x - S.merchant.x, pl.y - S.merchant.y) <= 82) { S.merchant.near = true; break; }
+        }
+        if (S.merchant.ttl <= 0 || Math.hypot(S.merchant.x - anchor.x, S.merchant.y - anchor.y) > 1500) S.merchant = null;
       }
 
       // 战术广播系统（含真实补给与误导/幻觉广播）
@@ -2310,6 +2400,52 @@
             emit('spit', {});
           }
         }
+        if (e.sniper) {
+          if (e.aimWarmup > 0) {
+            e.aimWarmup -= dt;
+            vx = 0; vy = 0;
+            if (e.aimWarmup <= 0) {
+              pushEBullet({ x: e.x, y: e.y, vx: Math.cos(e.aimAngle) * 540, vy: Math.sin(e.aimAngle) * 540, r: 6.5, life: 4, dmg: 18 * dmgScale() }, true);
+              emit('spit', {});
+            }
+          } else {
+            if (d < 270) { vx = -ux * e.speed * slow; vy = -uy * e.speed * slow; }
+            else if (d < 410) { vx = -uy * e.speed * 0.55 * slow; vy = ux * e.speed * 0.55 * slow; }
+            e.cd -= dt;
+            if (e.cd <= 0 && d < 580) {
+              e.cd = rr(3.0, 4.0);
+              e.aimWarmup = 1.05;
+              e.aimAngle = Math.atan2(dy, dx);
+            }
+          }
+        }
+        if (e.healer) {
+          if (d < 200) { vx = -ux * e.speed * slow; vy = -uy * e.speed * slow; }
+          else if (d < 300) { vx = -uy * e.speed * 0.75 * slow; vy = ux * e.speed * 0.75 * slow; }
+          e.healCd -= dt;
+          if (e.healCd <= 0) {
+            e.healCd = 3.2;
+            for (const al of S.enemies) {
+              if (!al.dead && (al.x - e.x) ** 2 + (al.y - e.y) ** 2 <= 185 * 185) {
+                al.hp = Math.min(al.maxHp, al.hp + al.maxHp * 0.12);
+                if (al.maxShieldHp > 0) al.shieldHp = Math.min(al.maxShieldHp, al.shieldHp + 15);
+              }
+            }
+            pushNova({ x: e.x, y: e.y, r: 10, maxR: 185, dmg: 0, color: '#34d399', hit: new Set() });
+          }
+        }
+        if (e.leech) {
+          const lat = Math.sin(S.time * 4.2 + e.id) * 0.65;
+          vx = (ux - uy * lat) * e.speed * slow * skillSpd;
+          vy = (uy + ux * lat) * e.speed * slow * skillSpd;
+          e.leechCd = Math.max(0, (e.leechCd || 0) - dt);
+          if (d < 48 && e.leechCd <= 0) {
+            e.leechCd = 1.5;
+            if (tgtP.shield > 0) tgtP.shield = Math.max(0, tgtP.shield - Math.max(8, Math.round(tgtP.maxShield * 0.12)));
+            tgtP.slowTimer = Math.max(tgtP.slowTimer || 0, 1.1);
+            burst(tgtP.x, tgtP.y, '#818cf8', 6, 120);
+          }
+        }
         if (e.charger) {
           if (e.windup > 0) {
             e.windup -= dt; vx = 0; vy = 0;
@@ -2406,7 +2542,28 @@
               }
             }
           }
-          if (e.bossVariant === 2 || e.bossVariant === 3) {
+          if (e.bossVariant === 4) {
+            e.cd -= dt;
+            if (e.cd <= 0) {
+              e.attackN++; e.cd = enraged ? 1.55 : 2.15;
+              const baseA = Math.atan2(tgtP.y - e.y, tgtP.x - e.x);
+              if (e.attackN % 2 === 1) {
+                const n = 24;
+                for (let i = 0; i < n; i++) {
+                  const a = i / n * Math.PI * 2;
+                  const diff = Math.abs(Math.atan2(Math.sin(a - baseA), Math.cos(a - baseA)));
+                  if (diff < 0.48) continue;
+                  pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, r: 6.5, life: 5.5, dmg: 15 * dmgScale() }, true);
+                }
+              } else {
+                for (let k = 0; k < 4; k++) {
+                  const a = baseA + k * Math.PI * 0.5;
+                  pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 7, life: 4, dmg: 17 * dmgScale() }, true);
+                }
+              }
+              emit('bossAttack', {});
+            }
+          } else if (e.bossVariant === 2 || e.bossVariant === 3) {
             if (e.laserWarmup > 0) {
               e.laserWarmup -= dt; vx *= 0.25; vy *= 0.25;
               if (e.laserWarmup <= 0) { e.laserActive = 1.6; emit('bossAttack', {}); }
@@ -3229,6 +3386,9 @@
         anomalyTimer: S.anomalyTimer, anomalyIdx: S.anomalyIdx,
         structTimer: S.structTimer, structIdx: S.structIdx, structuresUsed: S.structuresUsed, timeSlowTimer: S.timeSlowTimer,
         killCounts: Object.assign({}, S.killCounts),
+        credits: S.credits, merchant: S.merchant ? Object.assign({}, S.merchant, { items: S.merchant.items.map(it => Object.assign({}, it)) }) : null,
+        merchantTimer: S.merchantTimer, merchantBuys: S.merchantBuys,
+        dpsHistory: S.dpsHistory.slice(), curDps: S.curDps, peakDps: S.peakDps,
         bounty: S.bounty ? Object.assign({}, S.bounty) : null,
         bountyTimer: S.bountyTimer, bountyIdx: S.bountyIdx, bountiesDone: S.bountiesDone, bountyDmgBuff: S.bountyDmgBuff,
         broadcastTimer: S.broadcastTimer, broadcastIdx: S.broadcastIdx,
@@ -3270,7 +3430,7 @@
         'combo', 'comboTimer', 'maxCombo', 'styleRank', 'rerolls', 'spawnAcc', 'bossTimer',
         'bossCount', 'swarmTimer', 'eliteTimer', 'anomalyTimer', 'anomalyIdx',
         'structTimer', 'structIdx', 'structuresUsed', 'timeSlowTimer',
-        'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
+        'credits', 'merchantTimer', 'merchantBuys', 'curDps', 'peakDps',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
@@ -3282,6 +3442,8 @@
       S.meteorRain = data.meteorRain ? Object.assign({}, data.meteorRain) : null;
       S.bounty = data.bounty ? Object.assign({}, data.bounty) : null;
       S.killCounts = data.killCounts ? Object.assign({}, data.killCounts) : {};
+      S.dpsHistory = Array.isArray(data.dpsHistory) ? data.dpsHistory.slice(-120) : [];
+      S.merchant = data.merchant ? Object.assign({}, data.merchant, { items: (data.merchant.items || []).map(it => Object.assign({}, it)) }) : null;
       if (data.dmgStats) S.dmgStats = Object.assign({ main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 }, data.dmgStats);
       if (Array.isArray(data.players)) {
         for (let i = 0; i < S.players.length && i < data.players.length; i++) {
@@ -3318,10 +3480,58 @@
     }
     if (sd) applySaveData(sd);
 
+    function buyMerchant(itemIdx, playerIdx) {
+      if (!S.merchant || !Array.isArray(S.merchant.items)) return false;
+      const item = S.merchant.items[itemIdx];
+      if (!item || item.bought || S.credits < item.cost) return false;
+      const pl = S.players[playerIdx || 0] || P;
+      S.credits -= item.cost;
+      item.bought = true;
+      S.merchantBuys++;
+      if (item.id === 'merc_heal') {
+        pl.antiHealTimer = 0; pl.curseSlowTimer = 0; pl.jamTimer = 0; pl.reverseTimer = 0; pl.blindTimer = 0;
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.6);
+        pl.shield = Math.max(pl.shield, pl.maxShield);
+      } else if (item.id === 'merc_evo_boost') {
+        const pool = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) > 0 && (pl.upgradeLevels[u.id] || 0) < u.max);
+        if (pool.length) {
+          const u = pool[(rand() * pool.length) | 0];
+          u.apply(pl);
+          pl.upgradeLevels[u.id] = (pl.upgradeLevels[u.id] || 0) + 1;
+        } else pl.dmg *= 1.15;
+      } else if (item.id === 'merc_reroll_pack') {
+        pl.rerolls += 3; if (pl === P) S.rerolls = pl.rerolls;
+        pl.maxShield += 25; pl.shield += 25;
+      } else if (item.id === 'merc_curse_power') {
+        pl.dmg *= 1.24; pl.critChance += 0.08;
+        pl.hp = Math.max(1, pl.hp * 0.75);
+      } else if (item.id === 'merc_ult_battery') {
+        pl.ultCd = 0; pl.ultCdMax *= 0.94;
+      } else if (item.id === 'merc_shield_matrix') {
+        pl.maxShield += 60; pl.shield = Math.max(pl.shield, pl.maxShield); pl.shieldRegenMult *= 1.2;
+      } else if (item.id === 'merc_gamble_box') {
+        if (rand() < 0.75) {
+          const pool = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) < u.max);
+          for (let k = 0; k < 2 && pool.length; k++) {
+            const u = pool[(rand() * pool.length) | 0];
+            if ((pl.upgradeLevels[u.id] || 0) < u.max) { u.apply(pl); pl.upgradeLevels[u.id] = (pl.upgradeLevels[u.id] || 0) + 1; }
+          }
+        } else {
+          const [ex, ey] = ringPos(0);
+          spawnEnemy('charger', ex, ey, true);
+        }
+      }
+      burst(pl.x, pl.y, '#ffd166', 24, 240);
+      floatText(pl.x, pl.y - 28, `🛒 购入: ${item.name}`, '#ffd166', true);
+      emit('merchantBuy', { id: item.id, name: item.name, playerId: pl.id });
+      checkAchievements();
+      return true;
+    }
+
     const choose = i => chooseFor(0, i);
     const reroll = () => rerollFor(0);
 
-    return { state: S, update, choose, reroll, chooseFor, rerollFor, exportSave, rand };
+    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, exportSave, rand };
   }
 
   // 演示 / 测试 / AI 搭档 / 60FPS 弹道闪避托管用自动驾驶
@@ -3481,6 +3691,8 @@
       t: +S.time.toFixed(2), st: S.stage || 1, ph: S.phase, k: S.kills, sc: Math.round(S.score),
       lv: S.level, xp: Math.round(S.xp), xn: S.xpNext, cb: S.combo, mc: S.maxCombo, sr: S.styleRank || 'D', bdn: S.bountiesDone || 0,
       diff: S.difficulty, rel: S.relicId || 'none', tsl: +(S.timeSlowTimer || 0).toFixed(2), dly: S.dailyChallenge ? { dt: S.dailyChallenge.date, m: S.dailyChallenge.mutatorId } : null,
+      cr: S.credits || 0, dps: Math.round(S.curDps || 0), pdps: Math.round(S.peakDps || 0),
+      mer: S.merchant ? { x: +S.merchant.x.toFixed(1), y: +S.merchant.y.toFixed(1), ttl: +S.merchant.ttl.toFixed(1), m: S.merchant.maxTtl, n: S.merchant.near ? 1 : 0, it: S.merchant.items.map(i => [i.id, i.icon, i.name, i.cost, i.desc, i.bought ? 1 : 0]) } : null,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
       bd: S.beaconsDone, gk: S.goldfishKilled, rc: S.reflectedCount, sh: +S.shake.toFixed(1),
       ds: S.dmgStats,
@@ -3510,7 +3722,7 @@
         +(e.laserAngle || 0).toFixed(2), e.windup > 0 ? 1 : 0, +(e.cvx || 0).toFixed(0), +(e.cvy || 0).toFixed(0), e.golden ? 1 : 0,
         e.frostTimer > 0 ? 1 : 0, e.enraged ? 1 : 0, Array.isArray(e.skills) ? e.skills.join(',') : '',
         +(e.hpLockTimer || 0).toFixed(1), +(e.blinkWarn || 0).toFixed(2), +(e.gravityWellTimer || 0).toFixed(1),
-        +(e.poisonTimer || 0) > 0 ? 1 : 0, e.miniBoss ? 1 : 0, e.megaBoss ? 1 : 0,
+        +(e.poisonTimer || 0) > 0 ? 1 : 0, e.miniBoss ? 1 : 0, e.megaBoss ? 1 : 0, +(e.aimWarmup || 0).toFixed(2), +(e.aimAngle || 0).toFixed(2),
       ]),
       bs: S.bullets.slice(0, 140).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), +b.vx.toFixed(0), +b.vy.toFixed(0), b.shape, b.color]),
       ebs: S.ebullets.slice(0, 160).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), b.r]),
@@ -3537,6 +3749,10 @@
     if (snap.rel) S.relicId = snap.rel;
     S.timeSlowTimer = snap.tsl || 0;
     if (snap.dly) S.dailyChallenge = { date: snap.dly.dt, mutatorId: snap.dly.m };
+    if (snap.cr != null) S.credits = snap.cr;
+    if (snap.dps != null) S.curDps = snap.dps;
+    if (snap.pdps != null) S.peakDps = snap.pdps;
+    S.merchant = snap.mer ? { x: snap.mer.x, y: snap.mer.y, r: 62, ttl: snap.mer.ttl, maxTtl: snap.mer.m, near: !!snap.mer.n, items: (snap.mer.it || []).map(a => ({ id: a[0], icon: a[1], name: a[2], cost: a[3], desc: a[4], bought: !!a[5] })) } : null;
     if (snap.ds) S.dmgStats = snap.ds;
 
     if (Array.isArray(snap.ps)) {
@@ -3585,8 +3801,8 @@
         windup: a[15] ? 0.2 : 0, cvx: a[16], cvy: a[17], golden: !!a[18],
         frostTimer: a[19] ? 1 : 0, enraged: !!a[20], skills: a[21] ? String(a[21]).split(',') : [],
         hpLockTimer: a[22] || 0, blinkWarn: a[23] || 0, gravityWellTimer: a[24] || 0, poisonTimer: a[25] ? 1 : 0,
-        miniBoss: !!a[26], megaBoss: !!a[27],
-        r: T.r * (a[7] ? 1.28 : 1) * (a[26] ? 1.38 : (a[27] ? 1.18 : 1)), color: a[7] ? '#ffd166' : (a[27] ? '#ff0040' : (a[26] ? '#f43f5e' : T.color)), rot: S.time * (a[8] ? 0.8 : 2),
+        miniBoss: !!a[26], megaBoss: !!a[27], aimWarmup: a[28] || 0, aimAngle: a[29] || 0,
+        r: T.r * (a[7] ? 1.28 : 1) * (a[26] ? 1.38 : (a[27] ? 1.18 : 1)), color: a[7] ? '#ffd166' : (a[27] ? '#ff0040' : (a[26] ? '#f43f5e' : (a[9] === 4 ? '#00f5d4' : T.color))), rot: S.time * (a[8] ? 0.8 : 2),
         charger: !!T.charger, dead: false,
       };
       if (e.boss) S.boss = e;
@@ -3606,5 +3822,5 @@
     S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });

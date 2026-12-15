@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, MERCHANT_ITEMS, MASTERY_TITLES } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -963,7 +963,7 @@ for (const heroId of Object.keys(HEROES)) {
 
 // 22) V15: 6 Relics, Deterministic Daily Challenge + Mutators, KillCounts & 14 Achievements
 {
-  if (RELICS.length !== 7 || ACHIEVEMENTS.length !== 14 || Object.keys(DAILY_MUTATORS).length !== 5) {
+  if (RELICS.length !== 7 || ACHIEVEMENTS.length < 14 || Object.keys(DAILY_MUTATORS).length !== 5) {
     fail(`v15 catalog count mismatch: relics=${RELICS.length} achs=${ACHIEVEMENTS.length} muts=${Object.keys(DAILY_MUTATORS).length}`);
   }
 
@@ -1049,6 +1049,92 @@ for (const heroId of Object.keys(HEROES)) {
   const err15 = checkInvariants(SDy, 'v15_relics_daily_biomes');
   if (err15) fail(err15);
   console.log(`v15_relics_daily_biomes ok: daily=${dcA.date}/${dcA.mutatorId} relic=${dcA.relicId} achs=${ACHIEVEMENTS.length}`);
+}
+
+// 23. V16 Cyber Field Merchant + 3 New Enemies + Boss Variant 4 + Mastery Lv.1-10 + DPS Tracker
+{
+  if (Object.keys(ENEMY_TYPES).length !== 13) fail(`expected 13 ENEMY_TYPES, got ${Object.keys(ENEMY_TYPES).length}`);
+  if (MERCHANT_ITEMS.length !== 7) fail(`expected 7 MERCHANT_ITEMS, got ${MERCHANT_ITEMS.length}`);
+  if (ACHIEVEMENTS.length !== 16) fail(`expected 16 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (MASTERY_TITLES.length !== 10) fail(`expected 10 MASTERY_TITLES, got ${MASTERY_TITLES.length}`);
+  if (getMasteryLevel(0).level !== 1 || getMasteryLevel(26000).level !== 10) fail('getMasteryLevel bounds mismatch');
+
+  // Mastery Lv.10 scaling check
+  const gLv1 = createGame({ heroId: 'gemini', difficulty: 'normal', gameMode: 'classic', masteryLv: 1, seed: 1601 });
+  const gLv10 = createGame({ heroId: 'gemini', difficulty: 'normal', gameMode: 'classic', masteryLv: 10, seed: 1601 });
+  const p1 = gLv1.state.players[0];
+  const p10 = gLv10.state.players[0];
+  if (p10.maxHp !== p1.maxHp + 36) fail(`masteryLv 10 maxHp mismatch: lv1=${p1.maxHp} lv10=${p10.maxHp}`);
+  if (Math.abs(p10.dmg / p1.dmg - 1.18) > 0.02) fail(`masteryLv 10 dmg scale mismatch: lv1=${p1.dmg} lv10=${p10.dmg}`);
+
+  // Merchant spawn & 3 purchases -> ach_merchant
+  const gM = createGame({ heroId: 'claude', difficulty: 'normal', gameMode: 'classic', seed: 1602 });
+  const SM = gM.state;
+  const pM = SM.players[0];
+  pM.hp = Math.max(10, pM.maxHp - 40);
+  SM.credits = 500;
+  SM.merchantTimer = 0.01;
+  gM.update(DT, {});
+  if (!SM.merchant || !Array.isArray(SM.merchant.items) || SM.merchant.items.length !== 4) {
+    fail('merchant failed to spawn with 4 items');
+  } else {
+    SM.merchant.items[0] = { id: 'merc_heal', name: 'A', icon: '💉', cost: 45, desc: 'a', bought: false };
+    SM.merchant.items[1] = { id: 'merc_reroll_pack', name: 'B', icon: '🎲', cost: 55, desc: 'b', bought: false };
+    SM.merchant.items[2] = { id: 'merc_curse_power', name: 'C', icon: '☠', cost: 90, desc: 'c', bought: false };
+    const r0 = gM.buyMerchant(0, 0);
+    const r1 = gM.buyMerchant(1, 0);
+    const r2 = gM.buyMerchant(2, 0);
+    if (!r0 || !r1 || !r2) fail(`buyMerchant failed: ${JSON.stringify([r0, r1, r2])}`);
+    if (SM.credits !== 500 - 45 - 55 - 90) fail(`credits deduction mismatch: ${SM.credits}`);
+    if (SM.merchantBuys !== 3) fail(`merchantBuys expected 3, got ${SM.merchantBuys}`);
+    if (!SM.newAchievements.some(a => a.id === 'ach_merchant')) fail('ach_merchant did not unlock after 3 buys');
+  }
+
+  // Sniper / Healer / Leech / Boss Variant 4 / DPS >= 1500 -> ach_dps_10k
+  const gE = createGame({ heroId: 'gpt', difficulty: 'normal', gameMode: 'classic', seed: 1603 });
+  const SE = gE.state;
+  const pE = SE.players[0];
+  pE.x = 0; pE.y = 0; pE.hp = pE.maxHp = 9999; pE.shield = pE.maxShield = 200;
+  SE.bossCount = 3;
+  SE.bossTimer = 0.01;
+  gE.update(DT, {});
+  const boss4 = SE.enemies.find((e) => e.boss && e.bossVariant === 4);
+  if (!boss4) fail('bossVariant === 4 did not spawn when S.bossCount === 3');
+
+  // Inject sniper, healer, leech & injured tank to test AI and DPS sparkline
+  const injured = SE.enemies.find((e) => !e.boss) || boss4;
+  injured.hp = Math.max(10, injured.maxHp * 0.4);
+  const baseEn = { shieldHp: 0, maxShieldHp: 0, vx: 0, vy: 0, kx: 0, ky: 0, rot: 0, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false };
+  SE.enemies.push(
+    { ...baseEn, id: 90001, type: 'sniper', x: 260, y: 0, r: 15, hp: 100, maxHp: 100, speed: 60, dmg: 12, xp: 3, color: '#ff2a55', sniper: true, aimWarmup: 0.9, aimAngle: Math.PI, cd: 0.05 },
+    { ...baseEn, id: 90002, type: 'healer', x: injured.x + 40, y: injured.y, r: 16, hp: 120, maxHp: 120, speed: 55, dmg: 8, xp: 3, color: '#22ffaa', healer: true, healCd: 0.02, cd: 9 },
+    { ...baseEn, id: 90003, type: 'leech', x: 35, y: 0, r: 13, hp: 90, maxHp: 90, speed: 95, dmg: 10, xp: 2, color: '#d946ef', leech: true, leechCd: 0, cd: 9 },
+    { ...baseEn, id: 90004, type: 'tank', x: 35, y: 0, r: 25, hp: 2200, maxHp: 2200, speed: 0, dmg: 0, xp: 10, color: '#fff', cd: 9 }
+  );
+  // Step sniper/healer/leech + hit tank for 2200 damage + flush 1.0s DPS bucket + trigger kill check
+  SE.bullets.push({ x: 35, y: 0, vx: 10, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 1, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+  pE.dmg = 2200;
+  for (let i = 0; i < 65; i++) {
+    if (SE.phase === 'levelup') { autoChoose(gE); continue; }
+    gE.update(DT, {});
+  }
+  // Ensure one more kill check after peakDps >= 1500 flushes
+  SE.enemies.push({ ...baseEn, id: 90005, type: 'grunt', x: 35, y: 0, r: 14, hp: 1, maxHp: 10, speed: 0, dmg: 0, xp: 1, color: '#fff', cd: 9 });
+  SE.bullets.push({ x: 35, y: 0, vx: 10, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 1, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+  gE.update(DT, {});
+  if (!SE.dpsHistory.length || SE.peakDps < 1500) fail(`expected peakDps >= 1500 and non-empty dpsHistory, got peakDps=${SE.peakDps} len=${SE.dpsHistory.length}`);
+  if (!SE.newAchievements.some(a => a.id === 'ach_dps_10k')) fail('ach_dps_10k did not unlock with peakDps >= 1500');
+
+  // Snapshot round-trip for V16 fields (cr, mer, dps, pdps, aimWarmup, aimAngle)
+  const snap16 = serializeSnapshot(SM);
+  const gM2 = createGame({ heroId: 'claude', difficulty: 'normal', gameMode: 'classic', seed: 1602 });
+  applySnapshot(gM2.state, snap16);
+  if (gM2.state.credits !== SM.credits) fail(`snapshot credits mismatch: ${gM2.state.credits} vs ${SM.credits}`);
+  if (!gM2.state.merchant || gM2.state.merchant.items.length !== 4) fail('snapshot merchant missing');
+
+  const err16 = checkInvariants(SE, 'v16_merchant_enemies_mastery_dps');
+  if (err16) fail(err16);
+  console.log(`v16_merchant_enemies_mastery_dps ok: boss4=${!!boss4} peakDps=${SE.peakDps} credits=${SM.credits}`);
 }
 
 if (failures.length) {
