@@ -521,15 +521,49 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
 }
 
 /* ================= CG 档案室 & 成就 & 联机大厅 ================= */
-#gallery, #shop, #coopModal { flex-direction: column; padding: 14px; gap: 12px; }
-.gal-panel, .shop-panel, .coop-panel {
+#gallery, #shop, #coopModal, #saveModal { flex-direction: column; padding: 14px; gap: 12px; }
+.gal-panel, .shop-panel, .coop-panel, .save-panel {
   width: min(1060px, 96vw); max-height: 100%; margin: auto; display: flex; flex-direction: column; gap: 12px;
   padding: 18px; border-radius: 18px; background: rgba(10, 14, 32, 0.94);
   border: 1px solid var(--line); overflow-y: auto;
 }
-.coop-panel { width: min(680px, 96vw); }
-.gal-head, .shop-head, .coop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gal-head h2, .shop-head h2, .coop-head h2 { font-size: clamp(18px, 3vw, 24px); letter-spacing: 2px; color: var(--acc); }
+.coop-panel, .save-panel { width: min(700px, 96vw); }
+.gal-head, .shop-head, .coop-head, .save-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gal-head h2, .shop-head h2, .coop-head h2, .save-head h2 { font-size: clamp(18px, 3vw, 24px); letter-spacing: 2px; color: var(--acc); }
+
+.resume-bar {
+  display: none; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px;
+  background: linear-gradient(120deg, rgba(45, 212, 191, 0.16), rgba(16, 22, 48, 0.9));
+  border: 1.5px solid rgba(45, 212, 191, 0.6); box-shadow: 0 0 18px rgba(45, 212, 191, 0.2);
+}
+.resume-bar.show { display: flex; }
+.resume-bar #continueBtn { flex: 1; text-align: left; justify-content: flex-start; font-size: 12.5px; padding: 9px 12px; }
+.resume-bar #discardRunBtn { padding: 9px 12px; min-width: 0; font-size: 12px; }
+
+.save-box {
+  padding: 12px 14px; border-radius: 14px; background: rgba(14, 18, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12); display: flex; flex-direction: column; gap: 8px; text-align: left;
+}
+.save-auto-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.save-slots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.save-slot-card {
+  padding: 11px 12px; border-radius: 12px; background: rgba(10, 14, 34, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14); display: flex; flex-direction: column; gap: 6px; text-align: left;
+}
+.save-slot-card.filled { border-color: rgba(125, 249, 255, 0.45); }
+.save-slot-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; color: #fff; }
+.save-slot-meta { font-size: 11px; color: #b9c8ef; line-height: 1.4; min-height: 30px; }
+.save-slot-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.save-slot-acts .cyber-btn { flex: 1; padding: 6px 8px; font-size: 11px; min-width: 0; }
+.save-code-area {
+  width: 100%; min-height: 62px; padding: 8px 10px; border-radius: 10px; resize: vertical;
+  background: rgba(4, 6, 18, 0.9); border: 1px solid rgba(125, 249, 255, 0.35);
+  color: #cfe4ff; font: 11px/1.4 Consolas, monospace; outline: none;
+}
+.pause-save-tag {
+  font-size: 12px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.45); color: #5eead4;
+}
 
 .coop-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .coop-tab {
@@ -695,7 +729,8 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
   .cg-report { grid-template-columns: repeat(2, 1fr); gap: 4px 10px; font-size: 11.5px; }
   .cg-actions { justify-content: stretch; }
   .cg-actions .cyber-btn { flex: 1; min-width: 98px; font-size: 12.5px; padding: 9px 8px; }
-  .gal-grid, .shop-grid { grid-template-columns: 1fr; }
+  .gal-grid, .shop-grid, .save-slots-grid { grid-template-columns: 1fr; }
+  .resume-bar #continueBtn { font-size: 11.5px; padding: 7px 10px; }
   .ach-grid { grid-template-columns: repeat(2, 1fr); }
   .mode-row { gap: 6px; }
   .mode-pill { min-width: 92px; padding: 6px 8px; }
@@ -730,9 +765,10 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
   }
   .title-head .sub, .title-head .cn { display: none; }
   .title-head .logo { font-size: clamp(18px, 3.2vw, 25px); letter-spacing: 2px; }
-  .roster-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .hero-card { grid-template-columns: 24px 1fr; text-align: left; padding: 3px 5px; gap: 4px; border-radius: 8px; }
+  .roster-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .hero-card { grid-template-columns: 24px 1fr; text-align: left; padding: 3px 5px; gap: 4px; border-radius: 8px; min-width: 0; overflow: hidden; }
   .hero-av { width: 24px; height: 24px; border-radius: 6px; margin: 0; }
+  .hero-info { min-width: 0; overflow: hidden; }
   .hero-info .h-top { flex-direction: row; justify-content: space-between; gap: 3px; }
   .hero-info .h-name { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero-info .h-tag, .hero-info .h-wpn, .hero-info .h-ult { display: none; }
@@ -743,12 +779,19 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
   .mode-pill .mp-n { font-size: 10.5px; }
   .mode-pill .mp-d { display: none; }
   .diff-row { gap: 4px; }
-  .diff-pill { padding: 3px 5px; border-radius: 7px; }
+  .diff-pill { min-width: 0; padding: 3px 5px; border-radius: 7px; }
   .diff-pill .dp-top { font-size: 10px; }
   .diff-pill .dp-b { font-size: 9px; }
   .diff-pill .dp-d { display: none; }
-  .action-row { gap: 5px; flex-wrap: nowrap; }
-  .action-row .cyber-btn { padding: 6px 8px; font-size: 11px; letter-spacing: 0.4px; min-width: 0; white-space: nowrap; }
+  .action-row { gap: 4px; flex-wrap: nowrap; }
+  .action-row .primary, .action-row .ghost { flex: 1 1 0; min-width: 0; }
+  .action-row #startBtn { flex: 1.15 1 0; }
+  .action-row .cyber-btn { padding: 5px 5px; font-size: 10.5px; letter-spacing: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .resume-bar { padding: 3px 6px; gap: 6px; border-radius: 9px; }
+  .resume-bar #continueBtn { padding: 4px 8px; font-size: 10.5px; }
+  .resume-bar #discardRunBtn { padding: 4px 8px; font-size: 10px; }
+  .save-slots-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .save-panel { padding: 12px; gap: 8px; max-height: 98%; }
   .title-foot { font-size: 9.5px; padding-top: 0; }
 
   .hud-tl { top: calc(8px + env(safe-area-inset-top)); gap: 8px; }

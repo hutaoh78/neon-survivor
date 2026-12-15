@@ -6,12 +6,16 @@
   'use strict';
 
   function mulberry32(a) {
-    return function () {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    let state = a | 0;
+    const fn = function () {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    fn.getState = () => state;
+    fn.setState = s => { state = s | 0; };
+    return fn;
   }
 
   const HERO_ALIASES = { seri: 'gemini', hine: 'gpt', shizuku: 'deepseek' };
@@ -247,16 +251,21 @@
 
   function createGame(opts) {
     opts = opts || {};
-    const seed = opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
+    const sd = opts.saveData && typeof opts.saveData === 'object' ? opts.saveData : null;
+    const seed = sd && sd.seed != null ? sd.seed >>> 0 : (opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967296) >>> 0);
     const rand = mulberry32(seed);
     const rr = (a, b) => a + (b - a) * rand();
-    const spawnRadius = opts.spawnRadius || 760;
-    const heroId = resolveHeroId(opts.heroId);
-    const gameMode = GAME_MODES[opts.gameMode] ? opts.gameMode : 'normal';
+    const spawnRadius = (sd && sd.spawnRadius) || opts.spawnRadius || 760;
+    const heroId = resolveHeroId((sd && sd.heroId) || opts.heroId);
+    const gameMode = GAME_MODES[(sd && sd.gameMode) || opts.gameMode] ? ((sd && sd.gameMode) || opts.gameMode) : 'normal';
     const GM = GAME_MODES[gameMode];
-    const difficulty = DIFFICULTIES[opts.difficulty] ? opts.difficulty : 'standard';
+    const difficulty = DIFFICULTIES[(sd && sd.difficulty) || opts.difficulty] ? ((sd && sd.difficulty) || opts.difficulty) : 'standard';
     const DIFF = DIFFICULTIES[difficulty];
-    const coopCfg = opts.coop && typeof opts.coop === 'object' ? opts.coop : (opts.coop ? {} : null);
+    const coopCfg = sd
+      ? (sd.coop && Array.isArray(sd.players) && sd.players.length > 1
+          ? { allies: sd.players.slice(1).map(p => ({ heroId: p.heroId, bot: !!p.bot })) }
+          : null)
+      : (opts.coop && typeof opts.coop === 'object' ? opts.coop : (opts.coop ? {} : null));
     const isCoop = !!coopCfg;
     const H = HEROES[heroId];
 
@@ -1599,10 +1608,92 @@
       return true;
     }
 
+    function exportSave() {
+      const cloneChoices = arr => Array.isArray(arr) ? arr.map(c => Object.assign({}, c)) : null;
+      return {
+        v: 1,
+        rngState: rand.getState(),
+        seed: S.seed, heroId: S.heroId, gameMode: S.gameMode, difficulty: S.difficulty,
+        spawnRadius: S.spawnRadius, coop: S.coop,
+        time: S.time, phase: S.phase, kills: S.kills, score: S.score,
+        level: S.level, xp: S.xp, xpNext: S.xpNext,
+        combo: S.combo, comboTimer: S.comboTimer, maxCombo: S.maxCombo, rerolls: S.rerolls,
+        choices: cloneChoices(S.choices),
+        spawnAcc: S.spawnAcc, bossTimer: S.bossTimer, bossCount: S.bossCount,
+        swarmTimer: S.swarmTimer, eliteTimer: S.eliteTimer,
+        anomalyTimer: S.anomalyTimer, anomalyIdx: S.anomalyIdx,
+        zone: S.zone ? Object.assign({}, S.zone) : null,
+        meteorRain: S.meteorRain ? Object.assign({}, S.meteorRain) : null,
+        dmgStats: Object.assign({}, S.dmgStats),
+        reflectedCount: S.reflectedCount, beaconsDone: S.beaconsDone,
+        goldfishKilled: S.goldfishKilled, bossesKilled: S.bossesKilled,
+        nextId: S.nextId,
+        players: S.players.map(pl => Object.assign({}, pl, {
+          upgradeLevels: Object.assign({}, pl.upgradeLevels),
+          pendingChoices: cloneChoices(pl.pendingChoices),
+          blades: (pl.blades || []).map(x => Object.assign({}, x)),
+          aegisPlates: (pl.aegisPlates || []).map(x => Object.assign({}, x)),
+          drones: (pl.drones || []).map(x => Object.assign({}, x)),
+        })),
+        enemies: S.enemies.filter(e => !e.dead).map(e => Object.assign({}, e)),
+        bullets: S.bullets.filter(b => b.life > 0).map(b => Object.assign({}, b, { hit: Array.isArray(b.hit) ? b.hit.slice() : [] })),
+        ebullets: S.ebullets.filter(b => b.life > 0).map(b => Object.assign({}, b)),
+        gems: S.gems.filter(g => !g.dead).map(g => Object.assign({}, g)),
+        novas: S.novas.map(n => Object.assign({}, n, { hit: Array.from(n.hit || []) })),
+        strikes: S.strikes.map(st => Object.assign({}, st)),
+        beams: S.beams.map(bm => Object.assign({}, bm)),
+        bolts: S.bolts.map(bo => Object.assign({}, bo)),
+      };
+    }
+
+    function applySaveData(data) {
+      if (!data || typeof data !== 'object') return false;
+      if (data.rngState != null) rand.setState(data.rngState);
+      const scalarKeys = [
+        'time', 'phase', 'kills', 'score', 'level', 'xp', 'xpNext',
+        'combo', 'comboTimer', 'maxCombo', 'rerolls', 'spawnAcc', 'bossTimer',
+        'bossCount', 'swarmTimer', 'eliteTimer', 'anomalyTimer', 'anomalyIdx',
+        'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius',
+      ];
+      for (const k of scalarKeys) if (data[k] !== undefined) S[k] = data[k];
+      S.choices = Array.isArray(data.choices) ? data.choices.map(c => Object.assign({}, c)) : null;
+      S.zone = data.zone ? Object.assign({}, data.zone) : null;
+      S.meteorRain = data.meteorRain ? Object.assign({}, data.meteorRain) : null;
+      if (data.dmgStats) S.dmgStats = Object.assign({ main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0 }, data.dmgStats);
+      if (Array.isArray(data.players)) {
+        for (let i = 0; i < S.players.length && i < data.players.length; i++) {
+          const sp = data.players[i];
+          const pl = S.players[i];
+          Object.assign(pl, sp, {
+            upgradeLevels: Object.assign({}, sp.upgradeLevels || {}),
+            pendingChoices: Array.isArray(sp.pendingChoices) ? sp.pendingChoices.map(c => Object.assign({}, c)) : null,
+            blades: (sp.blades || []).map(x => Object.assign({}, x)),
+            aegisPlates: (sp.aegisPlates || []).map(x => Object.assign({}, x)),
+            drones: (sp.drones || []).map(x => Object.assign({}, x)),
+          });
+        }
+      }
+      S.upgradeLevels = P.upgradeLevels;
+      S.rerolls = P.rerolls;
+      S.enemies = Array.isArray(data.enemies) ? data.enemies.map(e => Object.assign({ dead: false }, e, { dead: false })) : [];
+      S.boss = S.enemies.find(e => e.boss) || null;
+      S.bullets = Array.isArray(data.bullets) ? data.bullets.map(b => Object.assign({}, b, { hit: Array.isArray(b.hit) ? b.hit.slice() : [] })) : [];
+      S.ebullets = Array.isArray(data.ebullets) ? data.ebullets.map(b => Object.assign({}, b)) : [];
+      S.gems = Array.isArray(data.gems) ? data.gems.map(g => Object.assign({ dead: false }, g, { dead: false })) : [];
+      S.novas = Array.isArray(data.novas) ? data.novas.map(n => Object.assign({}, n, { hit: new Set(Array.isArray(n.hit) ? n.hit : []) })) : [];
+      S.strikes = Array.isArray(data.strikes) ? data.strikes.map(st => Object.assign({}, st)) : [];
+      S.beams = Array.isArray(data.beams) ? data.beams.map(bm => Object.assign({}, bm)) : [];
+      S.bolts = Array.isArray(data.bolts) ? data.bolts.map(bo => Object.assign({}, bo)) : [];
+      S.particles.length = 0;
+      S.texts.length = 0;
+      return true;
+    }
+    if (sd) applySaveData(sd);
+
     const choose = i => chooseFor(0, i);
     const reroll = () => rerollFor(0);
 
-    return { state: S, update, choose, reroll, chooseFor, rerollFor, rand };
+    return { state: S, update, choose, reroll, chooseFor, rerollFor, exportSave, rand };
   }
 
   // 演示 / 测试 / AI 搭档用自动驾驶

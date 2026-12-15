@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -113,10 +113,16 @@
       <div id="modeRow" class="mode-row"></div>
       <div id="diffRow" class="diff-row"></div>
 
+      <div id="resumeBar" class="resume-bar">
+        <button id="continueBtn" type="button" class="cyber-btn primary">▶ 继续上次作战</button>
+        <button id="discardRunBtn" type="button" class="cyber-btn ghost" title="清除该战局断点">✕</button>
+      </div>
+
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
         <button id="coopBtn" class="cyber-btn ghost">🌐 联机合作</button>
         <button id="shopBtn" class="cyber-btn ghost">⚡ 强化工坊 (<span id="tokenBadge">0</span>)</button>
+        <button id="saveBtn" class="cyber-btn ghost">💾 存档</button>
         <button id="galleryBtn" class="cyber-btn ghost">CG & 成就墙</button>
       </div>
 
@@ -147,11 +153,13 @@
 <!-- 暂停 -->
 <div id="pause" class="overlay">
   <h2>战术暂停</h2>
+  <div id="pauseSaveTag" class="pause-save-tag">✓ 战局进度已自动保存（关闭网页/返回整备均可继续）</div>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
     <button id="resumeBtn" class="cyber-btn primary">继续作战<span class="desk-only"> · P</span></button>
     <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
-    <button id="quitBtn" class="cyber-btn ghost">返回整备</button>
+    <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
+    <button id="quitBtn" class="cyber-btn ghost">💾 保存并返回整备</button>
   </div>
 </div>
 
@@ -285,6 +293,44 @@
   </div>
 </div>
 
+<!-- 存档中心（退出自动断点续战 + 3手动槽位 + 跨设备存档码/文件） -->
+<div id="saveModal" class="overlay">
+  <div class="save-panel">
+    <div class="save-head">
+      <h2>💾 战局与档案存档中心 · SAVE DATA</h2>
+      <button type="button" id="closeSaveBtn" class="cyber-btn ghost">返回</button>
+    </div>
+
+    <div class="save-box">
+      <div class="save-auto-row">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#5eead4;">⚡ 退出自动保存断点（支持关闭浏览器 / 返回整备后续战）</div>
+          <div id="autoSaveMeta" style="font-size:11.5px;color:#cbd9ff;margin-top:3px;">当前暂无未完成的战局断点</div>
+        </div>
+        <div class="coop-row">
+          <button type="button" id="autoResumeBtn" class="cyber-btn primary" style="padding:7px 12px;font-size:12px;">▶ 继续断点</button>
+          <button type="button" id="autoClearBtn" class="cyber-btn ghost" style="padding:7px 10px;font-size:12px;">🗑 清除</button>
+        </div>
+      </div>
+      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/8 · CG 0/4</div>
+    </div>
+
+    <div id="saveSlotsGrid" class="save-slots-grid"></div>
+
+    <div class="save-box">
+      <div style="font-size:12.5px;font-weight:800;color:#ffd166;">📦 跨设备导入 / 导出完整备份（含工坊属性、CG成就、当前战局与 3 个存档槽）</div>
+      <textarea id="saveCodeInput" class="save-code-area" placeholder="点击「生成并复制存档码」导出完整档案；或把存档码/JSON粘贴到这里后点「导入存档码」恢复"></textarea>
+      <div class="coop-row">
+        <button type="button" id="copySaveCodeBtn" class="cyber-btn ghost" style="padding:7px 12px;font-size:12px;">📋 生成并复制存档码</button>
+        <button type="button" id="downloadSaveBtn" class="cyber-btn ghost" style="padding:7px 12px;font-size:12px;">⬇ 导出 .json</button>
+        <button type="button" id="importSaveCodeBtn" class="cyber-btn primary" style="padding:7px 12px;font-size:12px;">✔ 导入存档码</button>
+        <button type="button" id="importFileBtn" class="cyber-btn ghost" style="padding:7px 12px;font-size:12px;">📂 导入 .json</button>
+        <input id="saveFileInput" type="file" accept=".json,application/json,text/plain" style="display:none;">
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 全屏看图灯箱 -->
 <div id="lightbox" class="overlay">
   <img id="lbImg" src="" alt="">
@@ -292,9 +338,9 @@
   <button id="lbClose" class="cyber-btn ghost">关闭</button>
 </div>
 
-<script src="peerjs.min.js?v=5"></script>
-<script src="net.js?v=5"></script>
-<script src="engine.js?v=5"></script>
+<script src="peerjs.min.js?v=6"></script>
+<script src="net.js?v=6"></script>
+<script src="engine.js?v=6"></script>
 <script>
 (() => {
 'use strict';
@@ -594,10 +640,22 @@ let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem
 let lowFx = localStorage.getItem('neon_lowfx') === '1';
 let unlockedCGs = new Set(JSON.parse(localStorage.getItem('neon_cgs') || '[]'));
 
+const RUN_SAVE_KEY = 'neon_autosave_run_v1';
+const SLOTS_KEY = 'neon_save_slots_v1';
+let lastAutoSaveAt = 0;
+let saveReturnMode = 'title';
+
 function saveMeta() {
-  localStorage.setItem('neon_tokens', String(tokens));
-  localStorage.setItem('neon_meta', JSON.stringify(metaLevels));
-  localStorage.setItem('neon_achs', JSON.stringify([...unlockedAchs]));
+  try {
+    localStorage.setItem('neon_tokens', String(tokens));
+    localStorage.setItem('neon_meta', JSON.stringify(metaLevels));
+    localStorage.setItem('neon_achs', JSON.stringify([...unlockedAchs]));
+    localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
+    localStorage.setItem('neon_best', String(best));
+    localStorage.setItem('neon_hero', selectedHero);
+    localStorage.setItem('neon_mode', selectedMode);
+    localStorage.setItem('neon_diff', selectedDifficulty);
+  } catch (_) {}
 }
 function updateTokenBadges() {
   const b = $('tokenBadge'); if (b) b.textContent = tokens;
@@ -652,6 +710,7 @@ function renderRoster() {
   `;
   renderModes();
   updateTokenBadges();
+  renderResumeBar();
 }
 
 function renderModes() {
@@ -843,7 +902,15 @@ updateVolUI();
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
 bindTap($('volPauseBtn'), () => toggleMute());
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!coopMode || coopMode === 'bot' || coopMode === 'local2p')) togglePause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    autoSaveAll('hidden');
+    if (mode === 'play' && (!coopMode || coopMode === 'bot' || coopMode === 'squad4' || coopMode === 'local2p')) togglePause();
+  }
+});
+window.addEventListener('pagehide', () => autoSaveAll('pagehide'));
+window.addEventListener('beforeunload', () => autoSaveAll('beforeunload'));
+window.addEventListener('blur', () => { if (canAutoSaveRun()) autoSaveAll('blur'); });
 
 function readInput() {
   let mx = (coopMode === 'local2p'
@@ -898,7 +965,7 @@ function localPlayer() {
   return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 
 function showComm(text, hidOverride) {
   const hero = HEROES[hidOverride || localPlayer().heroId || game.state.heroId];
@@ -931,8 +998,11 @@ function launchGame(opts) {
     seed: opts.seed,
     heroId: myHero, gameMode: gMode, difficulty: gDiff, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
-    coop: opts.coop || null,
+    coop: opts.coop || null, saveData: opts.saveData || null,
   });
+  if (opts.saveData) {
+    for (const pl of game.state.players) if (!pl.downed) pl.iframes = Math.max(pl.iframes, 1.2);
+  }
   const lp = localPlayer();
   applyTheme(lp.heroId || myHero);
   viewZoom = lp.fovMult || 1;
@@ -948,7 +1018,14 @@ function launchGame(opts) {
   $('hud').classList.add('show');
   topBtnsEl.classList.add('show');
   show(null);
-  showComm(HERO_LORE[lp.heroId].comms.start, lp.heroId);
+  if (opts.saveData) {
+    syncOverlay();
+    toast('💾 已恢复战局进度！');
+    showComm(HERO_LORE[lp.heroId].comms.start, lp.heroId);
+  } else {
+    autoSaveAll('launch');
+    showComm(HERO_LORE[lp.heroId].comms.start, lp.heroId);
+  }
 }
 function SLabelName(lp) {
   const h = HEROES[lp.heroId];
@@ -980,10 +1057,20 @@ function backToTitle() {
 
 function togglePause() {
   if (coopMode === 'host' || coopMode === 'guest') {
-    if (mode === 'play') { toast('联机中无法冻结时间，可按 [M] 或 🔊 调音'); return; }
+    if (mode === 'play') {
+      autoSaveAll('pause');
+      toast('联机中无法冻结时间，已自动同步存档进度');
+      return;
+    }
   }
-  if (mode === 'play') { mode = 'pause'; touch = null; show('pause'); }
-  else if (mode === 'pause') { mode = 'play'; show(game.state.phase === 'levelup' ? 'levelup' : null); }
+  if (mode === 'play') {
+    autoSaveAll('pause');
+    mode = 'pause'; touch = null;
+    updatePauseSaveTag();
+    show('pause');
+  } else if (mode === 'pause') {
+    mode = 'play'; show(game.state.phase === 'levelup' ? 'levelup' : null);
+  }
 }
 
 function pick(i) {
@@ -997,11 +1084,12 @@ function pick(i) {
       syncCoopCards();
     } else if (game.chooseFor(localPlayerIdx(), i)) {
       handleEvents(); syncCoopCards();
+      autoSaveAll('pick');
     }
     return;
   }
   if (performance.now() - levelShownAt < 450) return;
-  if (game.choose(i)) { handleEvents(); syncOverlay(); }
+  if (game.choose(i)) { handleEvents(); syncOverlay(); autoSaveAll('pick'); }
 }
 
 function doReroll() {
@@ -1300,11 +1388,241 @@ bindTap($('againBtn'), () => {
   else startGame();
 });
 bindTap($('resumeBtn'), togglePause);
-bindTap($('quitBtn'), backToTitle);
+bindTap($('quitBtn'), () => { autoSaveAll('quit'); backToTitle(); toast('💾 战局已自动保存，可随时继续！'); });
 bindTap($('backTitleBtn'), backToTitle);
 bindTap($('rerollBtn'), doReroll);
 bindTap($('pureCgBtn'), () => $('over').classList.add('clean'));
 bindTap($('pureCgRestore'), () => $('over').classList.remove('clean'));
+
+/* ================= 退出自动保存 + 存档槽位 + 跨设备备份 ================= */
+function canAutoSaveRun() {
+  return (mode === 'play' || mode === 'pause') && game && game.state && game.state.phase !== 'dead' && coopMode !== 'guest' && typeof game.exportSave === 'function';
+}
+function fmtRunSummary(sum, savedAt) {
+  if (!sum || !sum.heroId) return '空存档';
+  const h = HEROES[sum.heroId] || HEROES.gemini;
+  const gm = (GAME_MODES[sum.gameMode] || GAME_MODES.normal).name;
+  const df = (DIFFICULTIES[sum.difficulty] || DIFFICULTIES.standard).name;
+  const mm = Math.floor((sum.time || 0) / 60), ss = Math.floor((sum.time || 0) % 60);
+  const tStr = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  const team = (sum.players || 1) > 1 ? ` · ${sum.players}人小队` : '';
+  const dtStr = savedAt ? new Date(savedAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return `${h.shortName} LV.${sum.level || 1} · ${tStr} · 击杀${sum.kills || 0} (${gm}/${df}${team})${dtStr ? ' · ' + dtStr : ''}`;
+}
+function buildRunSavePayload() {
+  const run = game.exportSave();
+  let savedCoopMode = coopMode;
+  if (savedCoopMode === 'host') savedCoopMode = run.players.length > 2 ? 'squad4' : 'bot';
+  if (run.coop && Array.isArray(run.players)) {
+    for (let i = 1; i < run.players.length; i++) run.players[i].bot = savedCoopMode !== 'local2p';
+  }
+  return {
+    v: 1, savedAt: Date.now(), coopMode: savedCoopMode,
+    localSquadHeroes: localSquadHeroes.slice(0, 3),
+    summary: {
+      heroId: run.heroId, level: run.level, time: run.time, kills: run.kills,
+      score: Math.round(run.score), gameMode: run.gameMode, difficulty: run.difficulty,
+      players: run.players.length,
+    },
+    run,
+  };
+}
+function readAutoSaveRun() {
+  try {
+    const raw = localStorage.getItem(RUN_SAVE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d && d.run && d.summary ? d : null;
+  } catch { return null; }
+}
+function clearAutoSaveRun() {
+  try { localStorage.removeItem(RUN_SAVE_KEY); } catch (_) {}
+  renderResumeBar();
+}
+function autoSaveAll(reason) {
+  saveMeta();
+  if (!canAutoSaveRun()) return false;
+  try {
+    localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(buildRunSavePayload()));
+    lastAutoSaveAt = performance.now();
+    if (reason === 'pause') updatePauseSaveTag();
+    return true;
+  } catch (_) { return false; }
+}
+function updatePauseSaveTag() {
+  const el = $('pauseSaveTag');
+  if (!el) return;
+  const now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  el.textContent = `✓ 已自动保存至本地浏览器 (${now} · 关闭网页/返回整备均可续战)`;
+}
+function renderResumeBar() {
+  const bar = $('resumeBar'), btn = $('continueBtn');
+  if (!bar || !btn) return;
+  const p = readAutoSaveRun();
+  if (!p) { bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  btn.textContent = `▶ 继续作战 · ${fmtRunSummary(p.summary)}`;
+}
+function resumeSavedRun(payload) {
+  const p = payload || readAutoSaveRun();
+  if (!p || !p.run) { toast('没有可恢复的战局存档'); return; }
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = p.coopMode || (p.run.coop ? (p.run.players.length > 2 ? 'squad4' : 'bot') : null);
+  if (Array.isArray(p.localSquadHeroes) && p.localSquadHeroes.length >= 3) localSquadHeroes = p.localSquadHeroes.slice(0, 3);
+  selectedHero = HEROES[p.run.heroId] ? p.run.heroId : selectedHero;
+  selectedMode = GAME_MODES[p.run.gameMode] ? p.run.gameMode : selectedMode;
+  selectedDifficulty = DIFFICULTIES[p.run.difficulty] ? p.run.difficulty : selectedDifficulty;
+  saveMeta();
+  launchGame({ saveData: p.run });
+}
+function readSaveSlots() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[null,null,null]');
+    return [0, 1, 2].map(i => (Array.isArray(arr) && arr[i] ? arr[i] : null));
+  } catch { return [null, null, null]; }
+}
+function writeSaveSlots(slots) {
+  try { localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); } catch (_) {}
+}
+function renderSaveModal() {
+  const autoP = readAutoSaveRun();
+  $('autoSaveMeta').textContent = autoP ? fmtRunSummary(autoP.summary, autoP.savedAt) : '当前暂无未完成的战局断点（游玩时每 5 秒及退出/暂停自动保存）';
+  $('autoResumeBtn').disabled = !autoP;
+  $('autoClearBtn').disabled = !autoP;
+  $('saveProfileMeta').textContent = `全局档案：⚡ ${tokens} Token · 最高分 ${best} · 成就 ${unlockedAchs.size}/${ACHIEVEMENTS.length} · CG ${unlockedCGs.size}/${HERO_ORDER.length}`;
+
+  const canSaveCur = canAutoSaveRun();
+  const slots = readSaveSlots();
+  $('saveSlotsGrid').innerHTML = slots.map((s, idx) => `
+    <div class="save-slot-card ${s ? 'filled' : ''}">
+      <div class="save-slot-head"><span>存档槽 ${idx + 1}</span><span style="font-size:10px;opacity:.75;">${s ? '已保存' : '空槽位'}</span></div>
+      <div class="save-slot-meta">${s ? fmtRunSummary(s.summary, s.savedAt) : '点击「存入当前」将进行中的战局备份至此槽位'}</div>
+      <div class="save-slot-acts">
+        <button type="button" class="cyber-btn ghost" data-sact="save" data-idx="${idx}" ${canSaveCur ? '' : 'disabled'}>存入</button>
+        <button type="button" class="cyber-btn primary" data-sact="load" data-idx="${idx}" ${s ? '' : 'disabled'}>读取</button>
+        <button type="button" class="cyber-btn ghost" data-sact="del" data-idx="${idx}" ${s ? '' : 'disabled'}>删除</button>
+      </div>
+    </div>
+  `).join('');
+  $('saveSlotsGrid').querySelectorAll('button[data-sact]').forEach(btn => {
+    bindTap(btn, () => {
+      const act = btn.dataset.sact, idx = +btn.dataset.idx;
+      const curSlots = readSaveSlots();
+      if (act === 'save') {
+        if (!canAutoSaveRun()) { toast('请先进入作战后再存入战局'); return; }
+        curSlots[idx] = buildRunSavePayload();
+        writeSaveSlots(curSlots);
+        renderSaveModal();
+        toast(`💾 已存入存档槽 ${idx + 1}`);
+      } else if (act === 'load') {
+        if (curSlots[idx]) resumeSavedRun(curSlots[idx]);
+      } else if (act === 'del') {
+        curSlots[idx] = null;
+        writeSaveSlots(curSlots);
+        renderSaveModal();
+        toast(`🗑 已清空存档槽 ${idx + 1}`);
+      }
+    });
+  });
+}
+function openSaveModal(fromMode) {
+  saveReturnMode = fromMode || (mode === 'pause' ? 'pause' : 'title');
+  autoSaveAll('modal');
+  renderSaveModal();
+  show('saveModal');
+}
+function encodeBackupCode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return 'NEONSAVE1:' + btoa(bin);
+}
+function decodeBackupCode(raw) {
+  const s = String(raw || '').trim();
+  if (!s) throw new Error('empty');
+  if (s.startsWith('NEONSAVE1:')) {
+    const bin = atob(s.slice(10));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  return JSON.parse(s);
+}
+function buildBackupBundle() {
+  return {
+    v: 1, exportedAt: Date.now(),
+    profile: {
+      tokens, best, metaLevels, unlockedAchs: [...unlockedAchs], unlockedCGs: [...unlockedCGs],
+      selectedHero, selectedMode, selectedDifficulty, lowFx, volLevel: AudioSys.volLevel,
+    },
+    autoRun: readAutoSaveRun(),
+    slots: readSaveSlots(),
+  };
+}
+function applyBackupBundle(bundle) {
+  if (!bundle || typeof bundle !== 'object' || (!bundle.profile && !bundle.run)) throw new Error('bad_format');
+  if (bundle.run) {
+    localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(bundle));
+    renderSaveModal(); renderResumeBar();
+    toast('✔ 已导入单局战局存档，可立即续战！');
+    return;
+  }
+  const pf = bundle.profile || {};
+  if (pf.tokens != null) tokens = Math.max(0, pf.tokens | 0);
+  if (pf.best != null) { best = Math.max(best, pf.best | 0); $('bestT').textContent = best; }
+  if (pf.metaLevels) metaLevels = Object.assign({}, pf.metaLevels);
+  if (Array.isArray(pf.unlockedAchs)) unlockedAchs = new Set(pf.unlockedAchs);
+  if (Array.isArray(pf.unlockedCGs)) unlockedCGs = new Set(pf.unlockedCGs);
+  if (pf.selectedHero && HEROES[pf.selectedHero]) selectedHero = pf.selectedHero;
+  if (pf.selectedMode && GAME_MODES[pf.selectedMode]) selectedMode = pf.selectedMode;
+  if (pf.selectedDifficulty && DIFFICULTIES[pf.selectedDifficulty]) selectedDifficulty = pf.selectedDifficulty;
+  saveMeta();
+  if (bundle.autoRun && bundle.autoRun.run) localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(bundle.autoRun));
+  if (Array.isArray(bundle.slots)) writeSaveSlots(bundle.slots.slice(0, 3));
+  updateTokenBadges();
+  if (mode === 'title') renderRoster();
+  renderSaveModal();
+  toast('✔ 完整存档导入成功！');
+}
+
+bindTap($('continueBtn'), () => resumeSavedRun());
+bindTap($('discardRunBtn'), () => { clearAutoSaveRun(); toast('🗑 已清除未完成战局断点'); });
+bindTap($('saveBtn'), () => openSaveModal('title'));
+bindTap($('pauseSaveBtn'), () => openSaveModal('pause'));
+bindTap($('closeSaveBtn'), () => show(saveReturnMode === 'pause' ? 'pause' : 'title'));
+bindTap($('autoResumeBtn'), () => resumeSavedRun());
+bindTap($('autoClearBtn'), () => { clearAutoSaveRun(); renderSaveModal(); toast('🗑 已清除断点存档'); });
+bindTap($('copySaveCodeBtn'), () => {
+  const code = encodeBackupCode(buildBackupBundle());
+  $('saveCodeInput').value = code;
+  navigator.clipboard && navigator.clipboard.writeText(code).catch(() => {});
+  toast('📋 已生成并复制完整存档码');
+});
+bindTap($('downloadSaveBtn'), () => {
+  const blob = new Blob([JSON.stringify(buildBackupBundle(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `neon-survivor-save-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('⬇ 已导出 .json 存档文件');
+});
+bindTap($('importSaveCodeBtn'), () => {
+  try { applyBackupBundle(decodeBackupCode($('saveCodeInput').value)); }
+  catch (_) { toast('⚠ 存档码无效或已损坏'); }
+});
+bindTap($('importFileBtn'), () => $('saveFileInput').click());
+$('saveFileInput').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try { applyBackupBundle(decodeBackupCode(r.result)); }
+    catch (_) { toast('⚠ JSON 存档文件格式无效'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
 
 function updateFxBtn() {
   $('fxToggleBtn').textContent = lowFx ? '⚡ 特效：流畅省电' : '✨ 特效：高画质';
@@ -1542,7 +1860,7 @@ function gameOver() {
   const lp = localPlayer();
   const hid = lp.heroId || S.heroId, hero = HEROES[hid], lore = HERO_LORE[hid];
   unlockedCGs.add(hid);
-  localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
+  clearAutoSaveRun();
 
   const score = Math.floor(S.score), isBest = score > best;
   if (isBest) { best = score; localStorage.setItem('neon_best', best); $('bestT').textContent = best; }
@@ -1623,7 +1941,7 @@ function handleEvents() {
     if (ev.type === 'boss') { banner(ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠', '#ff006e'); showComm(comms.boss); }
     if (ev.type === 'swarm') banner('虫 潮 来 袭', '#ffb703');
     if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉神秘空投');
-    if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; }
+    if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; autoSaveAll('boss'); }
     if (ev.type === 'downed') { banner(`⚠ ${ev.playerId}P 破防倒地 · 靠近救援!`, '#ff4d6d'); toast('站在倒地队友光圈内 2.5 秒即可将其拉起！'); }
     if (ev.type === 'revive') { banner(`✚ ${ev.playerId}P 救援复活!`, '#5dff9a'); AudioSys.sfx('chest'); }
     if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
@@ -1705,6 +2023,9 @@ function loop(now) {
       if (coopMode === 'host' && netSess && netSess.connected && (now - lastSnapAt >= 40 || pendingNetEvents.length)) {
         lastSnapAt = now;
         netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: pendingNetEvents.splice(0) });
+      }
+      if (mode === 'play' && canAutoSaveRun() && now - lastAutoSaveAt >= 5000) {
+        autoSaveAll('tick');
       }
     }
   }

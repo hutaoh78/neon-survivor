@@ -413,6 +413,38 @@ for (const heroId of Object.keys(HEROES)) {
   console.log(`v5_4p ok: players=${S4.players.length} fov=${S4.player.fovMult} claudeHeal=${preHp}->${Math.round(gAlly.hp)} abyssHp=${eAby.maxHp.toFixed(1)}`);
 }
 
+// 15. Lossless Mid-Run Save & Deterministic Restore (4P Squad + Active Entities + RNG)
+{
+  const gA = createGame({
+    seed: 2026, heroId: 'claude', gameMode: 'hyper', difficulty: 'hard',
+    coop: { allies: [{ heroId: 'gemini', bot: true }, { heroId: 'gpt', bot: true }, { heroId: 'deepseek', bot: true }] },
+  });
+  for (let i = 0; i < 180; i++) {
+    gA.update(DT, autopilot(gA.state));
+    for (let pi = 0; pi < 4; pi++) if (gA.state.players[pi].pendingChoices) autoChoose(gA, pi);
+  }
+  gA.state.novas.push({ x: gA.state.player.x, y: gA.state.player.y, r: 22, maxR: 150, dmg: 18, color: '#fb923c', ownerIdx: 0, hit: new Set([1, 2]) });
+  const saved = JSON.parse(JSON.stringify(gA.exportSave()));
+  const gB = createGame({ saveData: saved });
+  for (let i = 0; i < 180; i++) {
+    const inpA = autopilot(gA.state);
+    const inpB = autopilot(gB.state);
+    gA.update(DT, inpA);
+    gB.update(DT, inpB);
+    for (let pi = 0; pi < 4; pi++) {
+      if (gA.state.players[pi].pendingChoices) autoChoose(gA, pi);
+      if (gB.state.players[pi].pendingChoices) autoChoose(gB, pi);
+    }
+  }
+  const sa = gA.state, sb = gB.state;
+  if (Math.abs(sa.time - sb.time) > 1e-6 || sa.kills !== sb.kills || Math.abs(sa.score - sb.score) > 1e-6 || sa.level !== sb.level || Math.abs(sa.player.x - sb.player.x) > 1e-6 || sa.players.length !== sb.players.length) {
+    fail(`save/restore determinism mismatch: A(t=${sa.time},k=${sa.kills},lv=${sa.level},x=${sa.player.x}) vs B(t=${sb.time},k=${sb.kills},lv=${sb.level},x=${sb.player.x})`);
+  }
+  const errS = checkInvariants(sb, 'saveRestore');
+  if (errS) fail(errS);
+  console.log(`save_v6 ok: t=${sb.time.toFixed(1)}s lv=${sb.level} kills=${sb.kills} x=${sb.player.x.toFixed(2)}`);
+}
+
 if (failures.length) {
   console.error('FAILURES:', failures);
   process.exit(1);
