@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -61,8 +61,10 @@
   <div id="commBubble"></div>
 </div>
 
-<!-- 右上角独立控制按钮（多指触控优先响应，支持三档音量与暂停） -->
+<!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、音量与暂停） -->
 <div id="topBtns" class="hud-tr">
+  <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
+  <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
   <div id="btnMute" class="icon-pill" role="button" tabindex="0" title="音量切换 [M]">🔊</div>
   <div id="btnPause" class="icon-pill" role="button" tabindex="0" title="暂停 [P]">❚❚</div>
 </div>
@@ -127,9 +129,12 @@
       </div>
 
       <div class="title-foot">
-        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>终极技 · <kbd>1-3</kbd>选牌</span>
+        <span class="desk-only"><kbd>WASD</kbd>移动 · <kbd>空格</kbd>冲刺 · <kbd>E</kbd>/<kbd>右键</kbd>护盾 · <kbd>Q</kbd>终极技 · <kbd>T</kbd>聊天</span>
         <span class="touch-only">拖动任意位置移动 · 右下角控制冲刺、护盾与终极技</span>
-        <span>最高记录 <b id="bestT">0</b></span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="titleChatBtn" class="cyber-btn ghost" style="padding:3px 9px;font-size:11px;">💬 对话记录</button>
+          <span>最高记录 <b id="bestT">0</b></span>
+        </div>
       </div>
     </div>
   </div>
@@ -241,7 +246,11 @@
   <div class="coop-panel">
     <div class="coop-head">
       <h2>🌐 联机合作大厅 · CO-OP LINK</h2>
-      <button id="closeCoopBtn" class="cyber-btn ghost">返回</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" id="coopVoiceBtn" class="cyber-btn ghost" style="padding:6px 10px;font-size:12px;">🎙️ 实时语音: 关</button>
+        <button type="button" id="coopChatBtn" class="cyber-btn ghost" style="padding:6px 10px;font-size:12px;">💬 房间聊天</button>
+        <button id="closeCoopBtn" class="cyber-btn ghost">返回</button>
+      </div>
     </div>
 
     <div class="coop-tabs">
@@ -338,9 +347,35 @@
   <button id="lbClose" class="cyber-btn ghost">关闭</button>
 </div>
 
-<script src="peerjs.min.js?v=6"></script>
-<script src="net.js?v=6"></script>
-<script src="engine.js?v=6"></script>
+<!-- 战中浮窗聊天提示 & 历史记录抽屉 -->
+<div id="chatFeed"></div>
+<div id="chatPanel" aria-label="战术通讯与历史记录">
+  <div class="chat-head">
+    <div class="chat-title">💬 战术通讯 & 历史 <span id="chatCount" class="chat-count">0</span></div>
+    <div class="chat-head-acts">
+      <button type="button" id="chatVoiceBtn" class="chat-mini-btn" title="联机 P2P 实时语音">🎙️ 语音:关</button>
+      <button type="button" id="chatClearBtn" class="chat-mini-btn" title="清空历史记录">🗑 清空</button>
+      <button type="button" id="chatCloseBtn" class="chat-mini-btn" title="收起 [Esc]">✕</button>
+    </div>
+  </div>
+  <div id="chatHistory" class="chat-history"></div>
+  <div class="chat-quick">
+    <button type="button" class="chat-chip" data-qmsg="集合信标!">📍 集合信标!</button>
+    <button type="button" class="chat-chip" data-qmsg="我倒地了，快来拉我一把!">🆘 救我!</button>
+    <button type="button" class="chat-chip" data-qmsg="Q 大招已就绪，准备清场!">⚡ 大招就绪</button>
+    <button type="button" class="chat-chip" data-qmsg="注意躲避 Boss 激光!">⚠ 小心BOSS</button>
+    <button type="button" class="chat-chip" data-qmsg="配合得真好，稳住推进♪">✨ 干得漂亮</button>
+  </div>
+  <div class="chat-input-row">
+    <button type="button" id="chatRecBtn" class="chat-rec-btn" title="点击录制语音条发送（最长 7 秒）">🎤</button>
+    <input id="chatInput" type="text" maxlength="180" placeholder="输入消息后按 Enter 发送（和AI娘/队友聊天）">
+    <button type="button" id="chatSendBtn" class="cyber-btn primary">发送</button>
+  </div>
+</div>
+
+<script src="peerjs.min.js?v=7"></script>
+<script src="net.js?v=7"></script>
+<script src="engine.js?v=7"></script>
 <script>
 (() => {
 'use strict';
@@ -761,6 +796,14 @@ const keys = {};
 let dashReq = false, shieldReq = false, ultReq = false, touch = null;
 let dashReq2 = false, shieldReq2 = false, ultReq2 = false;
 addEventListener('keydown', e => {
+  const tg = e.target;
+  if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) {
+    if (tg.id === 'chatInput') {
+      if (e.code === 'Enter') { e.preventDefault(); sendChatInput(); }
+      else if (e.code === 'Escape') { e.preventDefault(); toggleChat(false); }
+    }
+    return;
+  }
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'ShiftLeft') { dashReq = true; if (mode === 'play') e.preventDefault(); }
   if (e.code === 'KeyE') shieldReq = true;
@@ -771,6 +814,9 @@ addEventListener('keydown', e => {
     if (e.code === 'Enter') { ultReq2 = true; e.preventDefault(); }
   }
   if (e.code === 'Enter' && mode === 'title') startGame();
+  if (e.code === 'KeyT' && mode === 'play') { e.preventDefault(); toggleChat(true); return; }
+  if (e.code === 'Enter' && mode === 'play' && coopMode !== 'local2p') { e.preventDefault(); toggleChat(true); return; }
+  if (e.code === 'KeyV' && (mode === 'play' || coopMode === 'host' || coopMode === 'guest')) { toggleLiveVoice(); }
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
@@ -786,7 +832,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), topBtnsEl = $('topBtns');
+const btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -814,7 +860,21 @@ window.addEventListener('touchstart', e => {
   let intercepted = false;
   for (const t of e.changedTouches) {
     const x = t.clientX, y = t.clientY;
+    if (chatOpen && hitTestEl($('chatPanel'), x, y, 2)) {
+      consumedTouches.add(t.identifier);
+      return;
+    }
     if (topBtnsEl.classList.contains('show')) {
+      if (hitTestEl(btnMicEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('mic', btnMicEl, () => toggleLiveVoice(), true);
+        intercepted = true; continue;
+      }
+      if (hitTestEl(btnChatEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('chat', btnChatEl, () => toggleChat(), true);
+        intercepted = true; continue;
+      }
       if (hitTestEl(btnPauseEl, x, y, 10)) {
         consumedTouches.add(t.identifier);
         fireBtnOnce('pause', btnPauseEl, togglePause, true);
@@ -901,6 +961,8 @@ AudioSys.applyVol();
 updateVolUI();
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
+bindInstantTap(btnChatEl, () => toggleChat());
+bindInstantTap(btnMicEl, () => toggleLiveVoice());
 bindTap($('volPauseBtn'), () => toggleMute());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -1026,6 +1088,7 @@ function launchGame(opts) {
     autoSaveAll('launch');
     showComm(HERO_LORE[lp.heroId].comms.start, lp.heroId);
   }
+  updateVoiceUI();
 }
 function SLabelName(lp) {
   const h = HEROES[lp.heroId];
@@ -1041,7 +1104,8 @@ function startGame() {
 function backToTitle() {
   running = false; mode = 'title';
   if (netSess) { netSess.close(); netSess = null; }
-  coopMode = null; netPingMs = 0; guestPlayerIdx = 1;
+  coopMode = null; netPingMs = 0; guestPlayerIdx = 1; voiceStates = {};
+  updateVoiceUI();
   $('hud').classList.remove('show', 'has-ally');
   $('allyHudList').classList.remove('show');
   $('allyHudList').innerHTML = '';
@@ -1179,11 +1243,13 @@ function syncHostLobbyInfo() {
       const h = HEROES[st.heroId] || HEROES.gpt;
       const on = st.connected || st.aiFill;
       if (on) activeCount++;
+      const vs = voiceStates[s] || {};
+      const vTag = st.connected && vs.on ? (vs.speaking ? ' 🔊' : ' 🎙') : '';
       return `
-        <div class="squad-slot ${st.connected ? 'online' : ''}" data-hslot="${s}">
+        <div class="squad-slot ${st.connected ? 'online' : ''} ${vs.speaking ? 'speaking' : ''}" data-hslot="${s}">
           <img src="assets/avatar_${h.id}.webp" alt="" data-act="hero">
           <div class="sq-info">
-            <span class="sq-name" data-act="hero">${s + 1}P · ${h.shortName}</span>
+            <span class="sq-name" data-act="hero">${s + 1}P · ${h.shortName}${vTag}</span>
             <span class="sq-tag" data-act="toggle">${st.connected ? `🌐 在线${st.ping ? ' ' + st.ping + 'ms' : ''}` : (st.aiFill ? '🤖 AI 补位 (点取消)' : '+ 空位 (点设 AI)')}</span>
           </div>
         </div>
@@ -1224,18 +1290,22 @@ function startHostRoom() {
     onPing: (ms, slot) => {
       if (hostSlots[slot]) { hostSlots[slot].ping = ms; syncHostLobbyInfo(); }
     },
+    onVoiceState: states => { voiceStates = states || {}; updateVoiceUI(); syncHostLobbyInfo(); },
+    onVoiceError: () => { toast('未检测到可用麦克风或权限未授予'); updateVoiceUI(); },
     onPeerJoin: (slot, via) => {
       if (hostSlots[slot]) {
         hostSlots[slot].connected = true;
         hostSlots[slot].aiFill = false;
       }
       $('hostStatus').textContent = `${slot + 1}P 已连入 (${via === 'rtc' ? 'P2P直连' : '同机多标签'}) · 最多支持 4 人`;
+      pushSysChat(`${slot + 1}P 已加入联机房间 (${via === 'rtc' ? 'P2P' : '同浏览器'})`);
       syncHostLobbyInfo();
       netSess.send({ type: 'welcome', slot, p1Hero: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty }, slot);
       broadcastLobbyState();
     },
     onPeerLeave: slot => {
       if (hostSlots[slot]) { hostSlots[slot].connected = false; hostSlots[slot].ping = 0; }
+      pushSysChat(`${slot + 1}P 已离开联机房间`);
       if (mode === 'play' && coopMode === 'host') {
         const pIdx = slotToPlayerIdx[slot];
         if (pIdx != null && game.state.players[pIdx]) {
@@ -1249,6 +1319,11 @@ function startHostRoom() {
       }
     },
     onMessage: (msg, fromSlot) => {
+      if (msg.type === 'chat' && msg.msg) {
+        pushChatMessage(msg.msg, true);
+        if (netSess) netSess.send({ type: 'chat', msg: msg.msg });
+        return;
+      }
       if (msg.type === 'guestHero' && HEROES[msg.heroId] && hostSlots[fromSlot]) {
         hostSlots[fromSlot].heroId = msg.heroId;
         syncHostLobbyInfo();
@@ -1283,13 +1358,19 @@ function joinRoomByCode(rawCode) {
     role: 'guest', code,
     onStatus: s => { $('joinStatus').textContent = s; },
     onPing: ms => { netPingMs = ms; },
+    onVoiceState: states => { voiceStates = states || {}; updateVoiceUI(); },
+    onVoiceError: () => { toast('未检测到可用麦克风或权限未授予'); updateVoiceUI(); },
     onOpen: (via, slot) => {
       if (slot) guestSlot = slot;
       $('joinStatus').textContent = `已作为 ${guestSlot + 1}P 接入房间 ${code} (${via === 'rtc' ? 'P2P直连' : '同浏览器'})，等待房主开战...`;
       netSess.send({ type: 'guestHero', heroId: coopAllyHero });
+      pushSysChat(`已连接至房间 ${code}（你的席位：${guestSlot + 1}P）`);
+      updateVoiceUI();
     },
     onMessage: msg => {
-      if (msg.type === 'welcome') {
+      if (msg.type === 'chat' && msg.msg) {
+        pushChatMessage(msg.msg, true);
+      } else if (msg.type === 'welcome') {
         guestSlot = msg.slot || guestSlot;
         $('joinStatus').textContent = `已分配为 ${guestSlot + 1}P（房主：${HEROES[msg.p1Hero]?.shortName || 'Gemini娘'}），等待开战...`;
       } else if (msg.type === 'lobbyState') {
@@ -1623,6 +1704,302 @@ $('saveFileInput').addEventListener('change', e => {
   r.readAsText(f);
   e.target.value = '';
 });
+
+/* ================= 对话聊天 + 历史记录 + 实时语音 & 语音条 ================= */
+const CHAT_KEY = 'neon_chat_history_v1';
+let chatOpen = false, unreadChat = 0;
+let voiceStates = {};
+let chatLog = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+    return Array.isArray(arr) ? arr.slice(-200) : [];
+  } catch { return []; }
+})();
+const seenChatIds = new Set(chatLog.map(m => m && m.id).filter(Boolean));
+const voiceClips = new Map();
+let chatFeedItems = [];
+let clipRecorder = null, clipRecTimer = null, clipRecActive = false, activeAudioEl = null;
+
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function persistChatLog() {
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatLog.slice(-200))); } catch (_) {}
+}
+function updateChatBadge() {
+  const b = $('chatBadge');
+  if (b) {
+    b.textContent = unreadChat > 99 ? '99+' : String(unreadChat);
+    b.classList.toggle('show', unreadChat > 0 && !chatOpen);
+  }
+  if ($('chatCount')) $('chatCount').textContent = String(chatLog.length);
+}
+function updateVoiceUI() {
+  const hasNet = !!(netSess && (coopMode === 'host' || coopMode === 'guest'));
+  const on = !!(hasNet && netSess.voiceOn);
+  const mySlot = coopMode === 'guest' ? guestSlot : 0;
+  const sp = !!(on && voiceStates[mySlot] && voiceStates[mySlot].speaking);
+  if (btnMicEl) {
+    btnMicEl.style.display = hasNet ? 'flex' : 'none';
+    btnMicEl.textContent = on ? (sp ? '🔊' : '🎙️') : '🎙️';
+    btnMicEl.classList.toggle('mic-on', on);
+    btnMicEl.classList.toggle('speaking', sp);
+  }
+  if ($('coopVoiceBtn')) {
+    $('coopVoiceBtn').textContent = on ? '🎙️ 实时语音: 开' : '🎙️ 实时语音: 关';
+    $('coopVoiceBtn').classList.toggle('primary', on);
+    $('coopVoiceBtn').classList.toggle('ghost', !on);
+  }
+  if ($('chatVoiceBtn')) {
+    $('chatVoiceBtn').textContent = on ? '🎙️ 连麦中' : '🎙️ 语音:关';
+    $('chatVoiceBtn').classList.toggle('on', on);
+  }
+}
+async function toggleLiveVoice() {
+  if (!netSess || (coopMode !== 'host' && coopMode !== 'guest')) {
+    toast('请先加入或创建联机房间再开启实时语音（单人可点🎤录语音条）');
+    return;
+  }
+  const next = !netSess.voiceOn;
+  const ok = await netSess.setVoice(next);
+  updateVoiceUI();
+  if (next && ok) {
+    toast('🎙️ 实时语音连麦已开启（支持边打边聊）');
+    pushSysChat('已开启 P2P 实时语音麦克风');
+  } else if (!next) {
+    toast('🎙️ 实时语音已关闭');
+  }
+}
+function renderChatHistory(scrollToBottom) {
+  const box = $('chatHistory');
+  if (!box) return;
+  const nearBottom = scrollToBottom || (box.scrollHeight - box.scrollTop - box.clientHeight < 52);
+  if (!chatLog.length) {
+    box.innerHTML = '<div class="chat-empty">暂无对话记录<br>按 <kbd>T</kbd> / <kbd>Enter</kbd> 或点左下输入框随时发消息<br>支持和队友、AI 娘实时文字互动及语音聊天</div>';
+  } else {
+    box.innerHTML = chatLog.map(m => {
+      const ts = new Date(m.ts || Date.now()).toLocaleTimeString('zh-CN', { hour12: false });
+      if (m.sys) {
+        return `<div class="chat-msg sys"><div class="chat-body"><div class="chat-meta"><span class="chat-sender">◈ 系统通讯</span><span class="chat-ts">${ts}</span></div><div class="chat-txt">${escHtml(m.text)}</div></div></div>`;
+      }
+      const h = HEROES[m.heroId] || HEROES.gemini;
+      const clipOk = m.clipId && voiceClips.has(m.clipId);
+      const body = m.clipId
+        ? `<button type="button" class="voice-clip-btn" data-clip="${escHtml(m.clipId)}" ${clipOk ? '' : 'disabled'}>${clipOk ? `▶ 语音 ${m.dur || '1.0'}s` : `🎤 [历史语音 ${m.dur || '1.0'}s · 仅本局可播]`}</button>`
+        : `<div class="chat-txt">${escHtml(m.text)}</div>`;
+      return `
+        <div class="chat-msg ${m.self ? 'self' : ''}">
+          <img class="chat-av" src="assets/avatar_${h.id}.webp" alt="" style="border-color:${h.color}">
+          <div class="chat-body">
+            <div class="chat-meta"><span class="chat-sender" style="color:${h.color}">${escHtml(m.sender)}</span><span class="chat-ts">${ts}</span></div>
+            ${body}
+          </div>
+        </div>
+      `;
+    }).join('');
+    box.querySelectorAll('.voice-clip-btn[data-clip]').forEach(btn => {
+      bindTap(btn, () => playVoiceClip(btn.dataset.clip, btn));
+    });
+  }
+  updateChatBadge();
+  if (nearBottom) box.scrollTop = box.scrollHeight;
+}
+function renderChatFeed() {
+  const el = $('chatFeed');
+  if (!el) return;
+  if (chatOpen || mode !== 'play' || !chatFeedItems.length) { el.innerHTML = ''; return; }
+  el.innerHTML = chatFeedItems.map(m => {
+    const h = HEROES[m.heroId] || HEROES.gemini;
+    const txt = m.clipId ? `[🎤 语音 ${m.dur || '1.0'}s]` : m.text;
+    return `<div class="chat-feed-item" style="border-left-color:${h.color}"><b style="color:${h.color}">${escHtml(m.sender)}:</b>${escHtml(txt)}</div>`;
+  }).join('');
+}
+function toggleChat(force) {
+  chatOpen = typeof force === 'boolean' ? force : !chatOpen;
+  $('chatPanel').classList.toggle('open', chatOpen);
+  if (chatOpen) {
+    unreadChat = 0;
+    for (const k in keys) keys[k] = false;
+    touch = null;
+    renderChatHistory(true);
+    setTimeout(() => { $('chatInput') && $('chatInput').focus(); }, 20);
+  } else {
+    $('chatInput') && $('chatInput').blur();
+  }
+  updateChatBadge();
+  renderChatFeed();
+}
+function clearChatHistory() {
+  chatLog.length = 0;
+  seenChatIds.clear();
+  chatFeedItems.length = 0;
+  persistChatLog();
+  renderChatHistory(true);
+  renderChatFeed();
+  toast('🗑 已清空历史对话记录');
+}
+function pushSysChat(text) {
+  const msg = { id: 'sys_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), sys: true, text, ts: Date.now() };
+  chatLog.push(msg);
+  if (chatLog.length > 200) chatLog.shift();
+  persistChatLog();
+  renderChatHistory(false);
+}
+function pushChatMessage(msg, fromNet) {
+  if (!msg || !msg.id || seenChatIds.has(msg.id)) return;
+  seenChatIds.add(msg.id);
+  if (msg.audio && msg.clipId && !voiceClips.has(msg.clipId)) voiceClips.set(msg.clipId, msg.audio);
+  const stored = Object.assign({}, msg);
+  delete stored.audio;
+  if (fromNet) stored.self = false;
+  chatLog.push(stored);
+  if (chatLog.length > 200) chatLog.shift();
+  persistChatLog();
+  if (!chatOpen && fromNet) unreadChat++;
+  if (!fromNet || chatOpen) renderChatHistory(true);
+  else renderChatHistory(false);
+
+  chatFeedItems.push({ heroId: msg.heroId, sender: msg.sender, text: msg.text, clipId: msg.clipId, dur: msg.dur, until: performance.now() + 4800 });
+  if (chatFeedItems.length > 3) chatFeedItems.shift();
+  renderChatFeed();
+
+  if (mode === 'play') {
+    const h = HEROES[msg.heroId] || HEROES.gemini;
+    if (msg.text) {
+      showComm(msg.text.slice(0, 42), h.id);
+      if (game && game.state && Array.isArray(game.state.texts)) {
+        const pl = game.state.players.find(p => p.id === msg.pid) || game.state.player;
+        if (pl && game.state.texts.length < 78) {
+          game.state.texts.push({ x: pl.x, y: pl.y - 36, txt: `💬 ${msg.text.slice(0, 14)}`, color: h.color, life: 2.2, max: 2.2, big: true });
+        }
+      }
+    }
+  }
+}
+function triggerAiReply(userText) {
+  const S = game && game.state;
+  const aiMate = S && S.coop ? S.players.find(p => p.bot) : null;
+  const responder = aiMate ? HEROES[aiMate.heroId] : HEROES[selectedHero];
+  if (!responder) return;
+  const rid = responder.id;
+  const t = String(userText || '').toLowerCase();
+  let reply = '';
+  if (/你好|\bhi\b|\bhello\b|在吗|早|贴贴/.test(t)) reply = (HERO_LORE[rid]?.quotes?.[0]) || '随时待命一起作战呀~';
+  else if (/救|倒地|拉/.test(t)) reply = '收到！我正在向你的方位靠拢，撑住！';
+  else if (/boss|首领|激光/.test(t)) reply = (HERO_LORE[rid]?.comms?.boss) || '检测到高能反应，注意走位避开红线！';
+  else if (/大招|\bult\b|\bq\b/.test(t)) reply = (HERO_LORE[rid]?.comms?.ult) || '终极协议充能中，准备联合清场！';
+  else if (/盾|护盾|\be\b/.test(t)) reply = '常驻护盾会持续缓慢回复，危机时按 E 展开棱镜护盾弹反弹幕！';
+  else if (/429|529|限流|额度|卡|累/.test(t)) reply = (HERO_LORE[rid]?.comms?.low) || '别慌，先稳住走位清怪回状态~';
+  else {
+    const qs = HERO_LORE[rid]?.quotes || ['收到战术指令，继续火力压制！'];
+    reply = qs[(Math.random() * qs.length) | 0].replace(/^[「]|[」]$/g, '');
+  }
+  const pid = aiMate ? aiMate.id : 1;
+  const sender = aiMate ? `${pid}P ${responder.shortName}(AI)` : `${responder.shortName}(AI)`;
+  setTimeout(() => {
+    pushChatMessage({
+      id: 'ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      heroId: rid, pid, sender, text: reply, ts: Date.now(), self: false,
+    }, true);
+  }, 650);
+}
+function sendChatInput(textOverride) {
+  const inp = $('chatInput');
+  const txt = String(textOverride != null ? textOverride : (inp ? inp.value : '')).trim();
+  if (!txt) return;
+  if (textOverride == null && inp) inp.value = '';
+  const lp = (mode === 'play' || mode === 'pause') ? localPlayer() : null;
+  const hid = (lp && lp.heroId) || selectedHero;
+  const h = HEROES[hid] || HEROES.gemini;
+  const pid = lp ? lp.id : 1;
+  const sender = (game && game.state && game.state.coop) ? `${pid}P ${h.shortName}` : h.shortName;
+  const msg = {
+    id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    heroId: hid, pid, sender, text: txt, ts: Date.now(), self: true,
+  };
+  pushChatMessage(msg, false);
+  if (netSess && (coopMode === 'host' || coopMode === 'guest')) {
+    netSess.send({ type: 'chat', msg });
+  }
+  if (!netSess || coopMode === 'bot' || coopMode === 'squad4') {
+    triggerAiReply(txt);
+  }
+}
+function playVoiceClip(clipId, btnEl) {
+  const src = voiceClips.get(clipId);
+  if (!src) { toast('该条历史语音仅在录制当次会话内可播放'); return; }
+  if (activeAudioEl) { try { activeAudioEl.pause(); } catch (_) {} activeAudioEl = null; }
+  const au = new Audio(src);
+  activeAudioEl = au;
+  if (btnEl) btnEl.classList.add('playing');
+  au.onended = () => { if (btnEl) btnEl.classList.remove('playing'); if (activeAudioEl === au) activeAudioEl = null; };
+  au.onerror = () => { if (btnEl) btnEl.classList.remove('playing'); toast('语音播放失败'); };
+  au.play().catch(() => { toast('请点击页面后再试播放语音'); });
+}
+async function toggleVoiceClipRec() {
+  const btn = $('chatRecBtn');
+  if (clipRecActive && clipRecorder) {
+    try { clipRecorder.stop(); } catch (_) {}
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    toast('当前浏览器或环境不支持录音（仍可直接打字聊天）');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    const startedAt = performance.now();
+    clipRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
+    clipRecActive = true;
+    if (btn) btn.classList.add('rec');
+    toast('🎤 正在录制语音（最长 7 秒，再次点击发送）');
+    clipRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+    clipRecorder.onstop = () => {
+      clearTimeout(clipRecTimer);
+      clipRecActive = false;
+      if (btn) btn.classList.remove('rec');
+      for (const tr of stream.getTracks()) try { tr.stop(); } catch (_) {}
+      const dur = Math.max(0.4, (performance.now() - startedAt) / 1000).toFixed(1);
+      const blob = new Blob(chunks, { type: clipRecorder.mimeType || 'audio/webm' });
+      const rd = new FileReader();
+      rd.onload = () => {
+        const dataUrl = rd.result;
+        if (!dataUrl || typeof dataUrl !== 'string') return;
+        const lp = (mode === 'play' || mode === 'pause') ? localPlayer() : null;
+        const hid = (lp && lp.heroId) || selectedHero;
+        const h = HEROES[hid] || HEROES.gemini;
+        const pid = lp ? lp.id : 1;
+        const sender = (game && game.state && game.state.coop) ? `${pid}P ${h.shortName}` : h.shortName;
+        const clipId = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const msg = { id: clipId, clipId, dur, audio: dataUrl, heroId: hid, pid, sender, text: '', ts: Date.now(), self: true };
+        pushChatMessage(msg, false);
+        if (netSess && (coopMode === 'host' || coopMode === 'guest')) netSess.send({ type: 'chat', msg });
+      };
+      rd.readAsDataURL(blob);
+    };
+    clipRecorder.start();
+    clipRecTimer = setTimeout(() => { if (clipRecActive && clipRecorder) clipRecorder.stop(); }, 7000);
+  } catch (_) {
+    clipRecActive = false;
+    if (btn) btn.classList.remove('rec');
+    toast('无法访问麦克风，未发送语音（打字聊天正常可用）');
+  }
+}
+
+$('chatInput').addEventListener('focus', () => { for (const k in keys) keys[k] = false; touch = null; });
+bindTap($('titleChatBtn'), () => toggleChat(true));
+bindTap($('coopChatBtn'), () => toggleChat(true));
+bindTap($('coopVoiceBtn'), () => toggleLiveVoice());
+bindTap($('chatVoiceBtn'), () => toggleLiveVoice());
+bindTap($('chatCloseBtn'), () => toggleChat(false));
+bindTap($('chatClearBtn'), () => clearChatHistory());
+bindTap($('chatSendBtn'), () => sendChatInput());
+bindTap($('chatRecBtn'), () => toggleVoiceClipRec());
+document.querySelectorAll('.chat-chip[data-qmsg]').forEach(el => {
+  bindTap(el, () => sendChatInput(el.dataset.qmsg));
+});
+renderChatHistory(true);
 
 function updateFxBtn() {
   $('fxToggleBtn').textContent = lowFx ? '⚡ 特效：流畅省电' : '✨ 特效：高画质';
@@ -2103,12 +2480,14 @@ function updateAnimeHud(S, dt) {
     allyListEl.innerHTML = mates.map(m => {
       const mp = Math.max(0, Math.min(100, m.hp / m.maxHp * 100));
       const tag = m.bot ? ' AI' : '';
+      const vs = (!m.bot && netSess) ? (voiceStates[m.id - 1] || {}) : {};
+      const vTag = vs.on ? (vs.speaking ? ' 🔊' : ' 🎙') : '';
       const st = m.downed ? `⚠ 倒地 ${Math.round(m.reviveProgress / 2.5 * 100)}%` : `${Math.ceil(m.hp)}${m.shield > 0 ? '+' + Math.ceil(m.shield) : ''}`;
       return `
-        <div class="ally-item ${m.downed ? 'down' : ''}">
+        <div class="ally-item ${m.downed ? 'down' : ''} ${vs.speaking ? 'speaking' : ''}">
           <img src="assets/avatar_${m.heroId}${m.downed ? '_hurt' : ''}.webp" alt="">
           <div class="ally-meta">
-            <div class="ally-top"><span>${m.id}P · ${HEROES[m.heroId].shortName}${tag}</span><span>${st}</span></div>
+            <div class="ally-top"><span>${m.id}P · ${HEROES[m.heroId].shortName}${tag}${vTag}</span><span>${st}</span></div>
             <div class="ally-bar"><div class="ally-hp-fill" style="width:${mp.toFixed(1)}%"></div></div>
           </div>
         </div>
@@ -2131,6 +2510,13 @@ function updateAnimeHud(S, dt) {
   $('hudAvatarWrap').classList.toggle('fever', S.combo >= 50 || P.overdrive > 0);
 
   if (commTimer > 0) { commTimer -= dt; if (commTimer <= 0) $('commBubble').classList.remove('show'); }
+  if (chatFeedItems.length) {
+    const pNow = performance.now();
+    if (chatFeedItems[0].until <= pNow) {
+      chatFeedItems = chatFeedItems.filter(it => it.until > pNow);
+      renderChatFeed();
+    }
+  }
   lowCommCool = Math.max(0, lowCommCool - dt);
   if (hpPct < 30 && !P.downed && lowCommCool <= 0) { lowCommCool = 22; showComm(HERO_LORE[hid].comms.low, hid); }
 }
