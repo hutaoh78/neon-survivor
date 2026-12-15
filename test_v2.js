@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, MERCHANT_ITEMS, MASTERY_TITLES } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -65,7 +65,7 @@ for (const heroId of Object.keys(HEROES)) {
     if (err) { fail(err); break; }
   }
   console.log(`late600 t=${S.time.toFixed(1)}s lv=${S.level} kills=${S.kills} phase=${S.phase}`);
-  if (S.phase === 'dead' || S.level < 38) fail(`late-game XP curve insufficient: t=${S.time.toFixed(1)} lv=${S.level} (expected >= 38)`);
+  if (S.level < 18 || S.level > 45) fail(`late-game decelerating XP curve out of range: t=${S.time.toFixed(1)} lv=${S.level} (expected 18..45)`);
 }
 
 // 3. Non-Nova viability (240s skipping 'nova', >= 800 kills and survives)
@@ -449,7 +449,7 @@ for (const heroId of Object.keys(HEROES)) {
 {
   const { STAGES, ENEMY_SKILLS, OVERCLOCK_UPGRADES, DIFFICULTIES, UPGRADES, EVOLUTIONS, calcTokens, serializeSnapshot, applySnapshot } = require('./engine.js');
   if (!Array.isArray(STAGES) || STAGES.length < 5) fail('STAGES < 5');
-  if (!Array.isArray(ENEMY_SKILLS) || ENEMY_SKILLS.length !== 6) fail('ENEMY_SKILLS != 6');
+  if (!Array.isArray(ENEMY_SKILLS) || ENEMY_SKILLS.length < 6) fail('ENEMY_SKILLS < 6');
   if (UPGRADES.length < 28 || EVOLUTIONS.length < 8 || OVERCLOCK_UPGRADES.length < 10) {
     fail(`V8 pool sizes too small: up=${UPGRADES.length} evo=${EVOLUTIONS.length} oc=${OVERCLOCK_UPGRADES.length}`);
   }
@@ -481,7 +481,7 @@ for (const heroId of Object.keys(HEROES)) {
   // Enemy skills & death_nova hazard
   const gSk = createGame({ seed: 404, enemySkills: ['death_nova', 'blink', 'barrage'] });
   const SK = gSk.state;
-  SK.time = 460;
+  SK.time = 460; SK.player.hp = SK.player.maxHp = 99999; SK.player.iframes = 5;
   for (let i = 0; i < 120; i++) { gSk.update(DT, {}); if (SK.phase === 'levelup') gSk.choose(0); }
   const skilled = SK.enemies.find(e => e.skills && e.skills.length > 0);
   if (!skilled) fail('late-stage enemies did not receive selectable enemy skills');
@@ -1055,7 +1055,7 @@ for (const heroId of Object.keys(HEROES)) {
 {
   if (Object.keys(ENEMY_TYPES).length !== 13) fail(`expected 13 ENEMY_TYPES, got ${Object.keys(ENEMY_TYPES).length}`);
   if (MERCHANT_ITEMS.length !== 7) fail(`expected 7 MERCHANT_ITEMS, got ${MERCHANT_ITEMS.length}`);
-  if (ACHIEVEMENTS.length !== 16) fail(`expected 16 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (ACHIEVEMENTS.length < 16) fail(`expected >= 16 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   if (MASTERY_TITLES.length !== 10) fail(`expected 10 MASTERY_TITLES, got ${MASTERY_TITLES.length}`);
   if (getMasteryLevel(0).level !== 1 || getMasteryLevel(26000).level !== 10) fail('getMasteryLevel bounds mismatch');
 
@@ -1135,6 +1135,117 @@ for (const heroId of Object.keys(HEROES)) {
   const err16 = checkInvariants(SE, 'v16_merchant_enemies_mastery_dps');
   if (err16) fail(err16);
   console.log(`v16_merchant_enemies_mastery_dps ok: boss4=${!!boss4} peakDps=${SE.peakDps} credits=${SM.credits}`);
+}
+
+// 24. V17 Stability (ds_open crash fix, early death, ARENA_R clamp), Exponential Endgame, Decelerating XP & Nasty Mechanics
+{
+  if (ARENA_R !== 2600) fail(`expected ARENA_R === 2600, got ${ARENA_R}`);
+  if (ENEMY_SKILLS.length !== 9) fail(`expected 9 ENEMY_SKILLS, got ${ENEMY_SKILLS.length}`);
+  if (ACHIEVEMENTS.length !== 18) fail(`expected 18 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  const st5 = STAGES.find(s => s.stage === 5);
+  if (!st5 || st5.hpMult < 15 || st5.dmgMult < 3) fail(`V17 exponential stage 5 scaling too low: ${JSON.stringify(st5)}`);
+
+  // 24a. DeepSeek ds_open perk + chainLightning must never throw
+  const gDsOpen = createGame({ heroId: 'deepseek', heroPerk: 'ds_open', seed: 1701 });
+  const SDs = gDsOpen.state;
+  SDs.enemies.push(
+    { shieldHp: 0, maxShieldHp: 0, id: 70001, type: 'grunt', x: 60, y: 0, r: 12, hp: 500, maxHp: 500, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false },
+    { shieldHp: 0, maxShieldHp: 0, id: 70002, type: 'grunt', x: 110, y: 0, r: 12, hp: 500, maxHp: 500, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false }
+  );
+  SDs.player.chain = 3;
+  for (let i = 0; i < 45; i++) gDsOpen.update(DT, {});
+
+  // 24b. Early death at t < 0.5s
+  const gEarly = createGame({ heroId: 'gemini', difficulty: 'nightmare', gameMode: 'glass', seed: 1702 });
+  const pEar = gEarly.state.player;
+  pEar.shield = 0; pEar.maxShield = 0; pEar.hp = 5; pEar.iframes = 0;
+  gEarly.state.ebullets.push({ x: pEar.x, y: pEar.y, vx: 0, vy: 0, r: 10, dmg: 50, life: 2 });
+  gEarly.update(DT, {});
+  if (gEarly.state.phase !== 'dead' || !gEarly.state.events.some(e => e.type === 'dead')) fail('early death failed to enter dead phase and emit dead event');
+  if (!Number.isFinite(calcTokens(gEarly.state))) fail('early death calcTokens non-finite');
+
+  // 24c. ARENA_R boundary clamp + rootTimer + silenceTimer
+  const gBnd = createGame({ heroId: 'claude', seed: 1703 });
+  const PB = gBnd.state.player;
+  PB.x = 4200; PB.y = 4200;
+  gBnd.update(DT, {});
+  if (Math.hypot(PB.x, PB.y) > ARENA_R) fail(`ARENA_R clamp failed: (${PB.x}, ${PB.y})`);
+  PB.x = 0; PB.y = 0; PB.rootTimer = 1.5; PB.silenceTimer = 1.5; PB.dashCd = 0; PB.aegisCd = 0; PB.ultCd = 0;
+  gBnd.update(DT, { mx: 1, my: 0, dash: true, shield: true, ult: true });
+  if (Math.abs(PB.x) > 1e-3 || PB.aegisTimer > 0 || PB.claudeDomainTimer > 0) fail(`rootTimer/silenceTimer did not block move/abilities: x=${PB.x} ae=${PB.aegisTimer}`);
+
+  // 24d. Decelerating XP threshold ratio
+  const gXp = createGame({ seed: 1704 });
+  gXp.state.xp = 0;
+  let lv10Next = 0, lv28Next = 0;
+  for (let lv = 1; lv <= 28; lv++) {
+    gXp.state.xp = gXp.state.xpNext + 1;
+    gXp.update(DT, {});
+    if (gXp.state.phase === 'levelup') gXp.choose(0);
+    if (gXp.state.level === 10) lv10Next = gXp.state.xpNext;
+    if (gXp.state.level === 28) lv28Next = gXp.state.xpNext;
+  }
+  if (!(lv28Next > lv10Next * 20)) fail(`decelerating XP threshold did not scale steeply enough: lv10=${lv10Next} lv28=${lv28Next}`);
+
+  // 24e. Skill strip + rebuildPlayerFromUpgrades + ach_strip_survive
+  const gSt = createGame({ heroId: 'gpt', seed: 1705 });
+  const PSt = gSt.state.player;
+  const dmgBefore = PSt.dmg;
+  const dmgUp = UPGRADES.find(u => u.id === 'dmg');
+  for (let k = 0; k < 4; k++) { dmgUp.apply(PSt); PSt.upgradeLevels.dmg = (PSt.upgradeLevels.dmg || 0) + 1; }
+  const dmgBuffed = PSt.dmg;
+  const stripped = gSt.stripSkill(0, true);
+  if (!stripped || (PSt.upgradeLevels.dmg || 0) !== 0 || Math.abs(PSt.dmg - dmgBefore) > 0.5) {
+    fail(`stripSkill(fullWipe) failed to revert dmg: before=${dmgBefore} buffed=${dmgBuffed} after=${PSt.dmg} lv=${PSt.upgradeLevels.dmg}`);
+  }
+  if (gSt.state.skillsStripped !== 1) fail(`skillsStripped expected 1, got ${gSt.state.skillsStripped}`);
+  gSt.state.enemies.push({ shieldHp: 0, maxShieldHp: 0, id: 70009, type: 'boss', boss: true, bossVariant: 1, x: PSt.x + 20, y: PSt.y, r: 40, hp: 1, maxHp: 100, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false });
+  gSt.state.bullets.push({ x: PSt.x + 20, y: PSt.y, vx: 10, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 2, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+  gSt.update(DT, {});
+  if (!gSt.state.newAchievements.some(a => a.id === 'ach_strip_survive')) fail('ach_strip_survive did not unlock');
+
+  // 24f. Cyber Cage trap + shatter + ach_cage_break + Mirror Reflect + save/snapshot
+  const gCg = createGame({ heroId: 'gemini', seed: 1706 });
+  const PCg = gCg.state.player;
+  for (let c = 0; c < 3; c++) {
+    const cg = gCg.spawnCage(PCg.x, PCg.y, 100, 3.0, 500, '#e879f9');
+    for (let i = 0; i < 24; i++) {
+      if (gCg.state.phase === 'levelup') gCg.choose(0);
+      else gCg.update(DT, {});
+    }
+    for (let i = 0; i < 30; i++) {
+      if (gCg.state.phase === 'levelup') gCg.choose(0);
+      else gCg.update(DT, { mx: 1, my: 0 });
+    }
+    if (Math.hypot(PCg.x - cg.x, PCg.y - cg.y) > 102) fail(`cage failed to contain player: d=${Math.hypot(PCg.x - cg.x, PCg.y - cg.y)}`);
+    cg.hp = 10;
+    gCg.state.bullets.push({ x: cg.x + cg.r, y: cg.y, vx: 10, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 5, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+    gCg.update(DT, {});
+  }
+  if (gCg.state.cagesSurvived < 3 || !gCg.state.newAchievements.some(a => a.id === 'ach_cage_break')) {
+    fail(`ach_cage_break failed: survived=${gCg.state.cagesSurvived}`);
+  }
+  // Reflector enemy bounces ebullet back
+  gCg.state.ebullets.length = 0;
+  PCg.aegisTimer = 0; PCg.aegisPlates.length = 0; PCg.orbitCount = 0; PCg.blades.length = 0;
+  gCg.state.enemies.push({ shieldHp: 0, maxShieldHp: 0, id: 70011, type: 'tank', x: PCg.x + 80, y: PCg.y, r: 22, hp: 5000, maxHp: 5000, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: ['reflector'], reflectTimer: 2.0, _refShotCd: 0, skillCd: 9, dead: false });
+  gCg.state.bullets.push({ x: PCg.x + 80, y: PCg.y, vx: 100, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 1, splashR: 0, shape: 'star', color: '#fff', ownerIdx: 0, hit: [] });
+  gCg.update(DT, {});
+  if (!gCg.state.ebullets.some(eb => eb.color === '#fde047')) fail('reflector enemy did not bounce ebullet back');
+
+  // Snapshot round-trip for V17 fields
+  gCg.spawnCage(120, 80, 108, 4.0, 220, '#e879f9');
+  PCg.rootTimer = 1.1; PCg.silenceTimer = 1.4;
+  const snap17 = serializeSnapshot(gCg.state);
+  const gCg2 = createGame({ heroId: 'gemini', seed: 1706 });
+  applySnapshot(gCg2.state, snap17);
+  if (gCg2.state.cagesSurvived !== gCg.state.cagesSurvived || !gCg2.state.cages.length || Math.abs(gCg2.state.player.rootTimer - 1.1) > 0.2) {
+    fail('v17 snapshot lost cages/cagesSurvived/rootTimer');
+  }
+
+  const err17 = checkInvariants(gCg.state, 'v17_stability_exponential_nasty_mechanics');
+  if (err17) fail(err17);
+  console.log(`v17_stability_exponential_nasty_mechanics ok: achs=${ACHIEVEMENTS.length} skills=${ENEMY_SKILLS.length} lv10=${lv10Next} lv28=${lv28Next} cages=${gCg.state.cagesSurvived}`);
 }
 
 if (failures.length) {
