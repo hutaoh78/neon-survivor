@@ -682,15 +682,48 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
 }
 
 /* ================= CG 档案室 & 成就 & 联机大厅 ================= */
-#gallery, #shop, #coopModal, #saveModal { flex-direction: column; padding: 14px; gap: 12px; }
-.gal-panel, .shop-panel, .coop-panel, .save-panel {
+#gallery, #shop, #coopModal, #saveModal, #buildModal { flex-direction: column; padding: 14px; gap: 12px; }
+.gal-panel, .shop-panel, .coop-panel, .save-panel, .build-panel {
   width: min(1060px, 96vw); max-height: 100%; margin: auto; display: flex; flex-direction: column; gap: 12px;
   padding: 18px; border-radius: 18px; background: rgba(10, 14, 32, 0.94);
   border: 1px solid var(--line); overflow-y: auto;
 }
 .coop-panel, .save-panel { width: min(700px, 96vw); }
-.gal-head, .shop-head, .coop-head, .save-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gal-head h2, .shop-head h2, .coop-head h2, .save-head h2 { font-size: clamp(18px, 3vw, 24px); letter-spacing: 2px; color: var(--acc); }
+.build-panel { width: min(920px, 96vw); }
+.gal-head, .shop-head, .coop-head, .save-head, .build-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gal-head h2, .shop-head h2, .coop-head h2, .save-head h2, .build-head h2 { font-size: clamp(18px, 3vw, 24px); letter-spacing: 2px; color: var(--acc); }
+.build-sec-title { font-size: 12.5px; font-weight: 800; letter-spacing: 1px; color: #7df9ff; text-align: left; margin-top: 2px; }
+.build-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.build-stat-pill {
+  padding: 8px 10px; border-radius: 10px; background: rgba(14, 20, 46, 0.85);
+  border: 1px solid rgba(125, 249, 255, 0.2); text-align: left;
+}
+.build-stat-pill span { display: block; font-size: 10.5px; color: #9db4e6; }
+.build-stat-pill b { font: 800 13.5px Consolas, monospace; color: #fff; }
+.build-mods-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.build-mod-pill {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 9px; border-radius: 9px;
+  background: rgba(16, 22, 50, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 11.5px; color: #eef4ff;
+}
+.build-mod-pill.maxed { border-color: rgba(255, 209, 102, 0.55); background: rgba(46, 34, 16, 0.72); }
+.build-mod-pill b { font-family: Consolas, monospace; color: #ffd166; font-size: 11px; }
+.build-recipes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.recipe-card {
+  padding: 8px 10px; border-radius: 10px; text-align: left; display: flex; flex-direction: column; gap: 3px;
+  background: rgba(12, 16, 38, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.recipe-card.ready { border-color: rgba(255, 209, 102, 0.7); background: rgba(44, 34, 16, 0.65); }
+.recipe-card.unlocked { border-color: rgba(93, 255, 154, 0.68); background: rgba(14, 40, 28, 0.65); }
+.recipe-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; color: #fff; }
+.recipe-reqs { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: #b9c8ef; }
+.recipe-req-ok { color: #5dff9a; font-weight: 700; }
+.syn-tag {
+  margin-top: 6px; padding: 3px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+  background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc;
+}
+.syn-tag.ready {
+  background: rgba(255, 209, 102, 0.22); border-color: rgba(255, 209, 102, 0.78); color: #fde047;
+}
 
 .resume-bar {
   display: none; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px;
@@ -893,8 +926,10 @@ button.cyber-btn.danger:hover {
   #hudStage { font-size: 9.5px; padding: 1px 6px; }
   #comboBadge { font-size: 10px; padding: 1px 7px; margin-top: 2px; }
   #hudTime { font-size: 16px; }
-  #commBubble { top: calc(96px + env(safe-area-inset-top)); font-size: 11px; max-width: 58vw; }
-  #hud.has-ally #commBubble { top: calc(144px + env(safe-area-inset-top)); }
+  #commBubble { top: calc(118px + env(safe-area-inset-top)); font-size: 11px; max-width: 58vw; }
+  #hud.has-ally #commBubble { top: calc(164px + env(safe-area-inset-top)); }
+  .build-stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .build-mods-grid, .build-recipes-grid { grid-template-columns: 1fr; }
 
   .cards { flex-direction: column; gap: 10px; width: min(94vw, 430px); }
   .card { width: 100%; padding: 12px 36px 12px 66px; text-align: left; }
@@ -924,6 +959,19 @@ button.cyber-btn.danger:hover {
   .cc-list { gap: 5px; }
   .cc-card .cc-t { font-size: 11px; }
   .cc-card .cc-d { font-size: 9.5px; }
+  #ultCutin { height: 108px; padding: 0 12px; }
+  #ultCutin img { height: 112px; margin-right: 12px; flex-shrink: 0; }
+  .cutin-txt { min-width: 0; }
+  .cutin-txt .ct-main { font-size: clamp(17px, 4.4vw, 28px); letter-spacing: 2px; }
+}
+
+@media (max-width: 520px) {
+  .hud-tr { right: calc(8px + env(safe-area-inset-right)); gap: 3px; }
+  .icon-pill { width: 31px; height: 31px; font-size: 13.5px; border-radius: 9px; }
+  .hud-tl { max-width: calc(100vw - 218px); gap: 5px; }
+  .hud-avatar-wrap { width: 36px; height: 36px; border-radius: 9px; }
+  .hud-bars { width: min(124px, calc(100vw - 262px)); }
+  .hud-tc { top: calc(46px + env(safe-area-inset-top)); }
 }
 
 @media (max-height: 540px) {

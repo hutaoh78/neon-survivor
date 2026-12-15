@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -65,6 +65,7 @@
 
 <!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、横竖屏、音量与暂停） -->
 <div id="topBtns" class="hud-tr">
+  <div id="btnBuild" class="icon-pill" role="button" tabindex="0" title="实时配装与觉醒合成表 [Tab]">🎒</div>
   <div id="btnAuto" class="icon-pill" role="button" tabindex="0" title="60FPS AI 实时弹道闪避托管 [G]">🤖</div>
   <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
   <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
@@ -173,6 +174,7 @@
     <button id="volPauseBtn" class="cyber-btn ghost">🔊 音量：100%</button>
     <button id="fxToggleBtn" class="cyber-btn ghost">✨ 特效：高画质</button>
     <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
+    <button id="pauseBuildBtn" class="cyber-btn ghost">🎒 配装 & 觉醒</button>
     <button id="quitBtn" class="cyber-btn ghost">💾 保存并退出</button>
     <button id="quitNoSaveBtn" class="cyber-btn danger">🚪 直接退出 (不保存)</button>
   </div>
@@ -350,6 +352,22 @@
   </div>
 </div>
 
+<!-- 实时配装与觉醒合成路线面板 -->
+<div id="buildModal" class="overlay">
+  <div class="build-panel">
+    <div class="build-head">
+      <h2>🎒 实时战术配装 & 13 种觉醒合成表 · BUILD</h2>
+      <button type="button" id="closeBuildBtn" class="cyber-btn ghost">返回战局 [Tab]</button>
+    </div>
+    <div class="build-sec-title">⚡ 当前实时战斗属性</div>
+    <div id="buildStatsGrid" class="build-stats-grid"></div>
+    <div class="build-sec-title">🧩 已装配模组</div>
+    <div id="buildModsGrid" class="build-mods-grid"></div>
+    <div class="build-sec-title">💠 觉醒武装合成路线 (点击模组可规划路线)</div>
+    <div id="buildRecipesGrid" class="build-recipes-grid"></div>
+  </div>
+</div>
+
 <!-- 全屏看图灯箱 -->
 <div id="lightbox" class="overlay">
   <img id="lbImg" src="" alt="">
@@ -385,7 +403,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=12"></script>
+<script src="engine.js?v=13"></script>
 <script>
 (() => {
 'use strict';
@@ -922,6 +940,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && (mode === 'play' || coopMode === 'host' || coopMode === 'guest')) { toggleLiveVoice(); }
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if (e.code === 'KeyN' && mode === 'play') { minimapCollapsed = !minimapCollapsed; toast(minimapCollapsed ? '🗺 小地图已折叠 [N]' : '🗺 小地图已展开'); }
+  if (e.code === 'Tab' && (mode === 'play' || mode === 'pause')) { e.preventDefault(); toggleBuildModal(); return; }
   if (e.code === 'KeyG' && mode === 'play') toggleAutoDemo();
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
@@ -937,7 +956,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
+const btnBuildEl = $('btnBuild'), btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -1155,6 +1174,7 @@ function toggleMute() {
 }
 AudioSys.applyVol();
 updateVolUI();
+bindInstantTap(btnBuildEl, () => toggleBuildModal());
 bindInstantTap(btnAutoEl, () => toggleAutoDemo());
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
@@ -1240,7 +1260,94 @@ function localPlayer() {
   return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+let buildReturnMode = null;
+function renderBuildModal() {
+  const S = game.state;
+  const P = localPlayer();
+  const lvls = P.upgradeLevels || {};
+  const atkEff = Math.round(P.dmg * (1 + (S.level - 1) * 0.032));
+  const aps = (1 / Math.max(0.05, P.fireInterval)).toFixed(2);
+  const stats = [
+    ['有效攻击', `${atkEff}`],
+    ['射速 / 并发', `${aps}/s · ${P.multishot}发`],
+    ['穿透 / 索敌', `${P.pierce}穿 · ${Math.round(680 * (P.fovMult || 1))}px`],
+    ['暴击率 / 暴伤', `${Math.round(P.critChance * 100)}% · ${P.critMult.toFixed(2)}x`],
+    ['移动速度', `${Math.round(P.speed)}`],
+    ['生命 / 护盾', `${Math.ceil(P.hp)}/${P.maxHp} · 🛡${Math.ceil(P.shield)}/${P.maxShield}`],
+    ['视野倍率', `${(P.fovMult || 1).toFixed(2)}x`],
+    ['终极技', `Lv.${P.ultLevel || 0}${P.evoUlt ? ' ★终焉' : ''} (${P.ultCdMax.toFixed(1)}s)`],
+  ];
+  $('buildStatsGrid').innerHTML = stats.map(([k, v]) => `<div class="build-stat-pill"><span>${k}</span><b>${v}</b></div>`).join('');
+
+  const mods = [];
+  for (const u of UPGRADES) {
+    const lv = lvls[u.id] || 0;
+    if (lv > 0) mods.push({ icon: u.icon, name: u.name, lv, max: u.max, evo: false });
+  }
+  for (const ev of EVOLUTIONS) {
+    if ((lvls[ev.id] || 0) > 0) mods.push({ icon: ev.icon, name: ev.name, lv: 1, max: 1, evo: true });
+  }
+  $('buildModsGrid').innerHTML = mods.length
+    ? mods.map(m => `<div class="build-mod-pill ${m.lv >= m.max ? 'maxed' : ''}"><span>${m.icon} ${m.name}</span><b>${m.evo ? '已觉醒' : `Lv.${m.lv}/${m.max}`}</b></div>`).join('')
+    : '<div style="font-size:12px;opacity:.7;grid-column:1/-1;text-align:center;padding:8px;">尚未装配升级模组，升级后将在这里汇总所有搭配。</div>';
+
+  $('buildRecipesGrid').innerHTML = EVOLUTIONS.map(ev => {
+    const unlocked = (lvls[ev.id] || 0) > 0;
+    const reqs = Object.entries(ev.req).map(([id, need]) => {
+      const u = UPGRADES.find(x => x.id === id);
+      const cur = lvls[id] || 0;
+      const ok = cur >= need;
+      return `<span class="${ok ? 'recipe-req-ok' : ''}">${u ? u.icon + u.name : id} ${cur}/${need}</span>`;
+    });
+    const allMet = !unlocked && Object.entries(ev.req).every(([id, need]) => (lvls[id] || 0) >= need);
+    return `
+      <div class="recipe-card ${unlocked ? 'unlocked' : (allMet ? 'ready' : '')}">
+        <div class="recipe-top"><span>${ev.icon} ${ev.name}</span><span style="font-size:10.5px;color:${unlocked ? '#5dff9a' : (allMet ? '#ffd166' : '#9db4e6')};">${unlocked ? '✓ 已觉醒' : (allMet ? '★ 可抽取!' : '合成路线')}</span></div>
+        <div class="recipe-reqs">${reqs.join(' + ')}</div>
+      </div>
+    `;
+  }).join('');
+}
+function toggleBuildModal(force) {
+  const isOpen = $('buildModal').classList.contains('show');
+  const next = typeof force === 'boolean' ? force : !isOpen;
+  if (next) {
+    if (mode !== 'play' && mode !== 'pause') return;
+    buildReturnMode = mode;
+    if (mode === 'play' && !isOnlineCoop()) { mode = 'pause'; touch = null; }
+    renderBuildModal();
+    show('buildModal');
+  } else {
+    if (buildReturnMode === 'pause') {
+      updatePauseSaveTag();
+      syncPauseVoteUI();
+      show('pause');
+    } else {
+      if (mode === 'pause' && !isOnlineCoop()) mode = 'play';
+      show(game.state.phase === 'levelup' ? 'levelup' : (localPauseOpen ? 'pause' : null));
+    }
+    buildReturnMode = null;
+  }
+}
+bindTap($('pauseBuildBtn'), () => toggleBuildModal(true));
+bindTap($('closeBuildBtn'), () => toggleBuildModal(false));
+
+function getSynergyTag(upId, lvls) {
+  const curLv = (lvls && lvls[upId]) || 0;
+  for (const ev of EVOLUTIONS) {
+    if ((lvls && lvls[ev.id]) > 0) continue;
+    const reqNeed = ev.req[upId];
+    if (!reqNeed) continue;
+    const otherEntries = Object.entries(ev.req).filter(([k]) => k !== upId);
+    const othersMet = otherEntries.every(([k, n]) => ((lvls && lvls[k]) || 0) >= n);
+    if (curLv + 1 >= reqNeed && othersMet) {
+      return { ready: true, text: `★ 升满后即有机会抽取觉醒「${ev.name}」` };
+    }
+    return { ready: false, text: `🔗 觉醒素材 → ${ev.name} (${Math.min(reqNeed, curLv + 1)}/${reqNeed})` };
+  }
+  return null;
+}
 
 function showComm(text, hidOverride) {
   const hero = HEROES[hidOverride || localPlayer().heroId || game.state.heroId];
@@ -2508,16 +2615,21 @@ function banner(txt, color, glitch) {
 
 function renderCards() {
   const S = game.state;
-  $('cards').innerHTML = S.choices.map((c, i) => `
-    <div class="card ${c.rarity || ''}" data-i="${i}">
-      <span class="hk">[${i + 1}]</span>
-      <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level)))}</span>
-      <div class="ic">${c.icon}</div>
-      <div class="nm">${c.name}</div>
-      <div class="ds">${c.desc}</div>
-      ${c.hint ? `<div class="hint">${c.hint}</div>` : ''}
-    </div>
-  `).join('');
+  const lvls = (localPlayer() && localPlayer().upgradeLevels) || {};
+  $('cards').innerHTML = S.choices.map((c, i) => {
+    const syn = c.rarity ? null : getSynergyTag(c.id, lvls);
+    return `
+      <div class="card ${c.rarity || ''}" data-i="${i}">
+        <span class="hk">[${i + 1}]</span>
+        <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level)))}</span>
+        <div class="ic">${c.icon}</div>
+        <div class="nm">${c.name}</div>
+        <div class="ds">${c.desc}</div>
+        ${syn ? `<div class="syn-tag ${syn.ready ? 'ready' : ''}">${syn.text}</div>` : ''}
+        ${c.hint ? `<div class="hint">${c.hint}</div>` : ''}
+      </div>
+    `;
+  }).join('');
   $('cards').querySelectorAll('.card').forEach(el => bindTap(el, () => pick(+el.dataset.i)));
   const rb = $('rerollBtn');
   rb.textContent = `重构模组 · [F] (剩 ${S.rerolls} 次)`;
@@ -2548,12 +2660,15 @@ function syncCoopCards() {
       <button type="button" class="cyber-btn ghost cc-rr" id="ccRerollBtn" ${lp.rerolls <= 0 ? 'disabled' : ''}>↻ 重抽 (${lp.rerolls})</button>
     </div>
     <div class="cc-list">
-      ${cs.map((c, i) => `
-        <div class="cc-card ${c.rarity || ''}" data-ci="${i}">
-          <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level))}</span></div>
-          <div class="cc-d">${c.desc}</div>
-        </div>
-      `).join('')}
+      ${cs.map((c, i) => {
+        const syn = c.rarity ? null : getSynergyTag(c.id, lp.upgradeLevels);
+        return `
+          <div class="cc-card ${c.rarity || ''}" data-ci="${i}">
+            <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level))}</span></div>
+            <div class="cc-d">${c.desc}${syn ? `<br><span style="color:${syn.ready ? '#fde047' : '#7dd3fc'};font-weight:700;">${syn.text}</span>` : ''}</div>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
   el.querySelectorAll('.cc-card').forEach(c => bindTap(c, () => pick(+c.dataset.ci)));
@@ -2724,6 +2839,16 @@ function handleEvents() {
     if (ev.type === 'mimic') { banner('😈 伪装陷阱触发!', '#ff006e', true); flash = Math.max(flash, 0.30); AudioSys.sfx('hurt'); }
     if (ev.type === 'anomaly') { banner(ev.title, '#2dd4bf'); toast(ev.desc); }
     if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
+    if (ev.type === 'structure') {
+      const sMsgs = {
+        pylon: ['⚡ 超频算力塔过载清场 · 全员 7s 暴走!', '#38bdf8'],
+        medbay: ['🏥 纳米修复站激活 · 净化负面并回血满盾!', '#5dff9a'],
+        portal: ['🌀 相位传送门跃迁成功!', '#c084fc'],
+        barrel: ['💣 电磁脉冲罐引爆 · 冻结并重创周遭敌群!', '#fb923c'],
+      };
+      const sm = sMsgs[ev.kind];
+      if (sm) { banner(sm[0], sm[1]); AudioSys.sfx(ev.kind === 'portal' ? 'dash' : 'chest'); }
+    }
     if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
       unlockedAchs.add(ev.id);
       tokens += ev.reward;
@@ -2751,109 +2876,113 @@ function handleEvents() {
 /* ================= 主循环 ================= */
 let last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0;
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0; }
+  requestAnimationFrame(loop);
+  try {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+    fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0; }
 
-  if (mode === 'title') {
-    game.update(dt, autopilot(game.state));
-    if (game.state.phase === 'levelup') autoChoose(game);
-    if (game.state.phase === 'dead' && game.state.particles.length === 0) {
-      game = createGame({ seed: (Math.random() * 1e9) | 0, heroId: selectedHero });
-    }
-  } else if (mode === 'play' || mode === 'over') {
-    if (coopMode === 'guest') {
-      if (mode === 'play' && !netPaused && netSess && netSess.connected && now - lastInpAt >= 32) {
-        lastInpAt = now;
-        const gi = readInput();
-        netSess.send({ type: 'inp', mx: gi.mx, my: gi.my, dash: gi.dash, shield: gi.shield, ult: gi.ult });
+    if (mode === 'title') {
+      game.update(dt, autopilot(game.state));
+      if (game.state.phase === 'levelup') autoChoose(game);
+      if (game.state.phase === 'dead' && game.state.particles.length === 0) {
+        game = createGame({ seed: (Math.random() * 1e9) | 0, heroId: selectedHero });
       }
-      if (game.state.phase === 'dead' && mode === 'play') gameOver();
-      if (mode === 'play') syncCoopCards();
-    } else if (!(coopMode === 'host' && netPaused)) {
-      let allyInp = null;
-      if (mode === 'play' && game.state.coop) {
-        if (coopMode === 'local2p') allyInp = readAllyLocalInput();
-        else if (coopMode === 'host') {
-          allyInp = [];
-          for (let pi = 1; pi < game.state.players.length; pi++) {
-            const pl = game.state.players[pi];
-            if (pl.bot) { allyInp.push(null); continue; }
-            const r = remoteAllyInps[pi];
-            if (r) {
-              allyInp.push({ mx: r.mx, my: r.my, dash: r.dash, shield: r.shield, ult: r.ult });
-              r.dash = r.shield = r.ult = false;
-            } else allyInp.push({});
+    } else if (mode === 'play' || mode === 'over') {
+      if (coopMode === 'guest') {
+        if (mode === 'play' && !netPaused && netSess && netSess.connected && now - lastInpAt >= 32) {
+          lastInpAt = now;
+          const gi = readInput();
+          netSess.send({ type: 'inp', mx: gi.mx, my: gi.my, dash: gi.dash, shield: gi.shield, ult: gi.ult });
+        }
+        if (game.state.phase === 'dead' && mode === 'play') gameOver();
+        if (mode === 'play') syncCoopCards();
+      } else if (!(coopMode === 'host' && netPaused)) {
+        let allyInp = null;
+        if (mode === 'play' && game.state.coop) {
+          if (coopMode === 'local2p') allyInp = readAllyLocalInput();
+          else if (coopMode === 'host') {
+            allyInp = [];
+            for (let pi = 1; pi < game.state.players.length; pi++) {
+              const pl = game.state.players[pi];
+              if (pl.bot) { allyInp.push(null); continue; }
+              const r = remoteAllyInps[pi];
+              if (r) {
+                allyInp.push({ mx: r.mx, my: r.my, dash: r.dash, shield: r.shield, ult: r.ult });
+                r.dash = r.shield = r.ult = false;
+              } else allyInp.push({});
+            }
           }
         }
-      }
-      if (mode === 'play') {
-        game.state.spawnRadius = Math.max(760, Math.max(W, H) / ZOOM * 0.62 + 60);
-      }
-      const aiDrive = mode === 'play' && autoDemo && coopMode !== 'guest';
-      const pInp = mode === 'play' ? (aiDrive ? autopilotFor(game.state, localPlayer()) : readInput()) : {};
-      game.update(dt, pInp, allyInp);
-      if (aiDrive && game.state.phase === 'levelup') {
-        autoPickTimer += dt;
-        if (autoPickTimer >= 0.32) {
+        if (mode === 'play') {
+          game.state.spawnRadius = Math.max(760, Math.max(W, H) / ZOOM * 0.62 + 60);
+        }
+        const aiDrive = mode === 'play' && autoDemo && coopMode !== 'guest';
+        const pInp = mode === 'play' ? (aiDrive ? autopilotFor(game.state, localPlayer()) : readInput()) : {};
+        game.update(dt, pInp, allyInp);
+        if (aiDrive && game.state.phase === 'levelup') {
+          autoPickTimer += dt;
+          if (autoPickTimer >= 0.32) {
+            autoPickTimer = 0;
+            if (autoChoose(game)) { syncOverlay(); handleEvents(); autoSaveAll('pick'); }
+          }
+        } else if (aiDrive && game.state.coop && localPlayer().pendingChoices) {
+          autoPickTimer += dt;
+          if (autoPickTimer >= 0.32) {
+            autoPickTimer = 0;
+            if (autoChoose(game, localPlayerIdx())) { syncCoopCards(); handleEvents(); autoSaveAll('pick'); }
+          }
+        } else {
           autoPickTimer = 0;
-          if (autoChoose(game)) { syncOverlay(); handleEvents(); autoSaveAll('pick'); }
         }
-      } else if (aiDrive && game.state.coop && localPlayer().pendingChoices) {
-        autoPickTimer += dt;
-        if (autoPickTimer >= 0.32) {
-          autoPickTimer = 0;
-          if (autoChoose(game, localPlayerIdx())) { syncCoopCards(); handleEvents(); autoSaveAll('pick'); }
+        if (mode === 'play' && game.state.coop) {
+          for (let pi = 1; pi < game.state.players.length; pi++) {
+            const pl = game.state.players[pi];
+            if (pl && pl.bot && pl.pendingChoices) autoChoose(game, pi);
+          }
         }
-      } else {
-        autoPickTimer = 0;
-      }
-      if (mode === 'play' && game.state.coop) {
-        for (let pi = 1; pi < game.state.players.length; pi++) {
-          const pl = game.state.players[pi];
-          if (pl && pl.bot && pl.pendingChoices) autoChoose(game, pi);
+        handleEvents();
+        if (mode === 'play') syncOverlay();
+        if (coopMode === 'host' && netSess && netSess.connected && (now - lastSnapAt >= 40 || pendingNetEvents.length)) {
+          lastSnapAt = now;
+          netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: pendingNetEvents.splice(0) });
         }
-      }
-      handleEvents();
-      if (mode === 'play') syncOverlay();
-      if (coopMode === 'host' && netSess && netSess.connected && (now - lastSnapAt >= 40 || pendingNetEvents.length)) {
+        if (mode === 'play' && canAutoSaveRun() && now - lastAutoSaveAt >= 5000) {
+          autoSaveAll('tick');
+        }
+      } else if (coopMode === 'host' && netPaused && netSess && netSess.connected && now - lastSnapAt >= 250) {
         lastSnapAt = now;
-        netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: pendingNetEvents.splice(0) });
+        netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: [] });
       }
-      if (mode === 'play' && canAutoSaveRun() && now - lastAutoSaveAt >= 5000) {
-        autoSaveAll('tick');
-      }
-    } else if (coopMode === 'host' && netPaused && netSess && netSess.connected && now - lastSnapAt >= 250) {
-      lastSnapAt = now;
-      netSess.send({ type: 'snap', snap: serializeSnapshot(game.state), evs: [] });
     }
+
+    const S = game.state;
+    const lp = localPlayer();
+    AudioSys.intensity = Math.min(1, S.enemies.length / 160 + (S.boss ? 0.6 : 0));
+
+    const showTop = mode === 'play';
+    if (topBtnsEl.classList.contains('show') !== showTop) topBtnsEl.classList.toggle('show', showTop);
+
+    const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
+    if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); }
+    if (tOn) {
+      const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.35));
+      btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
+      const sp = lp.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - lp.aegisCd / lp.aegisCdMax));
+      btnShield.style.setProperty('--p', sp.toFixed(3));
+      btnShield.classList.toggle('ready', sp >= 1 && lp.aegisTimer <= 0);
+      btnShield.classList.toggle('active', lp.aegisTimer > 0);
+      $('shieldPct').textContent = lp.aegisTimer > 0 ? `${lp.aegisTimer.toFixed(1)}s` : (sp >= 1 ? 'READY' : Math.floor(sp * 100) + '%');
+      const up = Math.max(0, Math.min(1, 1 - lp.ultCd / lp.ultCdMax));
+      btnUlt.style.setProperty('--p', up.toFixed(3)); btnUlt.classList.toggle('ready', up >= 1);
+      $('ultPct').textContent = up >= 1 ? 'READY' : Math.floor(up * 100) + '%';
+    }
+
+    if (mode === 'play') updateAnimeHud(S, dt);
+    render(S, dt);
+    tickCgFx(dt);
+  } catch (err) {
+    console.error('[LOOP]', err);
   }
-
-  const S = game.state;
-  const lp = localPlayer();
-  AudioSys.intensity = Math.min(1, S.enemies.length / 160 + (S.boss ? 0.6 : 0));
-
-  const showTop = mode === 'play';
-  if (topBtnsEl.classList.contains('show') !== showTop) topBtnsEl.classList.toggle('show', showTop);
-
-  const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
-  if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); }
-  if (tOn) {
-    const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.35));
-    btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
-    const sp = lp.aegisTimer > 0 ? 1 : Math.max(0, Math.min(1, 1 - lp.aegisCd / lp.aegisCdMax));
-    btnShield.style.setProperty('--p', sp.toFixed(3));
-    btnShield.classList.toggle('ready', sp >= 1 && lp.aegisTimer <= 0);
-    btnShield.classList.toggle('active', lp.aegisTimer > 0);
-    $('shieldPct').textContent = lp.aegisTimer > 0 ? `${lp.aegisTimer.toFixed(1)}s` : (sp >= 1 ? 'READY' : Math.floor(sp * 100) + '%');
-    const up = Math.max(0, Math.min(1, 1 - lp.ultCd / lp.ultCdMax));
-    btnUlt.style.setProperty('--p', up.toFixed(3)); btnUlt.classList.toggle('ready', up >= 1);
-    $('ultPct').textContent = up >= 1 ? 'READY' : Math.floor(up * 100) + '%';
-  }
-
-  if (mode === 'play') updateAnimeHud(S, dt);
-  render(S, dt);
-  tickCgFx(dt);
-  requestAnimationFrame(loop);
 }
 
 function updateAnimeHud(S, dt) {
@@ -2967,6 +3096,7 @@ function updateAnimeHud(S, dt) {
 
 /* ================= 战场渲染 ================= */
 function render(S, dt) {
+  if (W < 10 || H < 10 || !S) return;
   const players = S.players && S.players.length ? S.players : [S.player];
   if (coopMode === 'guest') {
     const sk = Math.min(1, dt * 18);
@@ -2975,6 +3105,7 @@ function render(S, dt) {
     }
   }
   const P = localPlayer();
+  if (!P) return;
   const Hcfg = HEROES[P.heroId || S.heroId];
   let camTx = P.x, camTy = P.y;
   if (coopMode === 'local2p' && S.ally && !S.player.downed && !S.ally.downed) {
@@ -3007,6 +3138,76 @@ function render(S, dt) {
   ctx.save(); ctx.translate(ox, oy); ctx.scale(Z, Z);
   const hw = W / 2 / Z, hh = H / 2 / Z;
   const vis = (x, y, m) => x > cam.x - hw - m && x < cam.x + hw + m && y > cam.y - hh - m && y < cam.y + hh + m;
+
+  // 战场交互设施（⚡超频算力塔 / 🏥纳米修复站 / 🌀相位传送门 / 💣电磁脉冲罐）
+  if (S.structures && S.structures.length) {
+    const drawnPairs = new Set();
+    for (const st of S.structures) {
+      if (st.dead) continue;
+      if (st.kind === 'portal' && st.pairId && !drawnPairs.has(st.pairId)) {
+        const twin = S.structures.find(o => o !== st && !o.dead && o.kind === 'portal' && o.pairId === st.pairId);
+        if (twin) {
+          drawnPairs.add(st.pairId);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.22)'; ctx.lineWidth = 2; ctx.setLineDash([8, 10]);
+          ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(twin.x, twin.y); ctx.stroke(); ctx.setLineDash([]);
+          ctx.restore();
+        }
+      }
+      if (!vis(st.x, st.y, st.r + 36)) continue;
+      ctx.save(); ctx.translate(st.x, st.y);
+      if (st.kind === 'pylon') {
+        const ready = st.cd <= 0;
+        const p = ready ? Math.min(1, st.progress / (st.need || 2.5)) : 0;
+        ctx.fillStyle = ready ? 'rgba(56, 189, 248, 0.08)' : 'rgba(100, 116, 139, 0.06)';
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = ready ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.4)';
+        ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (p > 0) {
+          ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.arc(0, 0, st.r - 5, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = ready ? '#38bdf8' : '#94a3b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 18px sans-serif'; ctx.fillText('⚡', 0, 0);
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.fillText(ready ? (p > 0 ? `充能 ${Math.round(p * 100)}%` : '超频算力塔') : `冷却 ${Math.ceil(st.cd)}s`, 0, -st.r - 11);
+      } else if (st.kind === 'medbay') {
+        const p = Math.min(1, st.progress / (st.need || 2.0));
+        ctx.fillStyle = 'rgba(93, 255, 154, 0.09)';
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(93, 255, 154, 0.72)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.stroke();
+        if (p > 0) {
+          ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.arc(0, 0, st.r - 5, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#5dff9a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 18px sans-serif'; ctx.fillText('🏥', 0, 0);
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.fillText(p > 0 ? `治疗净化 ${Math.round(p * 100)}%` : '纳米修复站', 0, -st.r - 11);
+      } else if (st.kind === 'portal') {
+        ctx.rotate(S.time * 2.2);
+        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 2; ctx.setLineDash([10, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, st.r * 0.68, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.rotate(-S.time * 2.2);
+        ctx.fillStyle = '#e9d5ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 16px sans-serif'; ctx.fillText('🌀', 0, 0);
+        ctx.font = 'bold 10.5px Consolas, monospace'; ctx.fillText('相位传送门', 0, -st.r - 10);
+      } else if (st.kind === 'barrel') {
+        const pulse = 1 + Math.sin(S.time * 9) * 0.12;
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
+        ctx.beginPath(); ctx.arc(0, 0, st.r * 1.45 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, st.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fed7aa'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 15px sans-serif'; ctx.fillText('💣', 0, 1);
+      }
+      ctx.restore();
+    }
+  }
 
   // 战中奇点：信号信标占领圈
   if (S.zone) {
@@ -3080,6 +3281,21 @@ function render(S, dt) {
 
   // 敌方亡语地面危险区
   if (S.hazards && S.hazards.length) {
+    if (S.structures && S.structures.length) {
+      for (const st of S.structures) {
+        if (st.dead) continue;
+        const [sx, sy] = mp(st.x, st.y);
+        if (st.kind === 'pylon') {
+          ctx.fillStyle = st.cd <= 0 ? '#38bdf8' : '#64748b'; ctx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+        } else if (st.kind === 'medbay') {
+          ctx.fillStyle = '#5dff9a'; ctx.fillRect(sx - 3, sy - 1, 6, 2); ctx.fillRect(sx - 1, sy - 3, 2, 6);
+        } else if (st.kind === 'portal') {
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sx, sy, 3, 0, Math.PI * 2); ctx.stroke();
+        } else if (st.kind === 'barrel') {
+          ctx.fillStyle = '#fb923c'; ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        }
+      }
+    }
     for (const hz of S.hazards) {
       if (!vis(hz.x, hz.y, hz.r + 20)) continue;
       const p = 1 - Math.max(0, hz.timer) / (hz.max || 0.55);
@@ -3230,7 +3446,9 @@ function render(S, dt) {
   // 敌人
   for (const e of S.enemies) {
     if (!vis(e.x, e.y, e.r + 40)) continue;
-    const sp = SPR[e.type], half = sp.s / 2;
+    const sp = SPR[e.type];
+    if (!sp) continue;
+    const half = sp.s / 2;
     const rot = (e.type === 'runner' || e.type === 'charger') ? Math.atan2(P.y - e.y, P.x - e.x) : e.rot;
     ctx.save(); ctx.translate(e.x, e.y);
     if (e.elite) ctx.scale(1.28, 1.28);
@@ -3541,13 +3759,17 @@ function render(S, dt) {
     }
   }
 
-  // 伤害数字
+  // 伤害数字（>=1000 精简显示）
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const txtStart = (busyFx && S.texts.length > 35) ? S.texts.length - 35 : 0;
   for (let ti = txtStart; ti < S.texts.length; ti++) {
     const t = S.texts[ti];
     ctx.globalAlpha = Math.min(1, t.life / t.max * 2);
-    ctx.font = `bold ${Math.round((t.big ? 18 : 12) / Math.max(Z, 0.7))}px Consolas, monospace`; ctx.fillStyle = t.color; ctx.fillText(t.txt, t.x, t.y);
+    ctx.font = `bold ${Math.round((t.big ? 18 : 12) / Math.max(Z, 0.7))}px Consolas, monospace`;
+    ctx.fillStyle = t.color;
+    let outTxt = t.txt;
+    if (typeof outTxt === 'number' && outTxt >= 1000) outTxt = (outTxt / 1000).toFixed(1) + 'k';
+    ctx.fillText(outTxt, t.x, t.y);
   }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -3637,6 +3859,21 @@ function render(S, dt) {
       ctx.strokeStyle = S.broadcastPing.color || '#ffd166'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(bx, by, 4 + ((S.time * 4) % 4), 0, Math.PI * 2); ctx.stroke();
     }
+    if (S.structures && S.structures.length) {
+      for (const st of S.structures) {
+        if (st.dead) continue;
+        const [sx, sy] = mp(st.x, st.y);
+        if (st.kind === 'pylon') {
+          ctx.fillStyle = st.cd <= 0 ? '#38bdf8' : '#64748b'; ctx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+        } else if (st.kind === 'medbay') {
+          ctx.fillStyle = '#5dff9a'; ctx.fillRect(sx - 3, sy - 1, 6, 2); ctx.fillRect(sx - 1, sy - 3, 2, 6);
+        } else if (st.kind === 'portal') {
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sx, sy, 3, 0, Math.PI * 2); ctx.stroke();
+        } else if (st.kind === 'barrel') {
+          ctx.fillStyle = '#fb923c'; ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        }
+      }
+    }
     for (const hz of S.hazards) {
       const [hx, hy] = mp(hz.x, hz.y);
       ctx.fillStyle = 'rgba(251, 146, 60, 0.78)';
@@ -3716,6 +3953,13 @@ function render(S, dt) {
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx, by, bw, 13);
       const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0); bg.addColorStop(0, b.hpLockTimer > 0 ? '#ffd166' : '#ff006e'); bg.addColorStop(1, '#ffbe0b');
       ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 13);
+      if (Array.isArray(b.lockThresholds) && b.lockThresholds.length) {
+        ctx.fillStyle = '#ffffff';
+        for (const thr of b.lockThresholds) {
+          const lx = bx + bw * thr;
+          ctx.fillRect(lx - 1, by, 2.2, 13);
+        }
+      }
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.strokeRect(bx, by, bw, 13);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 12px "Segoe UI", sans-serif';
       const bName = b.bossVariant === 3 ? '绝望仲裁者 · 零号天灾' : (b.bossVariant === 2 ? '霓虹女皇 · 塞壬' : '虚空主宰 · 阿撒托斯');
@@ -3738,8 +3982,15 @@ function render(S, dt) {
     ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
     ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
     if (autoDemo) {
-      ctx.textAlign = 'center'; ctx.font = 'bold 12px "Segoe UI", sans-serif'; ctx.fillStyle = 'rgba(125,249,255,.92)';
-      ctx.fillText('🤖 AI 60FPS 实时弹道闪避托管中 [按 G 或点右上角🤖接管]', W / 2, H - 14 - SAFE.b);
+      const compactMob = W < 560;
+      ctx.textAlign = compactMob ? 'left' : 'center';
+      ctx.font = compactMob ? 'bold 11px "Segoe UI", sans-serif' : 'bold 12px "Segoe UI", sans-serif';
+      ctx.fillStyle = 'rgba(125,249,255,.92)';
+      ctx.fillText(
+        compactMob ? '🤖 AI 托管闪避中 [点🤖接管]' : '🤖 AI 60FPS 实时弹道闪避托管中 [按 G 或点右上角🤖接管]',
+        compactMob ? 12 + SAFE.l : W / 2,
+        H - (compactMob ? 28 : 14) - SAFE.b
+      );
     }
   }
 }

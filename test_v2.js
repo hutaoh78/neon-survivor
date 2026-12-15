@@ -761,6 +761,90 @@ for (const heroId of Object.keys(HEROES)) {
   console.log(`v11_boss_perf ok: maxEnemies=${maxEnemies} maxBullets=${maxBullets} maxEBullets=${maxEBullets} maxNovas=${maxNovas} ms=${elapsedMs}`);
 }
 
+// 20) V13: Arena Structures (pylon, medbay, twin portals, EMP barrel) + persistence
+{
+  const g13 = createGame({ heroId: 'gemini', difficulty: 'hard', gameMode: 'classic', seed: 13013 });
+  const S13 = g13.state;
+  const p = S13.players[0];
+  p.shield = 2; p.maxShield = 30;
+  p.hp = 40; p.maxHp = 100;
+  p.antiHealTimer = 4.0;
+  p.reverseTimer = 3.0;
+  S13.ebullets.push({ x: p.x + 80, y: p.y, vx: 0, vy: 0, r: 6, dmg: 5, life: 5 });
+
+  // Inject deterministic arena structures
+  S13.structures = [
+    { id: 901, kind: 'pylon', x: p.x + 12, y: p.y, r: 68, progress: 0, need: 2.5, cd: 0, hp: 999, maxHp: 999, pairId: 0, dead: false },
+    { id: 902, kind: 'medbay', x: p.x + 12, y: p.y + 8, r: 62, progress: 0, need: 2.0, cd: 0, hp: 999, maxHp: 999, pairId: 0, dead: false },
+    { id: 903, kind: 'portal', x: p.x + 500, y: p.y, r: 36, progress: 0, need: 0, cd: 0, hp: 999, maxHp: 999, pairId: 77, dead: false },
+    { id: 904, kind: 'portal', x: p.x + 900, y: p.y - 200, r: 36, progress: 0, need: 0, cd: 0, hp: 999, maxHp: 999, pairId: 77, dead: false },
+    { id: 905, kind: 'barrel', x: p.x + 240, y: p.y, r: 18, progress: 0, need: 0, cd: 0, hp: 10, maxHp: 25, pairId: 0, dead: false },
+  ];
+
+  // Channel pylon & medbay for 3.0s without moving away
+  let gotPylon = false, gotMedbay = false;
+  for (let i = 0; i < 60; i++) {
+    g13.update(0.05, { x: 0, y: 0 });
+    for (const ev of S13.events) {
+      if (ev.type === 'structure' && ev.kind === 'pylon') gotPylon = true;
+      if (ev.type === 'structure' && ev.kind === 'medbay') gotMedbay = true;
+    }
+    if (S13.phase === 'levelup') autoChoose(g13, 0);
+  }
+  if (!gotPylon || p.overdrive <= 0) fail(`v13 pylon failed: got=${gotPylon} od=${p.overdrive}`);
+  if (!gotMedbay || p.antiHealTimer > 0 || p.reverseTimer > 0 || p.hp <= 40) {
+    fail(`v13 medbay failed: got=${gotMedbay} hp=${p.hp} ah=${p.antiHealTimer} rev=${p.reverseTimer}`);
+  }
+
+  // Test twin portal warp
+  const pA = S13.structures.find(s => s.id === 903);
+  const pB = S13.structures.find(s => s.id === 904);
+  if (!pA || !pB) fail('v13 portals compacted unexpectedly');
+  p.x = pA.x;
+  p.y = pA.y;
+  p.warpCd = 0;
+  g13.update(0.05, { x: 0, y: 0 });
+  const gotPortal = S13.events.some(e => e.type === 'structure' && e.kind === 'portal');
+  if (!gotPortal || Math.hypot(p.x - pB.x, p.y - pB.y) > 40 || p.warpCd <= 0 || p.iframes <= 0) {
+    fail(`v13 portal warp failed: got=${gotPortal} px=${p.x} warpCd=${p.warpCd} ifr=${p.iframes}`);
+  }
+
+  // Test EMP barrel detonation via fresh deterministic barrel & player bullet
+  const barrel = { id: 906, kind: 'barrel', x: p.x + 180, y: p.y, r: 18, progress: 0, need: 0, cd: 0, hp: 10, maxHp: 25, pairId: 0, dead: false };
+  S13.structures.push(barrel);
+  const nearE = { id: 60001, type: 'chaser', x: barrel.x + 60, y: barrel.y, r: 14, hp: 200, maxHp: 200, shieldHp: 0, speed: 60, dmg: 10, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 2, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false };
+  S13.enemies.push(nearE);
+  S13.bullets.push({
+    x: barrel.x, y: barrel.y, vx: 100, vy: 0, r: 10, dmg: 30, pierce: 1,
+    life: 2, maxLife: 2, color: '#38bdf8', ownerIdx: 0, homing: false,
+    crit: false, blast: 0, hit: new Set(), kind: 'bullet'
+  });
+  g13.update(0.05, { x: 0, y: 0 });
+  const gotBarrel = S13.events.some(e => e.type === 'structure' && e.kind === 'barrel');
+  if (!gotBarrel || !barrel.dead || !(nearE.frostTimer > 0)) {
+    fail(`v13 barrel failed: got=${gotBarrel} dead=${barrel.dead} frost=${nearE.frostTimer}`);
+  }
+  if (S13.structuresUsed < 4) fail(`v13 structuresUsed expected >=4 got ${S13.structuresUsed}`);
+
+  // Persistence check: exportSave/applySaveData & serializeSnapshot/applySnapshot preserve structures
+  const sv13 = JSON.parse(JSON.stringify(g13.exportSave()));
+  const S13_rest = createGame({ saveData: sv13 }).state;
+  if (!Array.isArray(S13_rest.structures) || S13_rest.structures.length === 0 || S13_rest.structuresUsed < 4) {
+    fail(`v13 exportSave/applySaveData structure loss: len=${S13_rest.structures && S13_rest.structures.length} used=${S13_rest.structuresUsed}`);
+  }
+  const snap13 = serializeSnapshot(S13);
+  if (!Array.isArray(snap13.strs) || snap13.strs.length === 0) fail('v13 serializeSnapshot missing strs');
+  const S13_client = createGame({ heroId: 'gemini', difficulty: 'hard', gameMode: 'classic', seed: 1 }).state;
+  applySnapshot(S13_client, snap13);
+  if (!Array.isArray(S13_client.structures) || S13_client.structures.length !== snap13.strs.length) {
+    fail(`v13 applySnapshot mismatch: ${S13_client.structures && S13_client.structures.length} vs ${snap13.strs.length}`);
+  }
+
+  const err13 = checkInvariants(S13, 'v13_arena_synergy');
+  if (err13) fail(err13);
+  console.log(`v13_arena_synergy ok: structuresUsed=${S13.structuresUsed} active=${S13.structures.length}`);
+}
+
 if (failures.length) {
   console.error('FAILURES:', failures);
   process.exit(1);

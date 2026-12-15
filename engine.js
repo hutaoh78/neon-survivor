@@ -147,6 +147,8 @@
     { id: 'ach_beacon_2',   icon: '◈', name: '信标架构师',   desc: '单局完成 2 次信号信标占领', reward: 120, check: s => s.beaconsDone >= 2 },
     { id: 'ach_goldfish',   icon: '✦', name: '摸鱼大师',     desc: '单局捕获黄金算力鱼',        reward: 100, check: s => s.goldfishKilled >= 1 },
     { id: 'ach_survive_5m', icon: '⏱', name: '长上下文大师', desc: '单局存活满 5 分钟',         reward: 150, check: s => s.time >= 300 },
+    { id: 'ach_struct',     icon: '🗼', name: '战术地形师',   desc: '单局激活或引爆 3 座战场设施', reward: 120, check: s => (s.structuresUsed || 0) >= 3 },
+    { id: 'ach_evo_master', icon: '💠', name: '全能武装库',   desc: '单局合成 3 种以上觉醒武装',   reward: 160, check: s => (s.players || [s]).some(p => EVOLUTIONS.filter(ev => (p.upgradeLevels[ev.id] || 0) > 0).length >= 3) },
   ];
 
   function calcTokens(S) {
@@ -463,7 +465,7 @@
         evoRail: false, evoStorm: false, evoBlades: false, evoNova: false, evoAegis: false,
         evoBastion: false, evoMeteor: false, evoFrost: false,
         shotCount: 0,
-        iframes: 0, dashCd: 0, dashTime: 0, dashBuff: 0,
+        iframes: 0, dashCd: 0, dashTime: 0, dashBuff: 0, warpCd: 0,
         ultCd: hs.ultCdMax * 0.65, ultCdMax: hs.ultCdMax,
         ultLevel: 0, ultAmpLevel: 0, ultEchoLevel: 0, evoUlt: false, ultEchoTimer: 0, ultEchoCount: 0,
         sanctuaryTimer: 0, sanctuaryTick: 0,
@@ -514,6 +516,7 @@
       beams: [], strikes: [],
       spawnAcc: 0, bossTimer: GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
+      structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
       reflectedCount: 0, beaconsDone: 0, goldfishKilled: 0, bossesKilled: 0,
       newAchievements: [],
@@ -1427,6 +1430,7 @@
         if (pl.reverseTimer > 0) pl.reverseTimer = Math.max(0, pl.reverseTimer - dt);
         if (pl.blindTimer > 0) pl.blindTimer = Math.max(0, pl.blindTimer - dt);
         if (pl.antiHealTimer > 0) pl.antiHealTimer = Math.max(0, pl.antiHealTimer - dt);
+        if (pl.warpCd > 0) pl.warpCd = Math.max(0, pl.warpCd - dt);
         pl.dashCd -= dt; pl.iframes -= dt;
         pl.aegisCd = Math.max(0, pl.aegisCd - dt);
         pl.ultCd = Math.max(0, pl.ultCd - dt);
@@ -1701,6 +1705,105 @@
         }
         if (S.meteorRain.timer <= 0) S.meteorRain = null;
       }
+
+      // 战场交互设施（⚡超频算力塔 / 🏥纳米修复站 / 🌀相位传送门 / 💣电磁脉冲罐）
+      S.structTimer -= dt;
+      const spawnOneStruct = (kind, ang, dist) => {
+        const sx = anchor.x + Math.cos(ang) * dist, sy = anchor.y + Math.sin(ang) * dist;
+        if (kind === 'pylon') {
+          S.structures.push({ id: S.nextId++, kind: 'pylon', x: sx, y: sy, r: 68, progress: 0, need: 2.5, cd: 0, hp: 0, maxHp: 0, pairId: 0, dead: false });
+        } else if (kind === 'medbay') {
+          S.structures.push({ id: S.nextId++, kind: 'medbay', x: sx, y: sy, r: 62, progress: 0, need: 2.0, cd: 0, hp: 0, maxHp: 0, pairId: 0, dead: false });
+        } else if (kind === 'barrel') {
+          S.structures.push({ id: S.nextId++, kind: 'barrel', x: sx, y: sy, r: 18, progress: 0, need: 0, cd: 0, hp: 25, maxHp: 25, pairId: 0, dead: false });
+        } else {
+          const pId = S.nextId++;
+          const opp = ang + Math.PI + rr(-0.4, 0.4), d2 = rr(310, 420);
+          S.structures.push({ id: S.nextId++, kind: 'portal', x: sx, y: sy, r: 36, progress: 0, need: 0, cd: 0, hp: 0, maxHp: 0, pairId: pId, dead: false });
+          S.structures.push({ id: S.nextId++, kind: 'portal', x: anchor.x + Math.cos(opp) * d2, y: anchor.y + Math.sin(opp) * d2, r: 36, progress: 0, need: 0, cd: 0, hp: 0, maxHp: 0, pairId: pId, dead: false });
+        }
+      };
+      if (S.structTimer <= 0) {
+        S.structTimer = 22;
+        if (S.structIdx === 0 && S.structures.length === 0) {
+          spawnOneStruct('barrel', rr(0, Math.PI * 2), rr(260, 340));
+          spawnOneStruct('pylon', rr(0, Math.PI * 2), rr(340, 430));
+          S.structIdx = 2;
+        } else if (S.structures.length < 5) {
+          const skinds = ['barrel', 'pylon', 'medbay', 'portal'];
+          const k = skinds[S.structIdx % skinds.length];
+          S.structIdx++;
+          spawnOneStruct(k, rr(0, Math.PI * 2), rr(320, 540));
+        }
+      }
+      for (const st of S.structures) {
+        if (st.dead) continue;
+        if ((st.x - anchor.x) ** 2 + (st.y - anchor.y) ** 2 > 1650 * 1650) { st.dead = true; continue; }
+        if (st.kind === 'pylon') {
+          if (st.cd > 0) { st.cd = Math.max(0, st.cd - dt); continue; }
+          let chargerP = null;
+          for (const pl of S.players) {
+            if (!pl.downed && Math.hypot(pl.x - st.x, pl.y - st.y) <= st.r) { chargerP = pl; break; }
+          }
+          if (chargerP) {
+            st.progress += dt;
+            if (st.progress >= st.need) {
+              st.progress = 0; st.cd = 42; S.structuresUsed++;
+              compact(S.ebullets, b => (b.x - st.x) ** 2 + (b.y - st.y) ** 2 > 360 * 360);
+              pushNova({ x: st.x, y: st.y, r: 16, maxR: 340, dmg: effDmg(chargerP) * 4.5, pctHp: 0.18, color: '#38bdf8', src: 'nova', ownerIdx: chargerP.id - 1, hit: new Set() });
+              for (const pl of S.players) {
+                if (pl.downed) continue;
+                pl.overdrive = Math.max(pl.overdrive, 7.0);
+                pl.shield = Math.min(Math.max(pl.maxShield * 1.35, pl.shield), pl.shield + Math.round(pl.maxShield * 0.4));
+              }
+              burst(st.x, st.y, '#38bdf8', 42, 340);
+              floatText(st.x, st.y - 26, '⚡ 超频算力塔过载清场!', '#38bdf8', true);
+              emit('structure', { kind: 'pylon', x: st.x, y: st.y });
+            }
+          } else {
+            st.progress = Math.max(0, st.progress - dt * 0.3);
+          }
+        } else if (st.kind === 'medbay') {
+          let inMed = false;
+          for (const pl of S.players) {
+            if (!pl.downed && Math.hypot(pl.x - st.x, pl.y - st.y) <= st.r) { inMed = true; break; }
+          }
+          if (inMed) {
+            st.progress += dt;
+            if (st.progress >= st.need) {
+              st.dead = true; S.structuresUsed++;
+              for (const pl of S.players) {
+                if (pl.downed) continue;
+                pl.antiHealTimer = 0; pl.curseSlowTimer = 0; pl.jamTimer = 0; pl.reverseTimer = 0; pl.blindTimer = 0;
+                pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.55);
+                pl.shield = Math.max(pl.shield, pl.maxShield);
+              }
+              burst(st.x, st.y, '#5dff9a', 38, 300);
+              floatText(st.x, st.y - 26, '🏥 纳米修复净化!', '#5dff9a', true);
+              emit('structure', { kind: 'medbay', x: st.x, y: st.y });
+            }
+          } else {
+            st.progress = Math.max(0, st.progress - dt * 0.25);
+          }
+        } else if (st.kind === 'portal') {
+          const twin = S.structures.find(o => o !== st && !o.dead && o.kind === 'portal' && o.pairId === st.pairId);
+          if (!twin) { st.dead = true; continue; }
+          for (const pl of S.players) {
+            if (pl.downed || pl.warpCd > 0) continue;
+            if (Math.hypot(pl.x - st.x, pl.y - st.y) <= st.r) {
+              pl.x = twin.x; pl.y = twin.y;
+              pl.warpCd = 5.0; pl.iframes = Math.max(pl.iframes, 0.85);
+              S.structuresUsed++;
+              compact(S.ebullets, b => (b.x - twin.x) ** 2 + (b.y - twin.y) ** 2 > 120 * 120);
+              burst(st.x, st.y, '#c084fc', 22, 220);
+              burst(twin.x, twin.y, '#7df9ff', 28, 260);
+              floatText(twin.x, twin.y - 28, '🌀 相位跃迁!', '#c084fc', true);
+              emit('structure', { kind: 'portal', x: twin.x, y: twin.y });
+            }
+          }
+        }
+      }
+      compact(S.structures, st => !st.dead);
 
       // 战术广播系统（含真实补给与误导/幻觉广播）
       if (S.broadcastPing) {
@@ -2442,6 +2545,27 @@
         if (b.life <= 0) continue;
         const atkP = S.players[b.ownerIdx || 0] || P;
         const atkBaseDmg = effDmg(atkP);
+        for (const st of S.structures) {
+          if (st.dead || st.kind !== 'barrel') continue;
+          const bdx = st.x - b.x, bdy = st.y - b.y;
+          if (bdx * bdx + bdy * bdy <= (st.r + 8) * (st.r + 8)) {
+            st.hp -= Math.max(8, atkBaseDmg * (b.dmgMult || 1));
+            b.life = 0;
+            if (st.hp <= 0) {
+              st.dead = true; S.structuresUsed++;
+              compact(S.ebullets, eb => (eb.x - st.x) ** 2 + (eb.y - st.y) ** 2 > 280 * 280);
+              for (const ne of S.enemies) {
+                if (!ne.dead && (ne.x - st.x) ** 2 + (ne.y - st.y) ** 2 <= 260 * 260) ne.frostTimer = Math.max(ne.frostTimer || 0, 3.0);
+              }
+              pushNova({ x: st.x, y: st.y, r: 12, maxR: 240, dmg: atkBaseDmg * 5.0, pctHp: 0.22, color: '#fb923c', src: 'nova', ownerIdx: b.ownerIdx || 0, hit: new Set() });
+              burst(st.x, st.y, '#fb923c', 36, 320);
+              floatText(st.x, st.y - 26, '💣 EMP电磁引爆!', '#fb923c', true);
+              emit('structure', { kind: 'barrel', x: st.x, y: st.y });
+            }
+            break;
+          }
+        }
+        if (b.life <= 0) continue;
         gridQuery(b.x, b.y, 4 + 48, tmp);
         for (const e of tmp) {
           if (b.hit.indexOf(e.id) >= 0) continue;
@@ -2806,10 +2930,12 @@
         spawnAcc: S.spawnAcc, bossTimer: S.bossTimer, bossCount: S.bossCount,
         swarmTimer: S.swarmTimer, eliteTimer: S.eliteTimer,
         anomalyTimer: S.anomalyTimer, anomalyIdx: S.anomalyIdx,
+        structTimer: S.structTimer, structIdx: S.structIdx, structuresUsed: S.structuresUsed,
         broadcastTimer: S.broadcastTimer, broadcastIdx: S.broadcastIdx,
         broadcastPing: S.broadcastPing ? Object.assign({}, S.broadcastPing) : null,
         zone: S.zone ? Object.assign({}, S.zone) : null,
         meteorRain: S.meteorRain ? Object.assign({}, S.meteorRain) : null,
+        structures: S.structures.filter(st => !st.dead).map(st => Object.assign({}, st)),
         dmgStats: Object.assign({}, S.dmgStats),
         reflectedCount: S.reflectedCount, beaconsDone: S.beaconsDone,
         goldfishKilled: S.goldfishKilled, bossesKilled: S.bossesKilled,
@@ -2843,6 +2969,7 @@
         'time', 'stage', 'phase', 'kills', 'score', 'level', 'xp', 'xpNext',
         'combo', 'comboTimer', 'maxCombo', 'rerolls', 'spawnAcc', 'bossTimer',
         'bossCount', 'swarmTimer', 'eliteTimer', 'anomalyTimer', 'anomalyIdx',
+        'structTimer', 'structIdx', 'structuresUsed',
         'broadcastTimer', 'broadcastIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
@@ -2880,6 +3007,7 @@
       S.strikes = Array.isArray(data.strikes) ? data.strikes.map(st => Object.assign({}, st)) : [];
       S.beams = Array.isArray(data.beams) ? data.beams.map(bm => Object.assign({}, bm)) : [];
       S.bolts = Array.isArray(data.bolts) ? data.bolts.map(bo => Object.assign({}, bo)) : [];
+      S.structures = Array.isArray(data.structures) ? data.structures.map(st => Object.assign({ dead: false }, st, { dead: false })) : [];
       S.particles.length = 0;
       S.texts.length = 0;
       return true;
@@ -3075,7 +3203,7 @@
         e.id, e.type, +e.x.toFixed(1), +e.y.toFixed(1), Math.round(e.hp), Math.round(e.maxHp),
         Math.round(e.shieldHp), e.elite ? 1 : 0, e.boss ? 1 : 0, e.bossVariant || 0, e.flash > 0 ? 1 : 0,
         +(e.fleeTimer || 0).toFixed(1), +(e.laserWarmup || 0).toFixed(2), +(e.laserActive || 0).toFixed(2),
-        +(e.laserAngle || 0).toFixed(2), e.windup > 0 ? 1 : 0, +e.cvx.toFixed(0), +e.cvy.toFixed(0), e.golden ? 1 : 0,
+        +(e.laserAngle || 0).toFixed(2), e.windup > 0 ? 1 : 0, +(e.cvx || 0).toFixed(0), +(e.cvy || 0).toFixed(0), e.golden ? 1 : 0,
         e.frostTimer > 0 ? 1 : 0, e.enraged ? 1 : 0, Array.isArray(e.skills) ? e.skills.join(',') : '',
         +(e.hpLockTimer || 0).toFixed(1), +(e.blinkWarn || 0).toFixed(2), +(e.gravityWellTimer || 0).toFixed(1),
         +(e.poisonTimer || 0) > 0 ? 1 : 0, e.miniBoss ? 1 : 0, e.megaBoss ? 1 : 0,
@@ -3090,6 +3218,7 @@
       bms: S.beams.map(bm => [+bm.x.toFixed(1), +bm.y.toFixed(1), +bm.a.toFixed(2), bm.len, bm.w, +bm.life.toFixed(2), bm.max]),
       bls: S.bolts.map(bo => [+bo.x1.toFixed(1), +bo.y1.toFixed(1), +bo.x2.toFixed(1), +bo.y2.toFixed(1), +bo.life.toFixed(2), bo.seed, bo.color]),
       zn: S.zone ? { x: +S.zone.x.toFixed(1), y: +S.zone.y.toFixed(1), r: S.zone.r, p: +S.zone.progress.toFixed(2), n: S.zone.need, ttl: +S.zone.ttl.toFixed(1) } : null,
+      strs: S.structures.filter(st => !st.dead).map(st => [st.id, st.kind, +st.x.toFixed(1), +st.y.toFixed(1), st.r, +st.progress.toFixed(2), st.need, +st.cd.toFixed(1), st.pairId || 0]),
     };
   }
 
@@ -3164,6 +3293,7 @@
     S.beams = (snap.bms || []).map(bm => ({ x: bm[0], y: bm[1], a: bm[2], len: bm[3], w: bm[4], life: bm[5], max: bm[6] }));
     S.bolts = (snap.bls || []).map(bo => ({ x1: bo[0], y1: bo[1], x2: bo[2], y2: bo[3], life: bo[4], seed: bo[5], color: bo[6] }));
     S.zone = snap.zn ? { x: snap.zn.x, y: snap.zn.y, r: snap.zn.r, progress: snap.zn.p, need: snap.zn.n, ttl: snap.zn.ttl } : null;
+    S.structures = (snap.strs || []).map(a => ({ id: a[0], kind: a[1], x: a[2], y: a[3], r: a[4], progress: a[5], need: a[6], cd: a[7], pairId: a[8], dead: false }));
   }
 
   return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
