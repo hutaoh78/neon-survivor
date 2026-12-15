@@ -80,6 +80,35 @@
     },
   };
 
+  const HERO_PERKS = {
+    gemini: [
+      { id: 'gemini_flash', icon: '⚡', name: 'Flash 极速推理', short: '冲刺弹射+疾速连射', desc: '冲刺冷却 -25%，冲刺超频延长至 2.5s 且射速 +65%，每次冲刺齐射 4 枚追踪星片' },
+      { id: 'gemini_pro',   icon: '🌟', name: 'Pro 百万上下文', short: '巨幅磁吸+25晶清弹爆发', desc: '拾取磁吸 +35%，暴伤 +40%；每拾取 25 枚经验晶即爆发 240px 星芒消弹脉冲' },
+    ],
+    gpt: [
+      { id: 'gpt_o1',     icon: '🧠', name: 'o1 深度推理链', short: '高穿暴击+暴击连锁落雷', desc: '主武器穿透 +2，暴击率 +10%，每次暴击触发 2 跳高压编译雷电链' },
+      { id: 'gpt_dragon', icon: '🐉', name: '万亿龙鳞重装', short: '重甲厚盾+受击反震编译', desc: '生命 +40、护盾 +45、减伤 +12%，破盾或受击时释放 190px 龙威反震冲击波' },
+    ],
+    deepseek: [
+      { id: 'ds_r1',   icon: '🐋', name: 'R1 思维链过载', short: '双电弧起手+连锁冰冻', desc: '初始环绕光刃 +1、闪电链 +2 跳，每道思维链闪电附带 1.8s 寒霜减速控场' },
+      { id: 'ds_open', icon: '🐟', name: '开源生态集群', short: '浮游起手+全召唤物 +35%', desc: '经验效率 +20%，开局自带 1 架浮游 Agent，全部无人机与小机甲伤害 +35%' },
+    ],
+    claude: [
+      { id: 'claude_artifact', icon: '🌻', name: 'Artifact 武装重构', short: '高频双瓣重爆+超大溅射', desc: '金盏爆裂弹缩短至每 4 轮连发 2 枚，主武器溅射爆炸半径强化 +30%' },
+      { id: 'claude_const',    icon: '🛡', name: '宪法绝对防壁', short: '圣盾快冷+超级弹反屏障', desc: '常驻护盾 +55、再生 +35%，【E】棱镜护盾冷却 -20% 且单次弹反上限 +4' },
+    ],
+  };
+
+  function getStyleRank(combo) {
+    if (combo >= 250) return 'SSS';
+    if (combo >= 165) return 'SS';
+    if (combo >= 100) return 'S';
+    if (combo >= 60) return 'A';
+    if (combo >= 35) return 'B';
+    if (combo >= 15) return 'C';
+    return 'D';
+  }
+
   const ENEMY_TYPES = {
     grunt:    { hp: 10,   speed: 70,  r: 12, dmg: 10, xp: 1,  color: '#ff4d6d' },
     runner:   { hp: 6,    speed: 140, r: 9,  dmg: 8,  xp: 1,  color: '#ffb703' },
@@ -136,6 +165,8 @@
     { id: 'm_magnet', icon: '◎', name: '广域检索', desc: '初始拾取范围 +15% / 级',        max: 5, costs: META_COSTS, apply: (p, lv) => { p.magnet *= 1 + lv * 0.15; } },
     { id: 'm_xp',     icon: '✦', name: '知识蒸馏', desc: '经验获取效率 +8% / 级',         max: 5, costs: META_COSTS, apply: (p, lv) => { p.xpGainMult *= 1 + lv * 0.08; } },
     { id: 'm_reroll', icon: '↻', name: 'Prompt调优', desc: '每级重抽 +1，满级开局护盾 +10', max: 5, costs: META_COSTS, apply: (p, lv, s) => { s.rerolls += lv; if (lv >= 5) { p.maxShield += 10; p.shield += 10; } } },
+    { id: 'm_shield', icon: '🛡', name: '棱镜电容', desc: '初始常驻护盾上限 +14 / 级',     max: 5, costs: META_COSTS, apply: (p, lv) => { p.maxShield += lv * 14; p.shield += lv * 14; } },
+    { id: 'm_crit',   icon: '🎯', name: '弱点解析', desc: '基础暴击率 +3%，暴伤 +10% / 级', max: 5, costs: META_COSTS, apply: (p, lv) => { p.critChance += lv * 0.03; p.critMult += lv * 0.10; } },
   ];
 
   const ACHIEVEMENTS = [
@@ -149,6 +180,8 @@
     { id: 'ach_survive_5m', icon: '⏱', name: '长上下文大师', desc: '单局存活满 5 分钟',         reward: 150, check: s => s.time >= 300 },
     { id: 'ach_struct',     icon: '🗼', name: '战术地形师',   desc: '单局激活或引爆 3 座战场设施', reward: 120, check: s => (s.structuresUsed || 0) >= 3 },
     { id: 'ach_evo_master', icon: '💠', name: '全能武装库',   desc: '单局合成 3 种以上觉醒武装',   reward: 160, check: s => (s.players || [s]).some(p => EVOLUTIONS.filter(ev => (p.upgradeLevels[ev.id] || 0) > 0).length >= 3) },
+    { id: 'ach_bounty',     icon: '🎯', name: '王牌赏金猎人', desc: '单局完成 3 项战术悬赏',       reward: 140, check: s => (s.bountiesDone || 0) >= 3 },
+    { id: 'ach_sss',        icon: '🔥', name: 'SSS 超频传说', desc: '单局达成 SSS 算力狂潮 (250 连击)', reward: 150, check: s => (s.maxCombo || 0) >= 250 },
   ];
 
   function calcTokens(S) {
@@ -157,7 +190,7 @@
     const skillMult = Array.isArray(S.enabledEnemySkills) ? (1 + S.enabledEnemySkills.length * 0.05) : 1;
     const base = Math.floor(
       S.kills * 0.08 + S.time * 0.35 + (S.bossesKilled || 0) * 35
-      + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25
+      + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25 + (S.bountiesDone || 0) * 18
     );
     return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult));
   }
@@ -430,12 +463,13 @@
               ? opts.enemySkills.filter(id => allSkillIds.includes(id))
               : allSkillIds.slice()));
 
-    function makePlayerState(hid, id, x, y, meta, isBot) {
+    function makePlayerState(hid, id, x, y, meta, isBot, heroPerk) {
       const hero = HEROES[hid];
       const hs = hero.stats;
+      const validPerk = (HERO_PERKS[hid] || []).some(pk => pk.id === heroPerk) ? heroPerk : null;
       const baseShield = hs.baseShield || Math.round(hs.hp * 0.42);
       const p = {
-        id, heroId: hid, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
+        id, heroId: hid, heroPerk: validPerk, gemPulseAcc: 0, bot: !!isBot, _meta: meta ? Object.assign({}, meta) : null,
         x, y, r: 14, hp: hs.hp, maxHp: hs.hp, shield: baseShield, maxShield: baseShield,
         shieldRegenMult: hs.shieldRegenMult || 1, noHitTime: 0,
         speed: hs.speed * GM.speedMult, dmg: hs.dmg, fireInterval: hs.fireInterval, fireCd: 0,
@@ -490,6 +524,21 @@
         p.critChance += 0.20;
         p.dmgTakenMult *= 1.55;
       }
+      if (validPerk === 'gemini_pro') {
+        p.magnet *= 1.35; p.critMult += 0.40;
+      } else if (validPerk === 'gpt_o1') {
+        p.pierce += 2; p.critChance += 0.10;
+      } else if (validPerk === 'gpt_dragon') {
+        p.maxHp += 40; p.hp += 40; p.maxShield += 45; p.shield += 45; p.dmgTakenMult *= 0.88;
+      } else if (validPerk === 'ds_r1') {
+        p.orbitCount += 1; p.chain += 2; p.upgradeLevels.chain = (p.upgradeLevels.chain || 0) + 1;
+      } else if (validPerk === 'ds_open') {
+        p.xpGainMult *= 1.20; p.droneCount += 1; p.upgradeLevels.drone = (p.upgradeLevels.drone || 0) + 1;
+      } else if (validPerk === 'claude_artifact') {
+        p.splashR = Math.max(p.splashR + 12, Math.round(p.splashR * 1.3));
+      } else if (validPerk === 'claude_const') {
+        p.maxShield += 55; p.shield += 55; p.shieldRegenMult *= 1.35; p.aegisCdMax *= 0.80;
+      }
       return p;
     }
 
@@ -499,24 +548,25 @@
           ? coopCfg.allies.slice(0, 3)
           : [{ heroId: coopCfg.p2HeroId || heroId, meta: coopCfg.p2Meta || opts.meta, bot: !!coopCfg.botAlly }])
       : [];
-    const p1 = makePlayerState(heroId, 1, isCoop ? spawnPts[0][0] : 0, isCoop ? spawnPts[0][1] : 0, opts.meta, false);
+    const p1 = makePlayerState(heroId, 1, isCoop ? spawnPts[0][0] : 0, isCoop ? spawnPts[0][1] : 0, opts.meta, false, opts.heroPerk);
     const players = [p1];
     for (let i = 0; i < alliesCfg.length; i++) {
       const ac = alliesCfg[i] || {};
       const pt = spawnPts[i + 1] || [0, 44];
-      players.push(makePlayerState(resolveHeroId(ac.heroId || heroId), i + 2, pt[0], pt[1], ac.meta || opts.meta, !!ac.bot));
+      players.push(makePlayerState(resolveHeroId(ac.heroId || heroId), i + 2, pt[0], pt[1], ac.meta || opts.meta, !!ac.bot, ac.heroPerk || null));
     }
     const p2 = players[1] || null;
 
     const S = {
       seed, heroId, gameMode, difficulty, spawnRadius, coop: isCoop, time: 0, stage: 1, enabledEnemySkills, phase: 'play', kills: 0, score: 0, level: 1, xp: 0, xpNext: 6,
-      combo: 0, comboTimer: 0, maxCombo: 0, rerolls: p1.rerolls,
+      combo: 0, comboTimer: 0, maxCombo: 0, styleRank: 'D', rerolls: p1.rerolls,
       events: [], choices: null, upgradeLevels: p1.upgradeLevels,
       enemies: [], bullets: [], ebullets: [], hazards: [], gems: [], particles: [], texts: [], bolts: [], novas: [],
       beams: [], strikes: [],
       spawnAcc: 0, bossTimer: GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0,
+      bounty: null, bountyTimer: 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
       reflectedCount: 0, beaconsDone: 0, goldfishKilled: 0, bossesKilled: 0,
       newAchievements: [],
@@ -624,7 +674,8 @@
       const shieldBonus = (p.bastionLevel > 0 && p.shield > 0) ? (1 + p.bastionLevel * 0.14) : 1;
       const missPct = Math.max(0, 1 - (p.hp + p.shield) / Math.max(1, p.maxHp + p.maxShield));
       const bzk = p.berserkLevel > 0 ? (1 + missPct * (0.28 + p.berserkLevel * 0.12)) : 1;
-      return p.dmg * (1 + (S.level - 1) * 0.032) * shieldBonus * bzk;
+      const bountyMult = S.bountyDmgBuff > 0 ? 1.35 : 1;
+      return p.dmg * (1 + (S.level - 1) * 0.032) * shieldBonus * bzk * bountyMult;
     };
     function livingPlayers() {
       if (!S.coop) return S.players;
@@ -792,6 +843,7 @@
         return;
       }
       const atkP = pl || P;
+      if (atkP.heroPerk === 'ds_open' && (src === 'drone' || src === 'mecha')) amt *= 1.35;
       if (e.frostTimer > 0 && atkP.frostLevel > 0) amt *= 1 + atkP.frostLevel * 0.14;
       if (atkP.executeLevel > 0 && (e.hp < e.maxHp * 0.5 || e.boss)) amt *= 1 + atkP.executeLevel * 0.24;
       if (atkP.singularityLevel > 0) {
@@ -897,6 +949,9 @@
       S.kills++;
       S.combo++; S.comboTimer = 2.8;
       if (S.combo > S.maxCombo) S.maxCombo = S.combo;
+      if ((e.elite || e.boss) && S.bounty && S.bounty.kind === 'elite_hunt') {
+        S.bounty.progress = Math.min(S.bounty.need, (S.bounty.progress || 0) + 1);
+      }
       const comboMult = 1 + Math.min(S.combo, 100) * 0.005;
       S.score += Math.round(Math.max(e.xp, 0.5) * 10 * (1 + S.time / 120) * comboMult);
       const ultCut = e.boss ? 3.2 : (e.elite || e.miniBoss) ? 0.65 : 0.08;
@@ -1020,9 +1075,18 @@
             dmg: effDmg(pl) * 2.8 + pl.maxShield * 0.65, pctHp: 0.18,
             color: '#38bdf8', ownerIdx: pl.id - 1, hit: new Set(),
           });
+          if (pl.heroPerk === 'gpt_dragon') {
+            pl._dragonWave = true;
+            pushNova({
+              x: pl.x, y: pl.y, r: 12, maxR: 190,
+              dmg: effDmg(pl) * 3.2 + pl.maxShield * 0.4, pctHp: 0.12,
+              color: '#a78bfa', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set(),
+            });
+          }
           emit('nova', {});
         }
         if (d <= 0.01 && pierceHpDmg <= 0.01) {
+          pl._dragonWave = false;
           pl.iframes = 0.28; S.shake = Math.max(S.shake, 5);
           burst(pl.x, pl.y, '#38bdf8', 12, 200);
           emit('hurt', { dmg: 0, shielded: true, playerId: pl.id });
@@ -1031,6 +1095,20 @@
       }
       d += pierceHpDmg;
       pl.hp -= d; pl.iframes = 0.62; S.shake = Math.max(S.shake, 10);
+      if (pl.heroPerk === 'gpt_dragon' && !pl._dragonWave && d > 0.01) {
+        pushNova({
+          x: pl.x, y: pl.y, r: 12, maxR: 190,
+          dmg: effDmg(pl) * 3.2 + pl.maxShield * 0.4, pctHp: 0.12,
+          color: '#a78bfa', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set(),
+        });
+      }
+      pl._dragonWave = false;
+      if (pl === P && d > 0.01 && S.bounty && S.bounty.kind === 'untouchable') {
+        const bFail = S.bounty;
+        S.bounty = null;
+        floatText(P.x, P.y - 36, '✕ 悬赏失败: 无伤破功', '#ff4d6d', true);
+        emit('bounty', { status: 'fail', kind: bFail.kind, title: bFail.title });
+      }
       burst(pl.x, pl.y, '#ff3355', 16, 260);
       emit('hurt', { dmg: d, playerId: pl.id });
       if (pl.hp <= 0) {
@@ -1068,6 +1146,7 @@
     }
     function chainLightning(from, jumps, pl) {
       const atkP = pl || P;
+      if (atkP.heroPerk === 'ds_open' && (src === 'drone' || src === 'mecha')) amt *= 1.35;
       const hit = new Set([from.id]);
       const radius = (atkP.heroId === 'deepseek' ? 245 : 210) + (atkP.evoStorm ? 55 : 0);
       const jumpDmg = effDmg(atkP) * (0.9 + atkP.chain * 0.1);
@@ -1082,6 +1161,7 @@
         }
         if (!best) break;
         hit.add(best.id);
+        if (atkP.heroPerk === 'ds_r1') best.frostTimer = Math.max(best.frostTimer || 0, 1.8);
         pushBolt({ x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, life: 0.18, seed: rand(), color: atkP.heroId === 'deepseek' ? '#38bdf8' : '#c084fc' });
         damage(best, jumpDmg, 0, 0, false, 'chain', atkP);
         cur = best;
@@ -1100,6 +1180,7 @@
     }
     function spawnReflectedBolt(ox, oy, evx, evy, twin, pl) {
       const atkP = pl || P;
+      if (atkP.heroPerk === 'ds_open' && (src === 'drone' || src === 'mecha')) amt *= 1.35;
       const tgt = nearestEnemy(560, ox, oy);
       let a = tgt ? Math.atan2(tgt.y - oy, tgt.x - ox) : Math.atan2(-(evy || 0), -(evx || 1));
       const count = twin ? 2 : 1;
@@ -1118,7 +1199,7 @@
       pl.aegisCd = pl.aegisCdMax;
       pl.aegisTimer = pl.aegisMax;
       pl.aegisStored = 0;
-      pl.aegisReflectLeft = 4 + pl.aegisLevel * 3 + (pl.evoAegis ? 16 : 0);
+      pl.aegisReflectLeft = 4 + pl.aegisLevel * 3 + (pl.evoAegis ? 16 : 0) + (pl.heroPerk === 'claude_const' ? 4 : 0);
       const cap = Math.max(pl.maxShield * 1.18, pl.maxHp * 0.65) + pl.aegisLevel * 15;
       pl.shield = Math.min(cap, pl.shield + 18 + Math.round(pl.maxShield * 0.14) + pl.aegisLevel * 10);
       if (pl.evoBastion) {
@@ -1412,8 +1493,19 @@
         S.comboTimer -= dt;
         if (S.comboTimer <= 0) S.combo = 0;
       }
+      const prevRank = S.styleRank || 'D';
+      S.styleRank = getStyleRank(S.combo);
+      const rankOrder = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+      if (rankOrder.indexOf(S.styleRank) > rankOrder.indexOf(prevRank) && rankOrder.indexOf(S.styleRank) >= 3) {
+        emit('rankUp', { rank: S.styleRank, combo: S.combo });
+      }
+      if (S.bountyDmgBuff > 0) S.bountyDmgBuff = Math.max(0, S.bountyDmgBuff - dt);
 
-      const feverMult = S.combo >= 50 ? 1.1 : 1;
+      const rankSpeedMult = S.styleRank === 'SSS' ? 1.15 : S.styleRank === 'SS' ? 1.12 : S.styleRank === 'S' ? 1.10 : S.styleRank === 'A' ? 1.06 : 1;
+      const rankRateMult = S.styleRank === 'SSS' ? 1.19 : S.styleRank === 'SS' ? 1.14 : S.styleRank === 'S' ? 1.09 : 1;
+      const rankCritBonus = S.styleRank === 'SSS' ? 0.10 : S.styleRank === 'SS' ? 0.06 : 0;
+      const rankXpBonus = S.styleRank === 'SSS' ? 1.15 : 1;
+      const feverMult = rankSpeedMult;
 
       // 玩家移动 / 冲刺 / 棱镜护盾 / 终极技 / 队友救援
       for (let pi = 0; pi < S.players.length; pi++) {
@@ -1475,8 +1567,18 @@
         if (pl.moving) { const l = Math.hypot(mx, my); pl.dirX = mx / l; pl.dirY = my / l; }
 
         if (inp.dash && pl.dashCd <= 0) {
-          pl.dashTime = 0.18; pl.dashCd = 1.35; pl.iframes = Math.max(pl.iframes, 0.30);
-          if (pl.heroId === 'gemini') pl.dashBuff = 1.5;
+          pl.dashTime = 0.18; pl.dashCd = pl.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35; pl.iframes = Math.max(pl.iframes, 0.30);
+          if (pl.heroId === 'gemini') pl.dashBuff = pl.heroPerk === 'gemini_flash' ? 2.5 : 1.5;
+          if (pl.heroPerk === 'gemini_flash') {
+            for (let k = 0; k < 4; k++) {
+              const sa = (pl.aim || 0) + k * Math.PI * 0.5;
+              pushBullet({
+                x: pl.x, y: pl.y, vx: Math.cos(sa) * 660, vy: Math.sin(sa) * 660,
+                life: 0.9, pierce: 1, homing: 6.5, dmgMult: 0.75, splashR: 0,
+                shape: 'star', color: '#f472b6', src: 'main', ownerIdx: pi, hit: [],
+              });
+            }
+          }
           if (pl.heroId === 'gpt') {
             pushNova({ x: pl.x, y: pl.y, r: 10, maxR: 120, dmg: effDmg(pl) * 2.8, color: '#a78bfa', src: 'main', ownerIdx: pi, hit: new Set() });
           }
@@ -1804,6 +1906,80 @@
         }
       }
       compact(S.structures, st => !st.dead);
+
+      // 战术悬赏令系统（击杀速刷 / 无伤试炼 / 连击狂潮 / 精英猎杀 / 设施操控）
+      if (!S.bounty) {
+        S.bountyTimer -= dt;
+        if (S.bountyTimer <= 0) {
+          S.bountyTimer = 42;
+          const bKinds = ['kill_rush', 'untouchable', 'combo_peak', 'elite_hunt', 'struct_ops'];
+          const bKind = bKinds[S.bountyIdx % bKinds.length];
+          S.bountyIdx++;
+          if (bKind === 'kill_rush') {
+            const need = 22 + S.stage * 10;
+            S.bounty = { kind: bKind, title: '清剿速攻令', desc: `30s 内击杀 ${need} 名敌人`, progress: 0, need, base: S.kills, ttl: 30, maxTtl: 30, rewardText: '+1重抽 · 超频6s · +400分' };
+          } else if (bKind === 'untouchable') {
+            S.bounty = { kind: bKind, title: '零损演算令', desc: '20s 内生命不受真实伤害', progress: 0, need: 20, base: 0, ttl: 20, maxTtl: 20, rewardText: '满盾 · 盾上限+18 · 空投箱' };
+          } else if (bKind === 'combo_peak') {
+            S.bounty = { kind: bKind, title: '极速连击令', desc: '25s 内新增 35 连击或达 90 连击', progress: 0, need: 35, base: S.combo, ttl: 25, maxTtl: 25, rewardText: '大招冷却减半 · 12s +35%伤' };
+          } else if (bKind === 'elite_hunt') {
+            if (!S.enemies.some(e => !e.dead && (e.elite || e.boss))) {
+              const ha = rr(0, Math.PI * 2), hd = rr(310, 420);
+              spawnEnemy('charger', anchor.x + Math.cos(ha) * hd, anchor.y + Math.sin(ha) * hd, true);
+            }
+            S.bounty = { kind: bKind, title: '首领悬赏令', desc: '35s 内击破 1 名精英或 Boss', progress: 0, need: 1, base: 0, ttl: 35, maxTtl: 35, rewardText: '空投箱 · +1重抽 · +800分' };
+          } else {
+            if (!S.structures.some(st => !st.dead && st.kind !== 'portal')) {
+              spawnOneStruct(rand() < 0.5 ? 'barrel' : 'pylon', rr(0, Math.PI * 2), rr(230, 320));
+            }
+            S.bounty = { kind: bKind, title: '战区拓扑令', desc: '32s 内激活或引爆 1 座战场设施', progress: 0, need: 1, base: S.structuresUsed, ttl: 32, maxTtl: 32, rewardText: '回血35% · 满盾 · 全图吸晶' };
+          }
+          emit('bounty', { status: 'start', kind: S.bounty.kind, title: S.bounty.title, desc: S.bounty.desc });
+        }
+      } else {
+        const bt = S.bounty;
+        bt.ttl -= dt;
+        if (bt.kind === 'kill_rush') bt.progress = Math.max(0, S.kills - (bt.base || 0));
+        else if (bt.kind === 'untouchable') bt.progress = Math.max(0, bt.maxTtl - Math.max(0, bt.ttl));
+        else if (bt.kind === 'combo_peak') bt.progress = S.combo >= 90 ? bt.need : Math.max(bt.progress, S.combo - (bt.base || 0));
+        else if (bt.kind === 'struct_ops') bt.progress = Math.max(0, S.structuresUsed - (bt.base || 0));
+
+        if (bt.progress >= bt.need) {
+          S.bounty = null;
+          S.bountiesDone++;
+          if (bt.kind === 'kill_rush') {
+            P.rerolls++; S.rerolls = P.rerolls;
+            for (const pl of S.players) if (!pl.downed) pl.overdrive = Math.max(pl.overdrive, 6.0);
+            S.score += 400;
+            for (let k = 0; k < 8; k++) dropGem(anchor.x + rr(-45, 45), anchor.y + rr(-45, 45), 15, 'xp');
+          } else if (bt.kind === 'untouchable') {
+            for (const pl of S.players) if (!pl.downed) { pl.maxShield += 18; pl.shield = Math.max(pl.shield, pl.maxShield); }
+            S.score += 600;
+            dropGem(anchor.x + 24, anchor.y, 1, 'chest');
+          } else if (bt.kind === 'combo_peak') {
+            for (const pl of S.players) if (!pl.downed) pl.ultCd *= 0.5;
+            S.bountyDmgBuff = Math.max(S.bountyDmgBuff, 12);
+            S.score += 500;
+          } else if (bt.kind === 'elite_hunt') {
+            P.rerolls++; S.rerolls = P.rerolls;
+            S.score += 800;
+            dropGem(anchor.x + 24, anchor.y, 1, 'chest');
+          } else {
+            for (const pl of S.players) if (!pl.downed) {
+              pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.35);
+              pl.shield = Math.max(pl.shield, pl.maxShield);
+            }
+            for (const g of S.gems) if (!g.dead && g.kind === 'xp') g.mag = true;
+            S.score += 550;
+          }
+          floatText(anchor.x, anchor.y - 34, `🎯 悬赏完成: ${bt.title}!`, '#ffd166', true);
+          emit('bounty', { status: 'done', kind: bt.kind, title: bt.title, rewardText: bt.rewardText });
+          checkAchievements();
+        } else if (bt.ttl <= 0) {
+          S.bounty = null;
+          emit('bounty', { status: 'fail', kind: bt.kind, title: bt.title });
+        }
+      }
 
       // 战术广播系统（含真实补给与误导/幻觉广播）
       if (S.broadcastPing) {
@@ -2229,7 +2405,8 @@
         const bzkMiss = Math.max(0, 1 - (pl.hp + pl.shield) / Math.max(1, pl.maxHp + pl.maxShield));
         const bzkRate = pl.berserkLevel > 0 ? (1 + bzkMiss * (0.25 + pl.berserkLevel * 0.1)) : 1;
         const jamRateMult = pl.jamTimer > 0 ? 0.55 : 1;
-        const rateMult = (pl.dashBuff > 0 ? 1.35 : 1) * feverMult * odRate * bzkRate * jamRateMult;
+        const dashRateMult = pl.dashBuff > 0 ? (pl.heroPerk === 'gemini_flash' ? 1.65 : 1.35) : 1;
+        const rateMult = dashRateMult * feverMult * rankRateMult * odRate * bzkRate * jamRateMult;
 
         // 自动射击
         pl.fireCd -= dt * rateMult;
@@ -2249,13 +2426,17 @@
               shape: ph.bulletShape, color: col, ownerIdx: pi, hit: [],
             });
           }
-          if (pl.heroId === 'claude' && pl.shotCount % 6 === 0) {
-            const ba = pl.aim;
-            pushBullet({
-              x: pl.x, y: pl.y, vx: Math.cos(ba) * pl.bulletSpeed * 1.15, vy: Math.sin(ba) * pl.bulletSpeed * 1.15,
-              life: pl.bulletLife * 1.15, pierce: pl.pierce + 2, homing: 3.5, dmgMult: 1.55,
-              splashR: Math.max(pl.splashR, 48), shape: 'petal', color: '#fde68a', src: 'main', ownerIdx: pi, hit: [],
-            });
+          const claudeFreq = pl.heroPerk === 'claude_artifact' ? 4 : 6;
+          if (pl.heroId === 'claude' && pl.shotCount % claudeFreq === 0) {
+            const offsets = pl.heroPerk === 'claude_artifact' ? [-0.16, 0.16] : [0];
+            for (const off of offsets) {
+              const ba = pl.aim + off;
+              pushBullet({
+                x: pl.x, y: pl.y, vx: Math.cos(ba) * pl.bulletSpeed * 1.15, vy: Math.sin(ba) * pl.bulletSpeed * 1.15,
+                life: pl.bulletLife * 1.15, pierce: pl.pierce + 2, homing: 3.5, dmgMult: 1.55,
+                splashR: Math.max(pl.splashR, 48), shape: 'petal', color: '#fde68a', src: 'main', ownerIdx: pi, hit: [],
+              });
+            }
           }
           if (pl.evoStorm && pl.shotCount % 5 === 0) {
             pushStrike({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: baseDmg * 1.9, color: ph.color, src: 'chain', ownerIdx: pi, done: false });
@@ -2572,11 +2753,12 @@
           const dx = e.x - b.x, dy = e.y - b.y, rs = e.r + 5;
           if (dx * dx + dy * dy < rs * rs) {
             b.hit.push(e.id);
-            const crit = rand() < atkP.critChance;
+            const crit = rand() < (atkP.critChance + rankCritBonus);
             const bzkC = atkP.berserkLevel > 0 ? Math.max(0, 1 - (atkP.hp + atkP.shield) / Math.max(1, atkP.maxHp + atkP.maxShield)) * atkP.berserkLevel * 0.25 : 0;
             const dmgAmt = atkBaseDmg * (b.dmgMult || 1) * (crit ? (atkP.critMult + bzkC) : 1);
             const bsrc = b.src || 'main';
             damage(e, dmgAmt, b.vx * 0.12, b.vy * 0.12, crit, bsrc, atkP);
+            if (crit && atkP.heroPerk === 'gpt_o1') chainLightning(e, 2, atkP);
             if (atkP.gravityLevel > 0 && crit && !b.ricochet && rand() < 0.45) {
               pushNova({ x: e.x, y: e.y, r: 8, maxR: 110 + atkP.gravityLevel * 20, dmg: atkBaseDmg * 1.35, color: '#c084fc', src: 'nova', ownerIdx: b.ownerIdx || 0, pull: true, hit: new Set() });
             }
@@ -2816,7 +2998,17 @@
             floatText(picker.x, picker.y - 28, '神秘空投 +500', '#ffd166', true);
             emit('chest', {});
           } else {
-            S.xp += g.v * picker.xpGainMult; emit('pickup', { v: g.v });
+            S.xp += g.v * picker.xpGainMult * rankXpBonus; emit('pickup', { v: g.v });
+            if (picker.heroPerk === 'gemini_pro') {
+              picker.gemPulseAcc = (picker.gemPulseAcc || 0) + 1;
+              if (picker.gemPulseAcc >= 25) {
+                picker.gemPulseAcc -= 25;
+                compact(S.ebullets, b => (b.x - picker.x) ** 2 + (b.y - picker.y) ** 2 > 240 * 240);
+                pushNova({ x: picker.x, y: picker.y, r: 14, maxR: 240, dmg: effDmg(picker) * 2.2, color: '#c084fc', src: 'nova', ownerIdx: picker.id - 1, hit: new Set() });
+                floatText(picker.x, picker.y - 26, '🌟 Pro 上下文脉冲!', '#c084fc', true);
+                emit('nova', {});
+              }
+            }
           }
         }
       }
@@ -2925,12 +3117,14 @@
         spawnRadius: S.spawnRadius, coop: S.coop, stage: S.stage, enabledEnemySkills: S.enabledEnemySkills.slice(),
         time: S.time, phase: S.phase, kills: S.kills, score: S.score,
         level: S.level, xp: S.xp, xpNext: S.xpNext,
-        combo: S.combo, comboTimer: S.comboTimer, maxCombo: S.maxCombo, rerolls: S.rerolls,
+        combo: S.combo, comboTimer: S.comboTimer, maxCombo: S.maxCombo, styleRank: S.styleRank, rerolls: S.rerolls,
         choices: cloneChoices(S.choices),
         spawnAcc: S.spawnAcc, bossTimer: S.bossTimer, bossCount: S.bossCount,
         swarmTimer: S.swarmTimer, eliteTimer: S.eliteTimer,
         anomalyTimer: S.anomalyTimer, anomalyIdx: S.anomalyIdx,
         structTimer: S.structTimer, structIdx: S.structIdx, structuresUsed: S.structuresUsed,
+        bounty: S.bounty ? Object.assign({}, S.bounty) : null,
+        bountyTimer: S.bountyTimer, bountyIdx: S.bountyIdx, bountiesDone: S.bountiesDone, bountyDmgBuff: S.bountyDmgBuff,
         broadcastTimer: S.broadcastTimer, broadcastIdx: S.broadcastIdx,
         broadcastPing: S.broadcastPing ? Object.assign({}, S.broadcastPing) : null,
         zone: S.zone ? Object.assign({}, S.zone) : null,
@@ -2967,9 +3161,10 @@
       if (data.rngState != null) rand.setState(data.rngState);
       const scalarKeys = [
         'time', 'stage', 'phase', 'kills', 'score', 'level', 'xp', 'xpNext',
-        'combo', 'comboTimer', 'maxCombo', 'rerolls', 'spawnAcc', 'bossTimer',
+        'combo', 'comboTimer', 'maxCombo', 'styleRank', 'rerolls', 'spawnAcc', 'bossTimer',
         'bossCount', 'swarmTimer', 'eliteTimer', 'anomalyTimer', 'anomalyIdx',
         'structTimer', 'structIdx', 'structuresUsed',
+        'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
@@ -2978,6 +3173,7 @@
       S.broadcastPing = data.broadcastPing ? Object.assign({}, data.broadcastPing) : null;
       S.zone = data.zone ? Object.assign({}, data.zone) : null;
       S.meteorRain = data.meteorRain ? Object.assign({}, data.meteorRain) : null;
+      S.bounty = data.bounty ? Object.assign({}, data.bounty) : null;
       if (data.dmgStats) S.dmgStats = Object.assign({ main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 }, data.dmgStats);
       if (Array.isArray(data.players)) {
         for (let i = 0; i < S.players.length && i < data.players.length; i++) {
@@ -3175,13 +3371,13 @@
   function serializeSnapshot(S) {
     return {
       t: +S.time.toFixed(2), st: S.stage || 1, ph: S.phase, k: S.kills, sc: Math.round(S.score),
-      lv: S.level, xp: Math.round(S.xp), xn: S.xpNext, cb: S.combo, mc: S.maxCombo,
+      lv: S.level, xp: Math.round(S.xp), xn: S.xpNext, cb: S.combo, mc: S.maxCombo, sr: S.styleRank || 'D', bdn: S.bountiesDone || 0,
       diff: S.difficulty,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
       bd: S.beaconsDone, gk: S.goldfishKilled, rc: S.reflectedCount, sh: +S.shake.toFixed(1),
       ds: S.dmgStats,
       ps: S.players.map(p => ({
-        id: p.id, hid: p.heroId, bot: p.bot ? 1 : 0, x: +p.x.toFixed(1), y: +p.y.toFixed(1),
+        id: p.id, hid: p.heroId, perk: p.heroPerk || '', bot: p.bot ? 1 : 0, x: +p.x.toFixed(1), y: +p.y.toFixed(1),
         hp: +p.hp.toFixed(1), mhp: Math.round(p.maxHp), sh: +p.shield.toFixed(1), msh: Math.round(p.maxShield),
         aim: +p.aim.toFixed(2), ifr: p.iframes > 0 ? 1 : 0, down: p.downed ? 1 : 0, rvp: +p.reviveProgress.toFixed(2),
         ae: +p.aegisTimer.toFixed(2), aem: p.aegisMax, aec: +p.aegisCd.toFixed(2), aecm: p.aegisCdMax,
@@ -3219,13 +3415,14 @@
       bls: S.bolts.map(bo => [+bo.x1.toFixed(1), +bo.y1.toFixed(1), +bo.x2.toFixed(1), +bo.y2.toFixed(1), +bo.life.toFixed(2), bo.seed, bo.color]),
       zn: S.zone ? { x: +S.zone.x.toFixed(1), y: +S.zone.y.toFixed(1), r: S.zone.r, p: +S.zone.progress.toFixed(2), n: S.zone.need, ttl: +S.zone.ttl.toFixed(1) } : null,
       strs: S.structures.filter(st => !st.dead).map(st => [st.id, st.kind, +st.x.toFixed(1), +st.y.toFixed(1), st.r, +st.progress.toFixed(2), st.need, +st.cd.toFixed(1), st.pairId || 0]),
+      bty: S.bounty ? { k: S.bounty.kind, t: S.bounty.title, d: S.bounty.desc, p: S.bounty.progress, n: S.bounty.need, ttl: +S.bounty.ttl.toFixed(1), m: S.bounty.maxTtl, r: S.bounty.rewardText } : null,
     };
   }
 
   function applySnapshot(S, snap) {
     if (!snap || typeof snap !== 'object') return;
     S.time = snap.t; S.stage = snap.st || 1; S.phase = snap.ph; S.kills = snap.k; S.score = snap.sc;
-    S.level = snap.lv; S.xp = snap.xp; S.xpNext = snap.xn; S.combo = snap.cb; S.maxCombo = snap.mc;
+    S.level = snap.lv; S.xp = snap.xp; S.xpNext = snap.xn; S.combo = snap.cb; S.maxCombo = snap.mc; S.styleRank = snap.sr || getStyleRank(snap.cb || 0); S.bountiesDone = snap.bdn || 0;
     S.bossTimer = snap.bt; S.bossCount = snap.bc; S.bossesKilled = snap.bk;
     S.beaconsDone = snap.bd; S.goldfishKilled = snap.gk; S.reflectedCount = snap.rc; S.shake = snap.sh || 0;
     if (snap.diff) S.difficulty = snap.diff;
@@ -3236,6 +3433,7 @@
         const pl = S.players[idx];
         if (!pl) return;
         pl.heroId = sp.hid;
+        if (sp.perk !== undefined) pl.heroPerk = sp.perk || null;
         if (sp.bot != null) pl.bot = !!sp.bot;
         pl.tx = sp.x; pl.ty = sp.y;
         if (pl.x == null || Math.hypot(sp.x - pl.x, sp.y - pl.y) > 220) { pl.x = sp.x; pl.y = sp.y; }
@@ -3294,7 +3492,8 @@
     S.bolts = (snap.bls || []).map(bo => ({ x1: bo[0], y1: bo[1], x2: bo[2], y2: bo[3], life: bo[4], seed: bo[5], color: bo[6] }));
     S.zone = snap.zn ? { x: snap.zn.x, y: snap.zn.y, r: snap.zn.r, progress: snap.zn.p, need: snap.zn.n, ttl: snap.zn.ttl } : null;
     S.structures = (snap.strs || []).map(a => ({ id: a[0], kind: a[1], x: a[2], y: a[3], r: a[4], progress: a[5], need: a[6], cd: a[7], pairId: a[8], dead: false }));
+    S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });

@@ -10,13 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="safe"></div>
 <div id="banner"></div>
+<div id="dmgVignette"></div>
 
 <!-- 战中二次元动态表情 HUD -->
 <div id="hud">
@@ -59,6 +60,7 @@
   </div>
 
   <div id="allyHudList"></div>
+  <div id="bountyHud"></div>
 
   <div id="commBubble"></div>
 </div>
@@ -191,6 +193,7 @@
     <div class="cg-head">
       <div class="cg-mission-tag">
         <h2>⚠ SYSTEM CRASH · 战败破防 CG</h2>
+        <span id="runGradeStamp" class="grade-pill">B</span>
         <span id="cgRoastTag" class="cg-roast-pill">HTTP 429 限流过载</span>
       </div>
       <div id="newBest" class="newbest"></div>
@@ -223,15 +226,31 @@
 <div id="gallery" class="overlay">
   <div class="gal-panel">
     <div class="gal-head">
-      <h2>★ AI 娘档案室 · CG & ACHIEVEMENTS ★</h2>
+      <h2>★ AI 娘档案室 · CG, ACHIEVEMENTS & RECORDS ★</h2>
       <button id="closeGalleryBtn" class="cyber-btn ghost">返回</button>
     </div>
-    <div id="galGrid" class="gal-grid"></div>
-    <div class="ach-head">
-      <h3>🏆 成就里程碑</h3>
-      <span id="achSummary" class="token-pill">0 / 8 已解锁</span>
+    <div class="gal-tabs">
+      <button type="button" class="gal-tab active" data-gtab="cg">🎨 战败CG图鉴</button>
+      <button type="button" class="gal-tab" data-gtab="ach">🏆 成就里程碑</button>
+      <button type="button" class="gal-tab" data-gtab="hist">📊 历史战绩榜</button>
     </div>
-    <div id="achGrid" class="ach-grid"></div>
+    <div id="galPaneCg">
+      <div id="galGrid" class="gal-grid"></div>
+    </div>
+    <div id="galPaneAch" style="display:none;">
+      <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
+        <h3>🏆 成就里程碑</h3>
+        <span id="achSummary" class="token-pill">0 / 12 已解锁</span>
+      </div>
+      <div id="achGrid" class="ach-grid"></div>
+    </div>
+    <div id="galPaneHist" style="display:none;">
+      <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
+        <h3>📊 最近 12 场出击档案</h3>
+        <button type="button" id="clearHistBtn" class="cyber-btn ghost" style="padding:5px 10px;font-size:11px;">🗑 清空记录</button>
+      </div>
+      <div id="histList" class="hist-list"></div>
+    </div>
   </div>
 </div>
 
@@ -333,7 +352,7 @@
           <button type="button" id="autoClearBtn" class="cyber-btn ghost" style="padding:7px 10px;font-size:12px;">🗑 清除</button>
         </div>
       </div>
-      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/8 · CG 0/4</div>
+      <div id="saveProfileMeta" style="font-size:11px;opacity:.78;">全局档案：Token 0 · 最高分 0 · 成就 0/12 · CG 0/4</div>
     </div>
 
     <div id="saveSlotsGrid" class="save-slots-grid"></div>
@@ -359,6 +378,7 @@
       <h2>🎒 实时战术配装 & 13 种觉醒合成表 · BUILD</h2>
       <button type="button" id="closeBuildBtn" class="cyber-btn ghost">返回战局 [Tab]</button>
     </div>
+    <div id="buildPerkBanner" class="build-perk-badge" style="display:none;"></div>
     <div class="build-sec-title">⚡ 当前实时战斗属性</div>
     <div id="buildStatsGrid" class="build-stats-grid"></div>
     <div class="build-sec-title">🧩 已装配模组</div>
@@ -403,11 +423,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=13"></script>
+<script src="engine.js?v=14"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -640,9 +660,16 @@ const AudioSys = {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest || this.master); s.start(t); s.stop(t + dur + 0.02);
   },
-  sfx(type) {
+  sfx(type, ev) {
     switch (type) {
-      case 'shoot':  if (this.ok('shoot', 70)) this.tone(860 + Math.random() * 140, 0.055, 'square', 0.032, 430); break;
+      case 'shoot': {
+        if (this.ok('shoot', 70)) {
+          const hid = (typeof game !== 'undefined' && game && game.state && game.state.heroId) || 'gemini';
+          const baseF = hid === 'gpt' ? 540 : hid === 'deepseek' ? 720 : hid === 'claude' ? 920 : 860;
+          this.tone(baseF + Math.random() * 140, 0.055, hid === 'gpt' ? 'sawtooth' : 'square', 0.032, baseF * 0.5);
+        }
+        break;
+      }
       case 'hit':    if (this.ok('hit', 45)) this.tone(300, 0.05, 'triangle', 0.045, 120); break;
       case 'kill':   if (this.ok('kill', 40)) this.noise(0.11, 0.11, 1800); break;
       case 'pickup': if (this.ok('pickup', 35)) { this.combo = (performance.now() - (this.lastPick || 0) < 300) ? Math.min((this.combo || 0) + 1, 14) : 0; this.lastPick = performance.now();
@@ -665,6 +692,13 @@ const AudioSys = {
       case 'bossCharge': if (this.ok('bc', 300)) this.tone(90, 0.6, 'sawtooth', 0.14, 400); break;
       case 'bossDown': if (this.ok('bd', 1000)) { this.noise(1.5, 0.4, 900); [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.13, 0, null, this.ctx.currentTime + 0.2 + i * 0.1)); } break;
       case 'swarm':  if (this.ok('sw', 1000)) this.tone(300, 1.2, 'sawtooth', 0.08, 900); break;
+      case 'bountyStart': if (this.ok('bst', 300)) [523, 659, 988].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.09, 0, null, this.ctx.currentTime + i * 0.05)); break;
+      case 'bountyDone':  if (this.ok('bdn', 300)) [659, 880, 1047, 1318].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.12, 0, null, this.ctx.currentTime + i * 0.06)); break;
+      case 'rankUp':      if (this.ok('rnk', 350)) [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.14, 'sine', 0.08, f * 1.12, null, this.ctx.currentTime + i * 0.035)); break;
+      case 'structPylon':  if (this.ok('spyl', 200)) [440, 660, 880, 1320].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.1, 0, null, this.ctx.currentTime + i * 0.04)); break;
+      case 'structMedbay': if (this.ok('smed', 200)) [523, 784, 1047].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.1, 0, null, this.ctx.currentTime + i * 0.06)); break;
+      case 'structPortal': if (this.ok('sprt', 200)) { this.tone(420, 0.24, 'sine', 0.11, 1480); this.noise(0.14, 0.08, 3200, null, null, 'bandpass'); } break;
+      case 'structBarrel': if (this.ok('sbrl', 200)) { this.tone(180, 0.36, 'sawtooth', 0.15, 42); this.noise(0.26, 0.18, 1600); } break;
       case 'dead':   if (this.ok('dead', 1000)) {
         [523, 493.9, 440, 349.2].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.13, f * 0.85, null, this.ctx.currentTime + i * 0.16));
       } break;
@@ -672,18 +706,23 @@ const AudioSys = {
   },
   schedule() {
     if (!this.ctx) return;
-    const spb = 60 / 120 / 4;
+    const gs = (typeof game !== 'undefined' && game) ? game.state : null;
+    const bossOn = !!(running && gs && gs.boss && !gs.boss.dead);
+    const feverOn = !!(running && gs && (gs.styleRank === 'S' || gs.styleRank === 'SS' || gs.styleRank === 'SSS' || (gs.combo || 0) >= 80));
+    const bpm = bossOn ? 134 : (feverOn ? 128 : 122);
+    const spb = 60 / bpm / 4;
     while (this.nextT < this.ctx.currentTime + 0.12) {
       const s = this.step % 16, bar = Math.floor(this.step / 16) % 4, t = this.nextT;
       if (!this.muted) {
         const mf = n => 440 * Math.pow(2, (n - 69) / 12);
         if (running) {
           const root = [45, 41, 43, 40][bar];
-          if (s % 4 === 0) this.tone(150, 0.18, 'sine', 0.5, 40, this.music, t);
+          if (s % 4 === 0) this.tone(bossOn ? 130 : 150, 0.18, 'sine', bossOn ? 0.56 : 0.5, 40, this.music, t);
           if (s % 4 === 2) this.noise(0.04, 0.11, 9000, this.music, t, 'highpass');
-          if (this.intensity > 0.3 && s % 8 === 4) this.noise(0.12, 0.18, 2500, this.music, t, 'bandpass');
+          if ((this.intensity > 0.3 || bossOn) && s % 8 === 4) this.noise(bossOn ? 0.16 : 0.12, bossOn ? 0.22 : 0.18, 2500, this.music, t, 'bandpass');
           if ([0, 3, 6, 8, 10, 11, 14].includes(s)) this.tone(mf(root - 12 + (s === 14 ? 7 : 0)), 0.16, 'sawtooth', 0.11, 0, this.music, t);
           if (this.intensity > 0.55 && s % 2 === 1) this.tone(mf(root + 12 + [0, 3, 7, 10][(s >> 1) % 4]), 0.08, 'square', 0.03, 0, this.music, t);
+          if (feverOn && (s % 2 === 0)) this.tone(mf(root + 24 + [0, 4, 7, 12][(s >> 1) % 4]), 0.07, 'triangle', 0.032, 0, this.music, t);
         } else if (mode === 'over') {
           if (s % 4 === 0) {
             const notes = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [52, 55, 59, 64]][bar];
@@ -765,6 +804,14 @@ let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_met
 let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
 let lowFx = localStorage.getItem('neon_lowfx') === '1';
 let unlockedCGs = new Set(JSON.parse(localStorage.getItem('neon_cgs') || '[]'));
+let heroPerks = (() => { try { return JSON.parse(localStorage.getItem('neon_hero_perks_v1') || '{}') || {}; } catch { return {}; } })();
+let runHistory = (() => { try { const a = JSON.parse(localStorage.getItem('neon_history_v1') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
+function getSelectedPerk(hid) {
+  const list = HERO_PERKS[hid] || [];
+  const cur = heroPerks[hid];
+  if (list.some(p => p.id === cur)) return cur;
+  return list[0] ? list[0].id : null;
+}
 
 const RUN_SAVE_KEY = 'neon_autosave_run_v1';
 const SLOTS_KEY = 'neon_save_slots_v1';
@@ -777,6 +824,8 @@ function saveMeta() {
     localStorage.setItem('neon_meta', JSON.stringify(metaLevels));
     localStorage.setItem('neon_achs', JSON.stringify([...unlockedAchs]));
     localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
+    localStorage.setItem('neon_hero_perks_v1', JSON.stringify(heroPerks));
+    localStorage.setItem('neon_history_v1', JSON.stringify(runHistory.slice(0, 12)));
     localStorage.setItem('neon_best', String(best));
     localStorage.setItem('neon_hero', selectedHero);
     localStorage.setItem('neon_mode', selectedMode);
@@ -831,10 +880,27 @@ function renderRoster() {
     });
   });
 
+  const curPerk = getSelectedPerk(hero.id);
+  const perks = HERO_PERKS[hero.id] || [];
   $('heroDetail').innerHTML = `
     <div><b>专属武器</b> ${hero.weapon} · <b>固有被动「${hero.passiveName}」</b>${hero.passiveDesc}</div>
     <div><b>终极技「${hero.ultName}」</b>${hero.ultDesc}</div>
+    <div class="perk-row">
+      ${perks.map(pk => `
+        <button type="button" class="perk-pill ${pk.id === curPerk ? 'active' : ''}" data-perk="${pk.id}">
+          <div class="pk-t"><span>${pk.icon} ${pk.name}</span><span style="font-size:10px;opacity:.78;">${pk.id === curPerk ? '✓ 已装载' : pk.short}</span></div>
+          <div class="pk-d">${pk.desc}</div>
+        </button>
+      `).join('')}
+    </div>
   `;
+  $('heroDetail').querySelectorAll('.perk-pill').forEach(btn => {
+    bindTap(btn, () => {
+      heroPerks[hero.id] = btn.dataset.perk;
+      saveMeta();
+      renderRoster();
+    });
+  });
   renderModes();
   updateTokenBadges();
   renderResumeBar();
@@ -1266,6 +1332,16 @@ function renderBuildModal() {
   const S = game.state;
   const P = localPlayer();
   const lvls = P.upgradeLevels || {};
+  const pkObj = (HERO_PERKS[P.heroId] || []).find(x => x.id === P.heroPerk);
+  const pb = $('buildPerkBanner');
+  if (pb) {
+    if (pkObj) {
+      pb.style.display = 'flex';
+      pb.innerHTML = `<span><b>${pkObj.icon} 专属特化 · ${pkObj.name}</b> — ${pkObj.desc}</span><span style="color:#ffd166;font-family:Consolas,monospace;">风格 ${S.styleRank || 'D'} · 悬赏 ${S.bountiesDone || 0}</span>`;
+    } else {
+      pb.style.display = 'none';
+    }
+  }
   const atkEff = Math.round(P.dmg * (1 + (S.level - 1) * 0.032));
   const aps = (1 / Math.max(0.05, P.fireInterval)).toFixed(2);
   const stats = [
@@ -1308,6 +1384,24 @@ function renderBuildModal() {
       </div>
     `;
   }).join('');
+  const hl = $('histList');
+  if (hl) {
+    hl.innerHTML = runHistory.length ? runHistory.map(r => {
+      const h = HEROES[r.heroId] || HEROES.gemini;
+      const dt = new Date(r.at || Date.now());
+      const ts = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      return `
+        <div class="hist-row">
+          <span class="grade-pill g-${r.grade[0]}">${r.grade}</span>
+          <div>
+            <div class="hist-meta" style="color:${h.color}">${h.shortName} · ${r.perkName || '默认'} · ${r.modeName}/${r.diffName}</div>
+            <div class="hist-sub">${ts} · LV.${r.level} · 击杀 ${r.kills} · 悬赏 ${r.bounties || 0} · 最高连击 ${r.maxCombo || 0}</div>
+          </div>
+          <div class="hist-nums">${r.timeStr}<br>${r.score} 分</div>
+        </div>
+      `;
+    }).join('') : '<div style="text-align:center;padding:24px;font-size:12.5px;opacity:.72;">暂无战局记录，完成任意一局出击后将自动录入高光档案！</div>';
+  }
 }
 function toggleBuildModal(force) {
   const isOpen = $('buildModal').classList.contains('show');
@@ -1379,7 +1473,8 @@ function launchGame(opts) {
   const gESkills = Array.isArray(opts.enemySkills) ? opts.enemySkills : selectedEnemySkills;
   game = createGame({
     seed: opts.seed,
-    heroId: myHero, gameMode: gMode, difficulty: gDiff, enemySkills: gESkills, meta: opts.meta || metaLevels,
+    heroId: myHero, heroPerk: opts.heroPerk !== undefined ? opts.heroPerk : getSelectedPerk(myHero),
+    gameMode: gMode, difficulty: gDiff, enemySkills: gESkills, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
     coop: opts.coop || null, saveData: opts.saveData || null,
   });
@@ -2088,6 +2183,7 @@ function buildBackupBundle() {
     v: 1, exportedAt: Date.now(),
     profile: {
       tokens, best, metaLevels, unlockedAchs: [...unlockedAchs], unlockedCGs: [...unlockedCGs],
+      heroPerks, runHistory: runHistory.slice(0, 12),
       selectedHero, selectedMode, selectedDifficulty, selectedEnemySkills, lowFx, volLevel: AudioSys.volLevel,
     },
     autoRun: readAutoSaveRun(),
@@ -2108,6 +2204,8 @@ function applyBackupBundle(bundle) {
   if (pf.metaLevels) metaLevels = Object.assign({}, pf.metaLevels);
   if (Array.isArray(pf.unlockedAchs)) unlockedAchs = new Set(pf.unlockedAchs);
   if (Array.isArray(pf.unlockedCGs)) unlockedCGs = new Set(pf.unlockedCGs);
+  if (pf.heroPerks && typeof pf.heroPerks === 'object') heroPerks = Object.assign({}, pf.heroPerks);
+  if (Array.isArray(pf.runHistory)) runHistory = pf.runHistory.slice(0, 12);
   if (pf.selectedHero && HEROES[pf.selectedHero]) selectedHero = pf.selectedHero;
   if (pf.selectedMode && GAME_MODES[pf.selectedMode]) selectedMode = pf.selectedMode;
   if (pf.selectedDifficulty && DIFFICULTIES[pf.selectedDifficulty]) selectedDifficulty = pf.selectedDifficulty;
@@ -2558,7 +2656,22 @@ bindTap($('refundShopBtn'), () => {
   AudioSys.sfx('reroll');
 });
 
-bindTap($('galleryBtn'), () => { renderGallery(); show('gallery'); });
+let curGalleryTab = 'cg';
+function switchGalleryTab(tab) {
+  curGalleryTab = tab || 'cg';
+  document.querySelectorAll('.gal-tab').forEach(b => b.classList.toggle('active', b.dataset.gtab === curGalleryTab));
+  $('galPaneCg').style.display = curGalleryTab === 'cg' ? 'block' : 'none';
+  $('galPaneAch').style.display = curGalleryTab === 'ach' ? 'block' : 'none';
+  $('galPaneHist').style.display = curGalleryTab === 'hist' ? 'block' : 'none';
+}
+document.querySelectorAll('.gal-tab').forEach(b => bindTap(b, () => switchGalleryTab(b.dataset.gtab)));
+bindTap($('clearHistBtn'), () => {
+  runHistory = [];
+  saveMeta();
+  renderGallery();
+  toast('🗑 已清空历史战绩榜');
+});
+bindTap($('galleryBtn'), () => { renderGallery(); switchGalleryTab(curGalleryTab); show('gallery'); });
 bindTap($('closeGalleryBtn'), () => show('title'));
 bindTap($('lbClose'), () => show('gallery'));
 
@@ -2605,6 +2718,24 @@ function renderGallery() {
       </div>
     `;
   }).join('');
+  const hl = $('histList');
+  if (hl) {
+    hl.innerHTML = runHistory.length ? runHistory.map(r => {
+      const h = HEROES[r.heroId] || HEROES.gemini;
+      const dt = new Date(r.at || Date.now());
+      const ts = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      return `
+        <div class="hist-row">
+          <span class="grade-pill g-${r.grade[0]}">${r.grade}</span>
+          <div>
+            <div class="hist-meta" style="color:${h.color}">${h.shortName} · ${r.perkName || '默认'} · ${r.modeName}/${r.diffName}</div>
+            <div class="hist-sub">${ts} · LV.${r.level} · 击杀 ${r.kills} · 悬赏 ${r.bounties || 0} · 最高连击 ${r.maxCombo || 0}</div>
+          </div>
+          <div class="hist-nums">${r.timeStr}<br>${r.score} 分</div>
+        </div>
+      `;
+    }).join('') : '<div style="text-align:center;padding:24px;font-size:12.5px;opacity:.72;">暂无战局记录，完成任意一局出击后将自动录入高光档案！</div>';
+  }
 }
 
 function toast(msg) { toastMsg = { msg, t: 1.6 }; }
@@ -2749,22 +2880,34 @@ function gameOver() {
   }
   const earned = calcTokens(S) + bonusAch;
   tokens += earned;
+
+  const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
+  const timeStr = `${mm}:${String(ss).padStart(2, '0')}`;
+  const gmN = (GAME_MODES[S.gameMode] || GAME_MODES.normal).name;
+  const dfN = (DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard).name;
+  const gradeScore = S.time * 0.65 + (S.bossesKilled || 0) * 85 + (S.bountiesDone || 0) * 40 + (S.maxCombo || 0) * 0.25 + (S.level || 1) * 4;
+  const runGrade = gradeScore >= 460 ? 'S+' : gradeScore >= 280 ? 'S' : gradeScore >= 165 ? 'A' : gradeScore >= 80 ? 'B' : 'C';
+  const pkObj = (HERO_PERKS[hid] || []).find(x => x.id === lp.heroPerk);
+  runHistory.unshift({
+    at: Date.now(), heroId: hid, perkName: pkObj ? pkObj.name : '', modeName: gmN, diffName: dfN,
+    timeStr, score, kills: S.kills, level: S.level, maxCombo: S.maxCombo || 0, bounties: S.bountiesDone || 0, grade: runGrade,
+  });
+  if (runHistory.length > 12) runHistory.length = 12;
   saveMeta();
   updateTokenBadges();
 
-  const gmN = (GAME_MODES[S.gameMode] || GAME_MODES.normal).name;
-  const dfN = (DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard).name;
   $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${gmN} · ${dfN} · +${earned} Token`;
+  const gs = $('runGradeStamp');
+  if (gs) { gs.textContent = runGrade; gs.className = `grade-pill g-${runGrade[0]}`; }
 
-  const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   const evos = Object.keys(S.upgradeLevels).filter(k => k.startsWith('evo_')).length;
   $('stats').innerHTML = `
-    <span>存活</span><b>${mm}:${String(ss).padStart(2, '0')}</b>
+    <span>存活</span><b>${timeStr}</b>
     <span>得分</span><b>${score}</b>
     <span>击杀</span><b>${S.kills}</b>
-    <span>最高连击</span><b>${S.maxCombo}</b>
+    <span>最高连击</span><b>${S.maxCombo} (${getStyleRank(S.maxCombo)})</b>
     <span>等级</span><b>LV.${S.level} (阶段${S.stage || 1})</b>
-    <span>BOSS击破</span><b>${S.bossesKilled || 0}</b>
+    <span>悬赏 / BOSS</span><b>${S.bountiesDone || 0}赏 · ${S.bossesKilled || 0}冠</b>
     <span>觉醒武装</span><b>${evos} / ${EVOLUTIONS.length}</b>
     <span>获得 Token</span><b>+${earned}</b>
   `;
@@ -2841,13 +2984,32 @@ function handleEvents() {
     if (ev.type === 'beaconDone') { banner('信标同步完成 · 超频空投!', '#2dd4bf'); AudioSys.sfx('chest'); }
     if (ev.type === 'structure') {
       const sMsgs = {
-        pylon: ['⚡ 超频算力塔过载清场 · 全员 7s 暴走!', '#38bdf8'],
-        medbay: ['🏥 纳米修复站激活 · 净化负面并回血满盾!', '#5dff9a'],
-        portal: ['🌀 相位传送门跃迁成功!', '#c084fc'],
-        barrel: ['💣 电磁脉冲罐引爆 · 冻结并重创周遭敌群!', '#fb923c'],
+        pylon: ['⚡ 超频算力塔过载清场 · 全员 7s 暴走!', '#38bdf8', 'structPylon'],
+        medbay: ['🏥 纳米修复站激活 · 净化负面并回血满盾!', '#5dff9a', 'structMedbay'],
+        portal: ['🌀 相位传送门跃迁成功!', '#c084fc', 'structPortal'],
+        barrel: ['💣 电磁脉冲罐引爆 · 冻结并重创周遭敌群!', '#fb923c', 'structBarrel'],
       };
       const sm = sMsgs[ev.kind];
-      if (sm) { banner(sm[0], sm[1]); AudioSys.sfx(ev.kind === 'portal' ? 'dash' : 'chest'); }
+      if (sm) { banner(sm[0], sm[1]); AudioSys.sfx(sm[2]); }
+    }
+    if (ev.type === 'bounty') {
+      if (ev.status === 'start') {
+        banner(`🎯 战术悬赏: ${ev.title}`, '#ffd166');
+        toast(ev.desc);
+        AudioSys.sfx('bountyStart');
+      } else if (ev.status === 'done') {
+        banner(`✔ 悬赏完成 · ${ev.title}`, '#5dff9a');
+        toast(`奖励已发放: ${ev.rewardText}`);
+        AudioSys.sfx('bountyDone');
+      } else if (ev.status === 'fail') {
+        toast(`✕ 悬赏结束: ${ev.title}`);
+      }
+    }
+    if (ev.type === 'rankUp') {
+      if (ev.rank === 'S' || ev.rank === 'SS' || ev.rank === 'SSS') {
+        toast(`🔥 算力连击评级突破 → ${ev.rank}!`);
+        AudioSys.sfx('rankUp');
+      }
     }
     if (ev.type === 'achievement' && !unlockedAchs.has(ev.id)) {
       unlockedAchs.add(ev.id);
@@ -2863,9 +3025,17 @@ function handleEvents() {
       showCutin(uid); showComm(HERO_LORE[uid].comms.ult, uid);
     }
     if (ev.type === 'pick' && ev.evo && (!ev.playerId || ev.playerId === lp.id)) { banner('★ 武装超限觉醒 ★', '#ffd166'); showComm(comms.evo); }
+    if (ev.type === 'aegis' && (!ev.playerId || ev.playerId === lp.id)) {
+      const dv = $('dmgVignette');
+      if (dv) { dv.classList.remove('hurt'); dv.classList.add('aegis'); setTimeout(() => dv.classList.remove('aegis'), 240); }
+    }
     if (ev.type === 'hurt' && (!ev.playerId || ev.playerId === lp.id)) {
       flash = Math.max(flash, ev.shielded ? 0.12 : 0.25);
       hurtFaceTimer = 0.9;
+      if (!ev.shielded) {
+        const dv = $('dmgVignette');
+        if (dv) { dv.classList.remove('aegis'); dv.classList.add('hurt'); setTimeout(() => dv.classList.remove('hurt'), 200); }
+      }
       const wrap = $('hudAvatarWrap');
       wrap.classList.remove('hurt'); void wrap.offsetWidth; wrap.classList.add('hurt');
     }
@@ -3076,11 +3246,36 @@ function updateAnimeHud(S, dt) {
   $('hudTime').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
   $('hudBossCd').textContent = S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`;
 
+  const rank = S.styleRank || getStyleRank(S.combo || 0);
   const cb = $('comboBadge');
   cb.classList.toggle('show', S.combo >= 3);
   cb.classList.toggle('fever', S.combo >= 50 || P.overdrive > 0);
-  cb.textContent = P.overdrive > 0 ? `OVERDRIVE · ${S.combo} COMBO` : (S.combo >= 50 ? `FEVER · ${S.combo} COMBO` : `${S.combo} COMBO`);
+  const cbText = P.overdrive > 0 ? `OVERDRIVE · ${S.combo} COMBO` : (S.combo >= 50 ? `FEVER · ${S.combo} COMBO` : `${S.combo} COMBO`);
+  cb.innerHTML = `<span class="rank-pill r-${rank}">${rank}</span>${cbText}`;
   $('hudAvatarWrap').classList.toggle('fever', S.combo >= 50 || P.overdrive > 0);
+
+  const dvEl = $('dmgVignette');
+  if (dvEl) dvEl.classList.toggle('low', !P.downed && hpPct < 28);
+
+  const bhEl = $('bountyHud');
+  if (bhEl) {
+    const bt = S.bounty;
+    $('hud').classList.toggle('has-bounty', !!bt);
+    bhEl.classList.toggle('show', !!bt);
+    if (bt) {
+      const pct = bt.kind === 'untouchable'
+        ? Math.min(100, Math.max(0, (1 - bt.ttl / (bt.maxTtl || 20)) * 100))
+        : Math.min(100, Math.max(0, (bt.progress / Math.max(1, bt.need)) * 100));
+      const pTxt = bt.kind === 'untouchable' ? `${Math.max(0, Math.ceil(bt.ttl))}s` : `${Math.min(bt.need, Math.floor(bt.progress))}/${bt.need}`;
+      bhEl.innerHTML = `
+        <div class="bounty-top"><span>🎯 ${bt.title}</span><b>${pTxt} · ${Math.max(0, Math.ceil(bt.ttl))}s</b></div>
+        <div class="bounty-bar"><div class="bounty-fill" style="width:${pct.toFixed(1)}%"></div></div>
+        <div class="bounty-sub"><span>${bt.desc}</span><span style="color:#ffd166;">${bt.rewardText}</span></div>
+      `;
+    } else if (bhEl.innerHTML) {
+      bhEl.innerHTML = '';
+    }
+  }
 
   if (commTimer > 0) { commTimer -= dt; if (commTimer <= 0) $('commBubble').classList.remove('show'); }
   if (chatFeedItems.length) {
@@ -3696,6 +3891,23 @@ function render(S, dt) {
     for (const pl of players) {
       const ph = HEROES[pl.heroId || S.heroId];
       if (!pl.downed) {
+        if (!lowFx && !busyFx && (pl.dashTime > 0 || S.styleRank === 'S' || S.styleRank === 'SS' || S.styleRank === 'SSS')) {
+          if (!pl._trail) pl._trail = [];
+          if (!pl._trailT || S.time - pl._trailT >= 0.032) {
+            pl._trailT = S.time;
+            if (pl._trail.length >= 6) pl._trail.shift();
+            pl._trail.push({ x: pl.x, y: pl.y, t: S.time });
+          }
+          for (let ti = 0; ti < pl._trail.length; ti++) {
+            const tr = pl._trail[ti];
+            const age = S.time - tr.t;
+            if (age > 0.24) continue;
+            ctx.globalAlpha = (1 - age / 0.24) * 0.28;
+            ctx.fillStyle = S.styleRank === 'SSS' ? '#ff006e' : ph.color;
+            ctx.beginPath(); ctx.arc(tr.x, tr.y, 14 * (1 - age * 1.4), 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
         ctx.drawImage(glow(ph.color), pl.x - (pl.magnet || 95) * 0.24, pl.y - (pl.magnet || 95) * 0.24, (pl.magnet || 95) * 0.48, (pl.magnet || 95) * 0.48);
       } else {
         // 倒地待救援圈 (78px)
@@ -3718,6 +3930,15 @@ function render(S, dt) {
       ctx.globalAlpha = pl.downed ? 0.55 : (pl.iframes > 0 && Math.floor(performance.now() / 60) % 2 ? 0.35 : 1);
 
       if (!pl.downed) {
+        if (S.styleRank === 'S' || S.styleRank === 'SS' || S.styleRank === 'SSS') {
+          ctx.save(); ctx.rotate(-S.time * 2.6);
+          ctx.strokeStyle = S.styleRank === 'SSS' ? '#ff006e' : '#ffd166';
+          ctx.lineWidth = S.styleRank === 'SSS' ? 2.4 : 1.8;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
         ctx.save(); ctx.rotate(S.time * 1.8);
         ctx.strokeStyle = ph.color; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
         ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);

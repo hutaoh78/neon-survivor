@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, HEROES, HERO_PERKS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -271,7 +271,7 @@ for (const heroId of Object.keys(HEROES)) {
     if (S2.dmgStats.nova <= 0) fail('dmgStats.nova was not recorded');
     if (!S2.newAchievements.some(a => a.id === 'ach_goldfish')) fail('ach_goldfish did not unlock');
   }
-  if (!Array.isArray(ACHIEVEMENTS) || ACHIEVEMENTS.length < 8 || META_SHOP.length !== 6 || Object.keys(GAME_MODES).length < 6) {
+  if (!Array.isArray(ACHIEVEMENTS) || ACHIEVEMENTS.length < 12 || META_SHOP.length < 8 || Object.keys(GAME_MODES).length < 6) {
     fail('exported GAME_MODES / META_SHOP / ACHIEVEMENTS shape unexpected');
   }
   console.log(`v3_features ok: beacons=${S.beaconsDone} mainDmg=${Math.round(S.dmgStats.main)} achSeen=${achSeen} gfKilled=${S2.goldfishKilled}`);
@@ -843,6 +843,122 @@ for (const heroId of Object.keys(HEROES)) {
   const err13 = checkInvariants(S13, 'v13_arena_synergy');
   if (err13) fail(err13);
   console.log(`v13_arena_synergy ok: structuresUsed=${S13.structuresUsed} active=${S13.structures.length}`);
+}
+
+// 21) V14: 8 Hero Signature Perks, MetaShop(8), Achievements(12), Style Rank Fever, Tactical Bounties + persistence
+{
+  if (META_SHOP.length < 8 || !META_SHOP.some(m => m.id === 'm_shield') || !META_SHOP.some(m => m.id === 'm_crit')) {
+    fail(`v14 META_SHOP missing m_shield/m_crit: len=${META_SHOP.length}`);
+  }
+  if (ACHIEVEMENTS.length < 12 || !ACHIEVEMENTS.some(a => a.id === 'ach_bounty') || !ACHIEVEMENTS.some(a => a.id === 'ach_sss')) {
+    fail(`v14 ACHIEVEMENTS missing ach_bounty/ach_sss: len=${ACHIEVEMENTS.length}`);
+  }
+  for (const hid of Object.keys(HEROES)) {
+    if (!Array.isArray(HERO_PERKS[hid]) || HERO_PERKS[hid].length !== 2) fail(`v14 HERO_PERKS[${hid}] count != 2`);
+  }
+
+  // Test 1: gemini_flash (dash CD -25%, dashBuff=2.5s, fires 4 shards)
+  const gGF = createGame({ heroId: 'gemini', heroPerk: 'gemini_flash', seed: 14001 });
+  gGF.update(DT, { mx: 1, my: 0, dash: true });
+  const pGF = gGF.state.player;
+  if (Math.abs(pGF.dashCd - (1.35 * 0.75 - DT)) > 0.05 || pGF.dashBuff < 2.2 || gGF.state.bullets.length < 4) {
+    fail(`v14 gemini_flash failed: dashCd=${pGF.dashCd} dashBuff=${pGF.dashBuff} b=${gGF.state.bullets.length}`);
+  }
+
+  // Test 2: gemini_pro (25-gem nova)
+  const gGP = createGame({ heroId: 'gemini', heroPerk: 'gemini_pro', seed: 14002 });
+  const pGP = gGP.state.player;
+  for (let i = 0; i < 25; i++) gGP.state.gems.push({ x: pGP.x, y: pGP.y, v: 2, kind: 'xp', mag: false, spd: 0, t: 0, dead: false });
+  gGP.update(DT, {});
+  if (!gGP.state.novas.some(n => n.maxR === 240)) fail('v14 gemini_pro 25-gem nova did not trigger');
+
+  // Test 3: gpt_o1 (pierce+2, crit+0.10, crit lightning) & gpt_dragon (hurt wave)
+  const gO1 = createGame({ heroId: 'gpt', heroPerk: 'gpt_o1', seed: 14003 });
+  const pO1 = gO1.state.player;
+  if (pO1.pierce !== HEROES.gpt.stats.pierce + 2) fail(`v14 gpt_o1 pierce mismatch: ${pO1.pierce}`);
+  pO1.critChance = 1.0;
+  const eO1 = { id: 70001, type: 'tank', x: pO1.x + 30, y: pO1.y, r: 22, hp: 500, maxHp: 500, shieldHp: 0, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, dead: false };
+  const eO2 = { id: 70002, type: 'grunt', x: pO1.x + 80, y: pO1.y, r: 12, hp: 500, maxHp: 500, shieldHp: 0, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, dead: false };
+  gO1.state.enemies.push(eO1, eO2);
+  gO1.state.bullets.push({ x: eO1.x, y: eO1.y, vx: 100, vy: 0, life: 1, pierce: 0, homing: 0, dmgMult: 1, splashR: 0, shape: 'code', color: '#fff', ownerIdx: 0, hit: [] });
+  gO1.update(DT, {});
+  if (gO1.state.bolts.length === 0) fail('v14 gpt_o1 crit lightning did not trigger');
+
+  const gDr = createGame({ heroId: 'gpt', heroPerk: 'gpt_dragon', seed: 14004 });
+  const pDr = gDr.state.player;
+  if (pDr.maxHp !== HEROES.gpt.stats.hp + 40 || pDr.maxShield !== Math.round(HEROES.gpt.stats.hp * 0.42) + 45) fail('v14 gpt_dragon stats failed');
+  gDr.state.enemies.push({ id: 70003, type: 'tank', x: pDr.x, y: pDr.y, r: 25, hp: 500, maxHp: 500, shieldHp: 0, speed: 0, dmg: 10, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, dead: false });
+  pDr.shield = 0; pDr.iframes = 0;
+  gDr.update(DT, {});
+  if (!gDr.state.novas.some(n => n.maxR === 190 && n.src === 'aegis')) fail('v14 gpt_dragon hurt wave failed');
+
+  // Test 4: deepseek ds_r1 (orbit+1, chain+2, chain frost) & ds_open (drone+1, summon +35%)
+  const gR1 = createGame({ heroId: 'deepseek', heroPerk: 'ds_r1', seed: 14005 });
+  if (gR1.state.player.orbitCount < 2 || gR1.state.player.chain < 3) fail('v14 ds_r1 base bonuses failed');
+  const gOp = createGame({ heroId: 'deepseek', heroPerk: 'ds_open', seed: 14006 });
+  if (gOp.state.player.droneCount < 1 || !(gOp.state.player.xpGainMult > HEROES.deepseek.stats.xpGainMult)) fail('v14 ds_open failed');
+
+  // Test 5: claude_artifact (4-shot double petal + splash) & claude_const (shield + aegis reflect+4)
+  const gCA = createGame({ heroId: 'claude', heroPerk: 'claude_artifact', seed: 14007 });
+  const pCA = gCA.state.player;
+  pCA.shotCount = 3; pCA.fireCd = 0;
+  gCA.state.enemies.push({ id: 70004, type: 'grunt', x: pCA.x + 120, y: pCA.y, r: 12, hp: 500, maxHp: 500, shieldHp: 0, speed: 0, dmg: 0, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, cvx: 0, cvy: 0, dead: false });
+  gCA.update(DT, {});
+  if (gCA.state.bullets.length < HEROES.claude.stats.multishot + 2) fail(`v14 claude_artifact expected +2 petals got bullets=${gCA.state.bullets.length}`);
+
+  const gCC = createGame({ heroId: 'claude', heroPerk: 'claude_const', seed: 14008 });
+  const pCC = gCC.state.player;
+  if (pCC.maxShield !== HEROES.claude.stats.baseShield + 55) fail('v14 claude_const shield mismatch');
+  gCC.update(DT, { shield: true });
+  if (pCC.aegisReflectLeft < 8) fail(`v14 claude_const reflectLeft=${pCC.aegisReflectLeft}`);
+
+  // Test 6: Style Rank Fever & Tactical Bounty Lifecycle + Save/Snapshot persistence
+  if (getStyleRank(0) !== 'D' || getStyleRank(100) !== 'S' || getStyleRank(250) !== 'SSS') fail('v14 getStyleRank thresholds wrong');
+  const gB = createGame({ heroId: 'gemini', heroPerk: 'gemini_flash', seed: 14009 });
+  const SB = gB.state;
+  SB.combo = 260; SB.comboTimer = 5;
+  SB.bountyTimer = 0.01;
+  gB.update(DT, {});
+  if (SB.styleRank !== 'SSS' || !SB.bounty) fail(`v14 rank/bounty start failed: rank=${SB.styleRank} bounty=${!!SB.bounty}`);
+  // Force completion of kill_rush bounty
+  SB.kills += SB.bounty.need + 2;
+  const tokBefore = calcTokens(SB);
+  gB.update(DT, {});
+  if (SB.bountiesDone < 1 || SB.bounty !== null) fail(`v14 bounty done failed: done=${SB.bountiesDone}`);
+  const tokAfter = calcTokens(SB);
+  if (!(tokAfter > tokBefore)) fail(`v14 calcTokens bounty bonus missing: ${tokBefore} -> ${tokAfter}`);
+
+  // Persistence check: heroPerk, styleRank, bountiesDone, active bounty (untouchable)
+  SB.gems.length = 0;
+  SB.xp = 0;
+  while (SB.phase === 'levelup') autoChoose(gB, 0);
+  SB.phase = 'play';
+  SB.bounty = null;
+  SB.bountyTimer = 0.01;
+  gB.update(DT, {});
+  const sv14 = JSON.parse(JSON.stringify(gB.exportSave()));
+  const gB2 = createGame({ saveData: sv14 });
+  if (gB2.state.player.heroPerk !== 'gemini_flash' || gB2.state.bountiesDone < 1 || gB2.state.styleRank !== 'SSS' || !gB2.state.bounty) {
+    fail('v14 save/restore lost perk/bounty/rank');
+  }
+  const snap14 = serializeSnapshot(SB);
+  const gB3 = createGame({ seed: 1 });
+  applySnapshot(gB3.state, snap14);
+  if (gB3.state.player.heroPerk !== 'gemini_flash' || gB3.state.styleRank !== 'SSS' || gB3.state.bountiesDone < 1 || !gB3.state.bounty) {
+    fail('v14 snapshot lost perk/bounty/rank');
+  }
+  // Verify untouchable bounty fails cleanly on real HP damage to P
+  while (SB.phase === 'levelup') autoChoose(gB, 0);
+  if (SB.bounty && SB.bounty.kind === 'untouchable') {
+    SB.player.shield = 0; SB.player.maxShield = 0; SB.player.iframes = 0; SB.player.aegisLevel = 0; SB.player.aegisPlates.length = 0;
+    SB.ebullets.push({ x: SB.player.x, y: SB.player.y, vx: 0, vy: 0, r: 8, dmg: 18, life: 1 });
+    gB.update(DT, {});
+    if (SB.bounty !== null) fail('v14 untouchable did not fail on real HP loss');
+  }
+
+  const err14 = checkInvariants(SB, 'v14_perks_bounty_rank');
+  if (err14) fail(err14);
+  console.log(`v14_perks_bounty_rank ok: rank=${SB.styleRank} bountiesDone=${SB.bountiesDone} achs=${ACHIEVEMENTS.length} shop=${META_SHOP.length}`);
 }
 
 if (failures.length) {
