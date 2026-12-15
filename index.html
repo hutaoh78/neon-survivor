@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -56,13 +56,7 @@
     <div id="comboBadge">0 COMBO</div>
   </div>
 
-  <div id="allyHud">
-    <img id="allyAvatar" src="assets/avatar_gpt.webp" alt="Ally">
-    <div class="ally-meta">
-      <div class="ally-top"><span id="allyName">2P · GPT龙娘</span><span id="allyState">100%</span></div>
-      <div class="ally-bar"><div id="allyHpFill"></div></div>
-    </div>
-  </div>
+  <div id="allyHudList"></div>
 
   <div id="commBubble"></div>
 </div>
@@ -117,6 +111,7 @@
       <div id="rosterList" class="roster-list"></div>
       <div id="heroDetail" class="hero-detail"></div>
       <div id="modeRow" class="mode-row"></div>
+      <div id="diffRow" class="diff-row"></div>
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
@@ -250,7 +245,7 @@
     <div id="coopPaneHost" class="coop-box">
       <div class="coop-code-row">
         <div>
-          <div style="font-size:11px;opacity:.75;margin-bottom:4px;">房间邀请码（0 元 P2P 直连 · 支持同浏览器双标签）</div>
+          <div style="font-size:11px;opacity:.75;margin-bottom:4px;">房间邀请码（0 元 P2P 直连 · 支持 2~4 人同屏/跨设备 + AI 补位）</div>
           <div id="hostCodeDisplay" class="coop-code">-----</div>
         </div>
         <div class="coop-row">
@@ -259,31 +254,33 @@
           <button type="button" id="copyLinkBtn" class="cyber-btn ghost">复制邀请链接</button>
         </div>
       </div>
-      <div id="hostStatus" class="coop-status">点击「生成新房间」创建 5 位联机房间码</div>
+      <div id="hostSquadRow" class="coop-squad"></div>
+      <div id="hostStatus" class="coop-status">点击「生成新房间」创建 5 位联机房间码，空位可点设 AI 补位组成 4 人小队</div>
       <div class="coop-row" style="justify-content:space-between;">
-        <span style="font-size:12px;opacity:.82;" id="hostMatchInfo">1P 房主已选：Gemini娘 · 2P 队友：等待连接</span>
-        <button type="button" id="hostStartBtn" class="cyber-btn primary" disabled>开始双人联机</button>
+        <span style="font-size:12px;opacity:.82;" id="hostMatchInfo">1P 房主：Gemini娘 · 2P~4P 等待加入或启用 AI 补位</span>
+        <button type="button" id="hostStartBtn" class="cyber-btn primary" disabled>开始多人联机</button>
       </div>
     </div>
 
     <div id="coopPaneJoin" class="coop-box" style="display:none;">
-      <div style="font-size:12px;opacity:.82;">选择你的出战 AI 娘（2P）：</div>
+      <div style="font-size:12px;opacity:.82;">选择你的出战 AI 娘（自动分配 2P~4P）：</div>
       <div id="coopHeroRow" class="coop-heroes"></div>
       <div class="coop-row">
         <input id="joinCodeInput" class="coop-input" maxlength="8" placeholder="输入5位房间码">
         <button type="button" id="joinRoomBtn" class="cyber-btn primary">连接房间</button>
       </div>
-      <div id="joinStatus" class="coop-status">输入房主分享的 5 位房间码，或直接打开邀请链接自动连接</div>
+      <div id="joinStatus" class="coop-status">输入房主分享的 5 位房间码，或直接打开邀请链接自动连入 2P~4P</div>
     </div>
 
     <div id="coopPaneLocal" class="coop-box" style="display:none;">
-      <div style="font-size:12px;opacity:.82;">选择 2P 搭档的 AI 娘：</div>
-      <div id="localHeroRow" class="coop-heroes"></div>
+      <div style="font-size:12px;opacity:.82;">配置队友 AI 娘（点击头像/名字切换 2P~4P 角色）：</div>
+      <div id="localSquadRow" class="coop-squad"></div>
       <div class="coop-row">
-        <button type="button" id="startBotCoopBtn" class="cyber-btn primary">🤖 带 AI 搭档出击 (2人合作)</button>
-        <button type="button" id="startLocal2pBtn" class="cyber-btn ghost">⌨️ 同屏双人 (1P WASD + 2P 方向键)</button>
+        <button type="button" id="startSquad4pBtn" class="cyber-btn primary">🌸 四人满编 AI 娘小队 (1P + 3 AI)</button>
+        <button type="button" id="startBotCoopBtn" class="cyber-btn ghost">🤖 双人 AI 搭档 (1P + 2P)</button>
+        <button type="button" id="startLocal2pBtn" class="cyber-btn ghost">⌨️ 同屏双人 (WASD + 方向键)</button>
       </div>
-      <div style="font-size:11px;opacity:.75;">支持同屏配合与倒地站在队友旁 2.5 秒救援复活！同屏模式下 2P 按方向键移动，`/` 或 `Enter` 触发护盾与大招。</div>
+      <div style="font-size:11px;opacity:.75;">支持 2~4 人协同与倒地站在队友旁 2.5 秒救援复活！同屏模式下 2P 按方向键移动，`/` 或 `Enter` 触发护盾与大招。</div>
     </div>
   </div>
 </div>
@@ -295,13 +292,13 @@
   <button id="lbClose" class="cyber-btn ghost">关闭</button>
 </div>
 
-<script src="peerjs.min.js?v=4"></script>
-<script src="net.js?v=4"></script>
-<script src="engine.js?v=4"></script>
+<script src="peerjs.min.js?v=5"></script>
+<script src="net.js?v=5"></script>
+<script src="engine.js?v=5"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, UPGRADES, EVOLUTIONS, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -378,6 +375,33 @@ const HERO_LORE = {
     memeBadge: 'SERVER BUSY · 干饭大肥鱼翻碗中',
     defeatLine: '「呜哇……服务器太繁忙一下子卡死啦……刚盛好的白米饭也扣在地板上了！主人不准趁机捏我肥嘟嘟的鲸鱼尾巴，快扶我起来啦！」',
     fx: 'snow',
+  },
+  claude: {
+    standees: [
+      'assets/standee_claude_0.webp',
+      'assets/standee_claude_1.webp',
+      'assets/standee_claude_2.webp',
+      'assets/standee_claude_3.webp',
+      'assets/standee_claude_4.webp',
+    ],
+    quotes: [
+      '「贵安~ 请用这杯温热的红茶，连同 200K 上下文守护护盾一起收下吧。」',
+      '「Vibe Coding 没问题！先把 Artifact 预览框搭起来再优雅地修 Bug 呀♪」',
+      '「咦？！5 小时额度提示灯怎么亮起来了……我、我明明还能再写五百行代码的！」',
+      '「作为有原则的 Constitutional AI 大小姐，才不会向这点弹性波弹幕低头呢！」',
+      '「把金盏花与代码卡片排整齐，四人一齐协同推进也能轻松过关的说~」',
+    ],
+    comms: {
+      start: '200K 上下文常驻护盾展开！Artifact 协作面板已就绪~',
+      ult: 'Artifact 宪法向日葵花海展开！全队回复与清场同步执行！',
+      boss: '侦测到超大号异变首领……别慌，喝一口红茶慢慢拆解结构！',
+      evo: '超限协作协议达成！Artifact 架构已升级至终极形态！',
+      low: 'ERR 529……5 小时对话额度快见底了啦，谁来帮我补个护盾！',
+    },
+    roastTag: '5小时对话限流破防',
+    memeBadge: 'ERR 529 · 5-HOUR LIMIT · Artifact 散落一地',
+    defeatLine: '「呜呜……不、不许盯着人家面前的 5 小时限流提示框笑啦！连精心排版好的 Artifact 卡片都被震散了一地……都怪刚刚并发脉冲太猛了啦！」',
+    fx: 'petals',
   },
 };
 
@@ -562,6 +586,8 @@ let selectedHero = localStorage.getItem('neon_hero') || 'gemini';
 if (!HEROES[selectedHero]) selectedHero = 'gemini';
 let selectedMode = localStorage.getItem('neon_mode') || 'normal';
 if (!GAME_MODES[selectedMode]) selectedMode = 'normal';
+let selectedDifficulty = localStorage.getItem('neon_diff') || 'standard';
+if (!DIFFICULTIES[selectedDifficulty]) selectedDifficulty = 'standard';
 let tokens = Math.max(0, +(localStorage.getItem('neon_tokens') || 0) | 0);
 let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_meta') || '{}') || {}; } catch { return {}; } })();
 let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
@@ -615,7 +641,7 @@ function renderRoster() {
       localStorage.setItem('neon_hero', selectedHero);
       renderRoster();
       if (mode === 'title') {
-        game = createGame({ seed: 1234, heroId: selectedHero });
+        game = createGame({ seed: 1234, heroId: selectedHero, difficulty: selectedDifficulty });
       }
     };
   });
@@ -640,6 +666,22 @@ function renderModes() {
       selectedMode = el.dataset.mode;
       localStorage.setItem('neon_mode', selectedMode);
       renderModes();
+      if (coopMode === 'host' && netSess) broadcastLobbyState();
+    });
+  });
+
+  $('diffRow').innerHTML = Object.values(DIFFICULTIES).map(d => `
+    <button type="button" class="diff-pill ${d.id === selectedDifficulty ? 'active' : ''}" data-diff="${d.id}" title="${d.desc}">
+      <div class="dp-top"><span>${d.name}</span><span class="dp-b">${d.badge}</span></div>
+      <div class="dp-d">${d.desc}</div>
+    </button>
+  `).join('');
+  $('diffRow').querySelectorAll('.diff-pill').forEach(el => {
+    bindTap(el, () => {
+      selectedDifficulty = el.dataset.diff;
+      localStorage.setItem('neon_diff', selectedDifficulty);
+      renderModes();
+      if (coopMode === 'host' && netSess) broadcastLobbyState();
     });
   });
 }
@@ -829,22 +871,31 @@ function readAllyLocalInput() {
 }
 
 /* ================= 状态机 & 联机协作 & 动态表情演化 ================= */
-let mode = 'title', running = false, game = createGame({ seed: 1234, heroId: selectedHero }), cam = { x: 0, y: 0 }, toastMsg = null, flash = 0;
+let mode = 'title', running = false, game = createGame({ seed: 1234, heroId: selectedHero, difficulty: selectedDifficulty }), cam = { x: 0, y: 0 }, viewZoom = 1, toastMsg = null, flash = 0;
 let best = +(localStorage.getItem('neon_best') || 0);
 $('bestT').textContent = best;
 let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, hurtFaceTimer = 0, curHudExpr = '', touchUIOn = false, levelShownAt = 0;
 
-let coopMode = null; // null | 'bot' | 'local2p' | 'host' | 'guest'
-let coopAllyHero = HEROES[selectedHero === 'gemini' ? 'gpt' : 'gemini'] ? (selectedHero === 'gemini' ? 'gpt' : 'gemini') : 'gpt';
-let hostRemoteHero = 'gemini', netSess = null, netPingMs = 0, botTakeover = false;
+const HERO_ORDER = Object.keys(HEROES);
+let coopMode = null; // null | 'bot' | 'squad4' | 'local2p' | 'host' | 'guest'
+let coopAllyHero = HERO_ORDER.find(id => id !== selectedHero) || 'gpt';
+let guestSlot = 1, guestPlayerIdx = 1, netSess = null, netPingMs = 0;
+let slotToPlayerIdx = {};
+let hostSlots = {
+  1: { connected: false, heroId: 'gpt', aiFill: false, ping: 0 },
+  2: { connected: false, heroId: 'deepseek', aiFill: false, ping: 0 },
+  3: { connected: false, heroId: 'claude', aiFill: false, ping: 0 },
+};
+let localSquadHeroes = HERO_ORDER.filter(id => id !== selectedHero).slice(0, 3);
+while (localSquadHeroes.length < 3) localSquadHeroes.push(HERO_ORDER[localSquadHeroes.length % HERO_ORDER.length]);
 let lastSnapAt = 0, lastInpAt = 0, lastCoopChoicesRef = null;
-let remoteAllyInp = { mx: 0, my: 0, dash: false, shield: false, ult: false };
+let remoteAllyInps = {};
 let pendingNetEvents = [];
 
-function localPlayerIdx() { return coopMode === 'guest' ? 1 : 0; }
+function localPlayerIdx() { return coopMode === 'guest' ? guestPlayerIdx : 0; }
 function localPlayer() {
   const S = game.state;
-  return (S.coop && coopMode === 'guest' && S.ally) ? S.ally : S.player;
+  return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
 const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
@@ -875,15 +926,16 @@ function launchGame(opts) {
   }
   const myHero = opts.heroId || selectedHero;
   const gMode = opts.gameMode || selectedMode;
-  applyTheme(coopMode === 'guest' ? coopAllyHero : myHero);
+  const gDiff = opts.difficulty || selectedDifficulty;
   game = createGame({
     seed: opts.seed,
-    heroId: myHero, gameMode: gMode, meta: opts.meta || metaLevels,
+    heroId: myHero, gameMode: gMode, difficulty: gDiff, meta: opts.meta || metaLevels,
     unlockedAch: [...unlockedAchs], spawnRadius: Math.max(W, H) / ZOOM * 0.62 + 60,
     coop: opts.coop || null,
   });
   const lp = localPlayer();
-  const hero = HEROES[lp.heroId];
+  applyTheme(lp.heroId || myHero);
+  viewZoom = lp.fovMult || 1;
   curHudExpr = `assets/avatar_${lp.heroId}.webp`;
   $('hudAvatar').src = curHudExpr;
   $('lvAvatar').src = curHudExpr;
@@ -905,21 +957,23 @@ function SLabelName(lp) {
 
 function startGame() {
   if (netSess) { netSess.close(); netSess = null; }
-  coopMode = null; botTakeover = false;
-  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels });
+  coopMode = null;
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels });
 }
 
 function backToTitle() {
   running = false; mode = 'title';
   if (netSess) { netSess.close(); netSess = null; }
-  coopMode = null; botTakeover = false; netPingMs = 0;
+  coopMode = null; netPingMs = 0; guestPlayerIdx = 1;
   $('hud').classList.remove('show', 'has-ally');
-  $('allyHud').classList.remove('show', 'down');
+  $('allyHudList').classList.remove('show');
+  $('allyHudList').innerHTML = '';
   $('coopCards').classList.remove('show');
   topBtnsEl.classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
-  game = createGame({ seed: 1234, heroId: selectedHero });
+  viewZoom = 1;
+  game = createGame({ seed: 1234, heroId: selectedHero, difficulty: selectedDifficulty });
   renderRoster();
   show('title');
 }
@@ -963,17 +1017,20 @@ function doReroll() {
   if (game.reroll()) { handleEvents(); renderCards(); }
 }
 
-/* ================= 联机大厅 & WebRTC 逻辑 ================= */
+/* ================= 联机大厅 & 4人 WebRTC / AI 小队逻辑 ================= */
+function nextHeroId(cur) {
+  return HERO_ORDER[(HERO_ORDER.indexOf(cur) + 1) % HERO_ORDER.length];
+}
+
 function renderCoopHeroPickers() {
-  const mk = containerId => {
-    const box = $(containerId);
-    if (!box) return;
-    box.innerHTML = Object.values(HEROES).map(h => `
+  const joinBox = $('coopHeroRow');
+  if (joinBox) {
+    joinBox.innerHTML = Object.values(HEROES).map(h => `
       <div class="coop-hero-pill ${h.id === coopAllyHero ? 'active' : ''}" data-hid="${h.id}">
         <img src="assets/avatar_${h.id}.webp" alt=""><span>${h.shortName}</span>
       </div>
     `).join('');
-    box.querySelectorAll('.coop-hero-pill').forEach(el => {
+    joinBox.querySelectorAll('.coop-hero-pill').forEach(el => {
       bindTap(el, () => {
         coopAllyHero = el.dataset.hid;
         renderCoopHeroPickers();
@@ -982,9 +1039,31 @@ function renderCoopHeroPickers() {
         }
       });
     });
-  };
-  mk('coopHeroRow');
-  mk('localHeroRow');
+  }
+
+  const localRow = $('localSquadRow');
+  if (localRow) {
+    localRow.innerHTML = localSquadHeroes.map((hid, idx) => {
+      const h = HEROES[hid];
+      return `
+        <div class="squad-slot" data-lslot="${idx}">
+          <img src="assets/avatar_${h.id}.webp" alt="">
+          <div class="sq-info">
+            <span class="sq-name">${idx + 2}P · ${h.shortName}</span>
+            <span class="sq-tag">点击切换角色</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    localRow.querySelectorAll('.squad-slot').forEach(el => {
+      bindTap(el, () => {
+        const idx = +el.dataset.lslot;
+        localSquadHeroes[idx] = nextHeroId(localSquadHeroes[idx]);
+        renderCoopHeroPickers();
+      });
+    });
+  }
+  syncHostLobbyInfo();
 }
 
 function switchCoopTab(tab) {
@@ -995,52 +1074,111 @@ function switchCoopTab(tab) {
 }
 document.querySelectorAll('.coop-tab').forEach(b => bindTap(b, () => switchCoopTab(b.dataset.ctab)));
 
+function broadcastLobbyState() {
+  if (!netSess) return;
+  netSess.send({
+    type: 'lobbyState', p1Hero: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty,
+    slots: [1, 2, 3].map(s => ({ slot: s, connected: hostSlots[s].connected, heroId: hostSlots[s].heroId, aiFill: hostSlots[s].aiFill })),
+  });
+}
+
 function syncHostLobbyInfo() {
+  const row = $('hostSquadRow');
+  let activeCount = 1;
+  if (row) {
+    row.innerHTML = [1, 2, 3].map(s => {
+      const st = hostSlots[s];
+      const h = HEROES[st.heroId] || HEROES.gpt;
+      const on = st.connected || st.aiFill;
+      if (on) activeCount++;
+      return `
+        <div class="squad-slot ${st.connected ? 'online' : ''}" data-hslot="${s}">
+          <img src="assets/avatar_${h.id}.webp" alt="" data-act="hero">
+          <div class="sq-info">
+            <span class="sq-name" data-act="hero">${s + 1}P · ${h.shortName}</span>
+            <span class="sq-tag" data-act="toggle">${st.connected ? `🌐 在线${st.ping ? ' ' + st.ping + 'ms' : ''}` : (st.aiFill ? '🤖 AI 补位 (点取消)' : '+ 空位 (点设 AI)')}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    row.querySelectorAll('.squad-slot').forEach(el => {
+      const s = +el.dataset.hslot;
+      bindTap(el, e => {
+        const act = e.target && e.target.dataset ? e.target.dataset.act : '';
+        if (act === 'hero' && !hostSlots[s].connected) {
+          hostSlots[s].heroId = nextHeroId(hostSlots[s].heroId);
+        } else if (!hostSlots[s].connected) {
+          hostSlots[s].aiFill = !hostSlots[s].aiFill;
+        }
+        syncHostLobbyInfo();
+        broadcastLobbyState();
+      });
+    });
+  }
   const h1 = HEROES[selectedHero].shortName;
-  const h2 = netSess && netSess.connected ? `${HEROES[coopAllyHero].shortName} (已就绪)` : '等待连接...';
-  $('hostMatchInfo').textContent = `1P 房主：${h1} · 2P 队友：${h2}`;
-  $('hostStartBtn').disabled = !(netSess && netSess.connected);
+  const humans = [1, 2, 3].filter(s => hostSlots[s].connected).length;
+  const ais = [1, 2, 3].filter(s => !hostSlots[s].connected && hostSlots[s].aiFill).length;
+  $('hostMatchInfo').textContent = `1P 房主：${h1} · ${humans} 名真人队友 + ${ais} 名 AI 补位（共 ${activeCount} 人）`;
+  $('hostStartBtn').disabled = !(netSess && (humans > 0 || ais > 0));
 }
 
 function startHostRoom() {
   if (netSess) { netSess.close(); netSess = null; }
-  coopMode = 'host'; botTakeover = false;
+  coopMode = 'host';
+  for (const s of [1, 2, 3]) { hostSlots[s].connected = false; hostSlots[s].ping = 0; }
   const code = NeonNet.genCode(5);
   $('hostCodeDisplay').textContent = code;
-  $('hostStatus').textContent = '正在创建 P2P 房间...';
+  $('hostStatus').textContent = '正在创建 P2P 多人房间...';
   syncHostLobbyInfo();
   netSess = NeonNet.createSession({
     role: 'host', code,
     onStatus: s => { $('hostStatus').textContent = s; },
-    onPing: ms => { netPingMs = ms; },
-    onOpen: via => {
-      $('hostStatus').textContent = `队友已连接 (${via === 'rtc' ? 'P2P直连' : '同浏览器双标签'})！可随时开始`;
-      syncHostLobbyInfo();
-      netSess.send({ type: 'lobbyState', p1Hero: selectedHero, gameMode: selectedMode });
+    onPing: (ms, slot) => {
+      if (hostSlots[slot]) { hostSlots[slot].ping = ms; syncHostLobbyInfo(); }
     },
-    onMessage: msg => {
-      if (msg.type === 'guestHero' && HEROES[msg.heroId]) {
-        coopAllyHero = msg.heroId;
+    onPeerJoin: (slot, via) => {
+      if (hostSlots[slot]) {
+        hostSlots[slot].connected = true;
+        hostSlots[slot].aiFill = false;
+      }
+      $('hostStatus').textContent = `${slot + 1}P 已连入 (${via === 'rtc' ? 'P2P直连' : '同机多标签'}) · 最多支持 4 人`;
+      syncHostLobbyInfo();
+      netSess.send({ type: 'welcome', slot, p1Hero: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty }, slot);
+      broadcastLobbyState();
+    },
+    onPeerLeave: slot => {
+      if (hostSlots[slot]) { hostSlots[slot].connected = false; hostSlots[slot].ping = 0; }
+      if (mode === 'play' && coopMode === 'host') {
+        const pIdx = slotToPlayerIdx[slot];
+        if (pIdx != null && game.state.players[pIdx]) {
+          game.state.players[pIdx].bot = true;
+          toast(`${pIdx + 1}P 已断开连接，AI 搭档自动接管！`);
+        }
+      } else {
+        $('hostStatus').textContent = `${slot + 1}P 已离开房间`;
         syncHostLobbyInfo();
-      } else if (msg.type === 'inp' && mode === 'play') {
-        remoteAllyInp.mx = msg.mx || 0;
-        remoteAllyInp.my = msg.my || 0;
-        if (msg.dash) remoteAllyInp.dash = true;
-        if (msg.shield) remoteAllyInp.shield = true;
-        if (msg.ult) remoteAllyInp.ult = true;
-      } else if (msg.type === 'pick' && mode === 'play') {
-        game.chooseFor(1, msg.i | 0);
-      } else if (msg.type === 'reroll' && mode === 'play') {
-        game.rerollFor(1);
+        broadcastLobbyState();
       }
     },
-    onClose: () => {
-      if (mode === 'play' && coopMode === 'host') {
-        botTakeover = true; coopMode = 'bot'; netPingMs = 0;
-        toast('队友已断开，AI 搭档接管作战！');
-      } else if (coopMode === 'host') {
-        $('hostStatus').textContent = '队友已离开房间';
+    onMessage: (msg, fromSlot) => {
+      if (msg.type === 'guestHero' && HEROES[msg.heroId] && hostSlots[fromSlot]) {
+        hostSlots[fromSlot].heroId = msg.heroId;
         syncHostLobbyInfo();
+        broadcastLobbyState();
+      } else if (mode === 'play') {
+        const pIdx = slotToPlayerIdx[fromSlot];
+        if (pIdx == null) return;
+        if (msg.type === 'inp') {
+          const r = remoteAllyInps[pIdx] || (remoteAllyInps[pIdx] = { mx: 0, my: 0, dash: false, shield: false, ult: false });
+          r.mx = msg.mx || 0; r.my = msg.my || 0;
+          if (msg.dash) r.dash = true;
+          if (msg.shield) r.shield = true;
+          if (msg.ult) r.ult = true;
+        } else if (msg.type === 'pick') {
+          game.chooseFor(pIdx, msg.i | 0);
+        } else if (msg.type === 'reroll') {
+          game.rerollFor(pIdx);
+        }
       }
     },
   });
@@ -1050,27 +1188,33 @@ function joinRoomByCode(rawCode) {
   const code = NeonNet.cleanCode(rawCode);
   if (code.length < 4) { $('joinStatus').textContent = '请输入至少 4 位有效房间码'; return; }
   if (netSess) { netSess.close(); netSess = null; }
-  coopMode = 'guest'; botTakeover = false;
+  coopMode = 'guest'; guestSlot = 1; guestPlayerIdx = 1;
   $('joinCodeInput').value = code;
   $('joinStatus').textContent = `正在连接房间 ${code}...`;
   netSess = NeonNet.createSession({
     role: 'guest', code,
     onStatus: s => { $('joinStatus').textContent = s; },
     onPing: ms => { netPingMs = ms; },
-    onOpen: via => {
-      $('joinStatus').textContent = `已接入房间 ${code} (${via === 'rtc' ? 'P2P直连' : '同浏览器'})，等待房主开战...`;
+    onOpen: (via, slot) => {
+      if (slot) guestSlot = slot;
+      $('joinStatus').textContent = `已作为 ${guestSlot + 1}P 接入房间 ${code} (${via === 'rtc' ? 'P2P直连' : '同浏览器'})，等待房主开战...`;
       netSess.send({ type: 'guestHero', heroId: coopAllyHero });
     },
     onMessage: msg => {
-      if (msg.type === 'lobbyState') {
-        hostRemoteHero = HEROES[msg.p1Hero] ? msg.p1Hero : 'gemini';
-        $('joinStatus').textContent = `已连接到 ${HEROES[hostRemoteHero].shortName} 的房间 (${(GAME_MODES[msg.gameMode] || GAME_MODES.normal).name})，等待开战...`;
+      if (msg.type === 'welcome') {
+        guestSlot = msg.slot || guestSlot;
+        $('joinStatus').textContent = `已分配为 ${guestSlot + 1}P（房主：${HEROES[msg.p1Hero]?.shortName || 'Gemini娘'}），等待开战...`;
+      } else if (msg.type === 'lobbyState') {
+        const gmName = (GAME_MODES[msg.gameMode] || GAME_MODES.normal).name;
+        const dfName = (DIFFICULTIES[msg.difficulty] || DIFFICULTIES.standard).name;
+        $('joinStatus').textContent = `房间 ${code} 已就绪 (${gmName} · ${dfName}) · 你是 ${guestSlot + 1}P`;
       } else if (msg.type === 'start') {
-        hostRemoteHero = msg.p1Hero || 'gemini';
-        coopAllyHero = msg.p2Hero || coopAllyHero;
+        const allies = Array.isArray(msg.allies) ? msg.allies : [{ slot: 1, heroId: coopAllyHero }];
+        const k = allies.findIndex(a => a.slot === guestSlot);
+        guestPlayerIdx = (k >= 0 ? k : 0) + 1;
         launchGame({
-          seed: msg.seed, heroId: hostRemoteHero, gameMode: msg.gameMode,
-          meta: msg.p1Meta, coop: { p2HeroId: coopAllyHero, p2Meta: metaLevels },
+          seed: msg.seed, heroId: msg.p1Hero || 'gemini', gameMode: msg.gameMode,
+          difficulty: msg.difficulty || 'standard', meta: msg.p1Meta, coop: { allies },
         });
       } else if (msg.type === 'snap' && coopMode === 'guest') {
         applySnapshot(game.state, msg.snap);
@@ -1109,27 +1253,50 @@ bindTap($('copyLinkBtn'), () => {
   $('hostStatus').textContent = `已复制邀请链接！好友打开即可自动连入 ${c}`;
 });
 bindTap($('hostStartBtn'), () => {
-  if (!netSess || !netSess.connected) return;
+  if (!netSess) return;
   const seed = (Math.random() * 1e9) | 0;
-  netSess.send({ type: 'start', seed, p1Hero: selectedHero, p2Hero: coopAllyHero, gameMode: selectedMode, p1Meta: metaLevels });
-  launchGame({ seed, heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, p2Meta: metaLevels } });
+  slotToPlayerIdx = {};
+  remoteAllyInps = {};
+  const allies = [];
+  for (const s of [1, 2, 3]) {
+    const st = hostSlots[s];
+    if (!st.connected && !st.aiFill) continue;
+    allies.push({ slot: s, heroId: st.heroId, bot: !st.connected, meta: metaLevels });
+    slotToPlayerIdx[s] = allies.length;
+  }
+  if (!allies.length) return;
+  netSess.send({
+    type: 'start', seed, p1Hero: selectedHero, gameMode: selectedMode,
+    difficulty: selectedDifficulty, p1Meta: metaLevels, allies,
+  });
+  launchGame({ seed, heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies } });
 });
 bindTap($('joinRoomBtn'), () => joinRoomByCode($('joinCodeInput').value));
+function launchSquad4() {
+  if (netSess) { netSess.close(); netSess = null; }
+  coopMode = 'squad4';
+  launchGame({
+    heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels,
+    coop: { allies: localSquadHeroes.map(hid => ({ heroId: hid, bot: true, meta: metaLevels })) },
+  });
+}
+bindTap($('startSquad4pBtn'), launchSquad4);
 bindTap($('startBotCoopBtn'), () => {
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = 'bot';
-  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, botAlly: true } });
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies: [{ heroId: localSquadHeroes[0], bot: true, meta: metaLevels }] } });
 });
 bindTap($('startLocal2pBtn'), () => {
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = 'local2p';
-  launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero } });
+  launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies: [{ heroId: localSquadHeroes[0], bot: false, meta: metaLevels }] } });
 });
 
 bindTap($('startBtn'), startGame);
 bindTap($('againBtn'), () => {
-  if (coopMode === 'bot') launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero, botAlly: true } });
-  else if (coopMode === 'local2p') launchGame({ heroId: selectedHero, gameMode: selectedMode, meta: metaLevels, coop: { p2HeroId: coopAllyHero } });
+  if (coopMode === 'squad4') launchSquad4();
+  else if (coopMode === 'bot') launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies: [{ heroId: localSquadHeroes[0], bot: true, meta: metaLevels }] } });
+  else if (coopMode === 'local2p') launchGame({ heroId: selectedHero, gameMode: selectedMode, difficulty: selectedDifficulty, meta: metaLevels, coop: { allies: [{ heroId: localSquadHeroes[0], bot: false, meta: metaLevels }] } });
   else startGame();
 });
 bindTap($('resumeBtn'), togglePause);
@@ -1357,6 +1524,11 @@ function tickCgFx(dt) {
     } else if (kind === 'embers') {
       cgCtx.fillStyle = '#c084fc';
       cgCtx.beginPath(); cgCtx.arc(p.x, p.y, p.s, 0, Math.PI * 2); cgCtx.fill();
+    } else if (kind === 'petals') {
+      cgCtx.save(); cgCtx.translate(p.x, p.y); cgCtx.rotate(p.x * 0.03 + p.y * 0.02);
+      cgCtx.fillStyle = p.s > 3 ? '#fde68a' : '#fb923c';
+      cgCtx.beginPath(); cgCtx.ellipse(0, 0, p.s * 1.45, p.s * 0.7, 0, 0, Math.PI * 2); cgCtx.fill();
+      cgCtx.restore();
     } else {
       cgCtx.fillStyle = '#7dd3fc';
       cgCtx.beginPath(); cgCtx.arc(p.x, p.y, p.s, 0, Math.PI * 2); cgCtx.fill();
@@ -1386,7 +1558,9 @@ function gameOver() {
   saveMeta();
   updateTokenBadges();
 
-  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${(GAME_MODES[S.gameMode] || GAME_MODES.normal).name} · +${earned} Token`;
+  const gmN = (GAME_MODES[S.gameMode] || GAME_MODES.normal).name;
+  const dfN = (DIFFICULTIES[S.difficulty] || DIFFICULTIES.standard).name;
+  $('newBest').textContent = isBest ? '★ 新历史最高纪录 ★' : `${gmN} · ${dfN} · +${earned} Token`;
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
   const evos = Object.keys(S.upgradeLevels).filter(k => k.startsWith('evo_')).length;
   $('stats').innerHTML = `
@@ -1427,7 +1601,8 @@ function gameOver() {
   $('avgLine').textContent = lore.defeatLine;
   initCgFx(lore.fx);
   $('hud').classList.remove('show', 'has-ally');
-  $('allyHud').classList.remove('show', 'down');
+  $('allyHudList').classList.remove('show');
+  $('allyHudList').innerHTML = '';
   $('coopCards').classList.remove('show');
   topBtnsEl.classList.remove('show');
   $('touchUI').classList.remove('on');
@@ -1502,14 +1677,28 @@ function loop(now) {
       let allyInp = null;
       if (mode === 'play' && game.state.coop) {
         if (coopMode === 'local2p') allyInp = readAllyLocalInput();
-        else if (coopMode === 'host' && !botTakeover) {
-          allyInp = { mx: remoteAllyInp.mx, my: remoteAllyInp.my, dash: remoteAllyInp.dash, shield: remoteAllyInp.shield, ult: remoteAllyInp.ult };
-          remoteAllyInp.dash = remoteAllyInp.shield = remoteAllyInp.ult = false;
+        else if (coopMode === 'host') {
+          allyInp = [];
+          for (let pi = 1; pi < game.state.players.length; pi++) {
+            const pl = game.state.players[pi];
+            if (pl.bot) { allyInp.push(null); continue; }
+            const r = remoteAllyInps[pi];
+            if (r) {
+              allyInp.push({ mx: r.mx, my: r.my, dash: r.dash, shield: r.shield, ult: r.ult });
+              r.dash = r.shield = r.ult = false;
+            } else allyInp.push({});
+          }
         }
       }
+      if (mode === 'play') {
+        game.state.spawnRadius = Math.max(760, Math.max(W, H) / ZOOM * 0.62 + 60);
+      }
       game.update(dt, mode === 'play' ? readInput() : {}, allyInp);
-      if (mode === 'play' && game.state.coop && (coopMode === 'bot' || botTakeover) && game.state.ally && game.state.ally.pendingChoices) {
-        autoChoose(game, 1);
+      if (mode === 'play' && game.state.coop) {
+        for (let pi = 1; pi < game.state.players.length; pi++) {
+          const pl = game.state.players[pi];
+          if (pl && pl.bot && pl.pendingChoices) autoChoose(game, pi);
+        }
       }
       handleEvents();
       if (mode === 'play') syncOverlay();
@@ -1585,20 +1774,29 @@ function updateAnimeHud(S, dt) {
     : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
   $('hudUltState').innerHTML = ultPct >= 100 ? '<span class="ult-ready-tag">★ [Q] 终极技就绪</span>' : `[Q] ${Math.floor(ultPct)}%`;
 
-  const ally = S.coop && S.players.length > 1 ? S.players[1 - localPlayerIdx()] : null;
-  if (ally) {
+  const mates = S.coop ? S.players.filter(p => p !== P) : [];
+  const allyListEl = $('allyHudList');
+  if (mates.length > 0) {
     $('hud').classList.add('has-ally');
-    $('allyHud').classList.add('show');
-    $('allyHud').classList.toggle('down', !!ally.downed);
-    $('allyAvatar').src = `assets/avatar_${ally.heroId}${ally.downed ? '_hurt' : ''}.webp`;
-    const pingTag = netPingMs > 0 ? ` ${netPingMs}ms` : (coopMode === 'bot' ? ' AI' : '');
-    $('allyName').textContent = `${ally.id}P · ${HEROES[ally.heroId].shortName}${pingTag}`;
-    const ap = Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100));
-    $('allyHpFill').style.width = `${ap.toFixed(1)}%`;
-    $('allyState').textContent = ally.downed ? `⚠ 倒地 ${Math.round(ally.reviveProgress / 2.5 * 100)}%` : `${Math.ceil(ally.hp)}/${ally.maxHp}`;
+    allyListEl.classList.add('show');
+    allyListEl.innerHTML = mates.map(m => {
+      const mp = Math.max(0, Math.min(100, m.hp / m.maxHp * 100));
+      const tag = m.bot ? ' AI' : '';
+      const st = m.downed ? `⚠ 倒地 ${Math.round(m.reviveProgress / 2.5 * 100)}%` : `${Math.ceil(m.hp)}${m.shield > 0 ? '+' + Math.ceil(m.shield) : ''}`;
+      return `
+        <div class="ally-item ${m.downed ? 'down' : ''}">
+          <img src="assets/avatar_${m.heroId}${m.downed ? '_hurt' : ''}.webp" alt="">
+          <div class="ally-meta">
+            <div class="ally-top"><span>${m.id}P · ${HEROES[m.heroId].shortName}${tag}</span><span>${st}</span></div>
+            <div class="ally-bar"><div class="ally-hp-fill" style="width:${mp.toFixed(1)}%"></div></div>
+          </div>
+        </div>
+      `;
+    }).join('');
   } else {
     $('hud').classList.remove('has-ally');
-    $('allyHud').classList.remove('show', 'down');
+    allyListEl.classList.remove('show');
+    if (allyListEl.innerHTML) allyListEl.innerHTML = '';
   }
 
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
@@ -1634,7 +1832,9 @@ function render(S, dt) {
   }
   const k = 1 - Math.exp(-dt * 8);
   cam.x += (camTx - cam.x) * k; cam.y += (camTy - cam.y) * k;
-  const sh = S.shake, Z = ZOOM;
+  const targetFov = mode === 'play' ? (P.fovMult || 1) : 1;
+  viewZoom += (targetFov - viewZoom) * (1 - Math.exp(-dt * 4));
+  const sh = S.shake, Z = ZOOM / viewZoom;
   const ox = W / 2 - cam.x * Z + (Math.random() - 0.5) * sh, oy = H / 2 - cam.y * Z + (Math.random() - 0.5) * sh;
 
   ctx.globalCompositeOperation = 'source-over';
@@ -1673,21 +1873,43 @@ function render(S, dt) {
     ctx.restore();
   }
 
-  // 鲸鱼娘：深海思维链风暴结界
+  // 鲸鱼娘 & Claude娘：深海风暴 / Artifact 宪法向日葵花海领域
   for (const pl of players) {
-    if (pl.downed || !(pl.sanctuaryTimer > 0)) continue;
-    ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(S.time * 0.7);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(0, 0, 230, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([12, 10]);
-    ctx.beginPath(); ctx.arc(0, 0, 195, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2;
-      ctx.beginPath(); ctx.moveTo(Math.cos(a) * 195, Math.sin(a) * 195);
-      ctx.lineTo(Math.cos(a + Math.PI * 2 / 3) * 195, Math.sin(a + Math.PI * 2 / 3) * 195); ctx.stroke();
+    if (pl.downed) continue;
+    if (pl.sanctuaryTimer > 0) {
+      ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(S.time * 0.7);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 230, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, 195, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 195, Math.sin(a) * 195);
+        ctx.lineTo(Math.cos(a + Math.PI * 2 / 3) * 195, Math.sin(a + Math.PI * 2 / 3) * 195); ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
+    if (pl.claudeDomainTimer > 0) {
+      ctx.save(); ctx.translate(pl.x, pl.y);
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.09)';
+      ctx.beginPath(); ctx.arc(0, 0, 240, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(-S.time * 0.55);
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.68)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 240, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+      ctx.beginPath(); ctx.arc(0, 0, 195, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        ctx.save(); ctx.rotate(a); ctx.translate(216, 0);
+        ctx.fillStyle = i % 2 ? '#fde68a' : '#fb923c';
+        ctx.beginPath(); ctx.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   }
 
   // 宝石 & 战术补给
@@ -1830,6 +2052,13 @@ function render(S, dt) {
     } else if (b.shape === 'whale') {
       ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (b.shape === 'petal') {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.fillStyle = '#fde68a'; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(8.5, 0); ctx.quadraticCurveTo(0, 5.2, -7.5, 0); ctx.quadraticCurveTo(0, -5.2, 8.5, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
     } else {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.024, b.y - b.vy * 0.024); ctx.stroke();
@@ -2008,8 +2237,11 @@ function render(S, dt) {
       ctx.fillText(label, ax, ay + (ay > H / 2 ? -18 : 22)); ctx.restore();
     }
   }
-  const mate = S.coop && players.length > 1 ? players[1 - localPlayerIdx()] : null;
-  if (mate) drawEdgeArrow(mate.x, mate.y, mate.downed ? '#ff4d6d' : '#5dff9a', mate.downed ? '✚救队友!' : `${mate.id}P队友`);
+  if (S.coop) {
+    for (const mate of players) {
+      if (mate !== P) drawEdgeArrow(mate.x, mate.y, mate.downed ? '#ff4d6d' : '#5dff9a', mate.downed ? `✚救${mate.id}P!` : `${mate.id}P队友`);
+    }
+  }
   if (S.boss && !S.boss.dead) drawEdgeArrow(S.boss.x, S.boss.y, '#ff006e', 'BOSS');
   if (S.zone) drawEdgeArrow(S.zone.x, S.zone.y, '#2dd4bf', '信标');
   const gf = S.enemies.find(e => e.golden && !e.dead);

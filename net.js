@@ -1,8 +1,8 @@
-/* NEON SURVIVOR: AI-CHAN SURVIVOR — P2P 联机传输层 (WebRTC PeerJS + 同浏览器 BroadcastChannel 回退) */
+/* NEON SURVIVOR: AI-CHAN SURVIVOR — 4人星型 P2P 联机传输层 (WebRTC PeerJS + 同浏览器 BroadcastChannel 回退) */
 (function (root) {
   'use strict';
 
-  const PREFIX = 'neon-aichan-v4-';
+  const PREFIX = 'neon-aichan-v5-';
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   function genCode(len) {
@@ -24,113 +24,206 @@
     const mySid = Math.random().toString(36).slice(2, 10);
 
     let closed = false;
-    let active = null; // 'rtc' | 'bc'
-    let openedNotified = false;
     let bc = null;
     let peer = null;
-    let conn = null;
     let retryTimer = null;
     let pingTimer = null;
     let retries = 0;
 
-    const emitStatus = txt => { if (!closed && opts.onStatus) opts.onStatus(txt); };
-    const notifyOpen = via => {
-      if (closed || openedNotified) return;
-      openedNotified = true;
-      emitStatus(via === 'rtc' ? 'P2P 直连已建立' : '同机双标签联机已建立');
-      if (opts.onOpen) opts.onOpen(via);
-    };
+    // Host state (up to 3 guests: slots 1, 2, 3 -> 2P, 3P, 4P)
+    const guests = new Map(); // sid -> { sid, slot, via, conn, ping }
 
-    function handleIncoming(msg, via) {
-      if (closed || !msg || typeof msg !== 'object') return;
-      if (msg.__sid === mySid) return;
-      if (active === 'rtc' && via !== 'rtc') return;
+    // Guest state
+    let guestVia = null;
+    let guestConn = null;
+    let guestSlot = 0;
+    let guestOpened = false;
+
+    const emitStatus = txt => { if (!closed && opts.onStatus) opts.onStatus(txt); };
+    const connectedSlots = () => Array.from(guests.values()).map(g => g.slot).sort((a, b) => a - b);
+
+    function sendRaw(pkt, via, targetConn) {
+      if (closed) return;
+      if (via === 'rtc' && targetConn && targetConn.open) {
+        try { targetConn.send(pkt); } catch (_) {}
+      } else if (via === 'bc' && bc) {
+        try { bc.postMessage(pkt); } catch (_) {}
+      }
+    }
+
+    function sendSys(payload, via, targetConn) {
+      sendRaw(Object.assign({ __sid: mySid }, payload), via, targetConn);
+    }
+
+    function allocSlot() {
+      const used = new Set(Array.from(guests.values()).map(g => g.slot));
+      for (const s of [1, 2, 3]) if (!used.has(s)) return s;
+      return 0;
+    }
+
+    function removeGuest(sid, reason) {
+      const g = guests.get(sid);
+      if (!g) return;
+      guests.delete(sid);
+      const slots = connectedSlots();
+      if (opts.onPeerLeave) opts.onPeerLeave(g.slot, reason || 'left', slots);
+      if (opts.onPeerChange) opts.onPeerChange(slots);
+      if (guests.size === 0 && opts.onClose) opts.onClose(reason || 'all_left');
+    }
+
+    function handleHostMsg(msg, via, srcConn) {
+      const sid = msg.__sid;
       if (msg.__sys === 'hello') {
-        if (!active) active = via;
-        else if (via === 'rtc') active = 'rtc';
-        if (role === 'host') sendSys({ __sys: 'helloAck', from: 'host' }, via);
-        notifyOpen(active);
+        let g = guests.get(sid);
+        if (!g) {
+          const slot = allocSlot();
+          if (!slot) {
+            sendSys({ __sys: 'roomFull', to: sid }, via, srcConn);
+            return;
+          }
+          g = { sid, slot, via, conn: srcConn || null };
+          guests.set(sid, g);
+          sendSys({ __sys: 'helloAck', to: sid, slot }, via, srcConn);
+          const slots = connectedSlots();
+          emitStatus(`已接入 ${slots.length} 位队友 (${slots.map(s => (s + 1) + 'P').join(' / ')})`);
+          if (opts.onOpen) opts.onOpen(via, g.slot);
+          if (opts.onPeerJoin) opts.onPeerJoin(g.slot, via, slots);
+          if (opts.onPeerChange) opts.onPeerChange(slots);
+        } else {
+          if (via === 'rtc') { g.via = 'rtc'; g.conn = srcConn; }
+          sendSys({ __sys: 'helloAck', to: sid, slot: g.slot }, g.via, g.conn);
+        }
         return;
       }
-      if (msg.__sys === 'helloAck') {
-        if (!active) active = via;
-        else if (via === 'rtc') active = 'rtc';
-        notifyOpen(active);
-        return;
-      }
+      const g = guests.get(sid);
+      if (!g) return;
+      if (g.via === 'rtc' && via !== 'rtc') return;
       if (msg.__sys === 'ping') {
-        sendSys({ __sys: 'pong', t: msg.t }, via);
+        sendSys({ __sys: 'pong', to: sid, t: msg.t }, g.via, g.conn);
         return;
       }
       if (msg.__sys === 'pong') {
         const rtt = Math.max(1, Math.round(performance.now() - msg.t));
-        if (opts.onPing) opts.onPing(rtt);
+        g.ping = rtt;
+        if (opts.onPing) opts.onPing(rtt, g.slot);
         return;
       }
       if (msg.__sys === 'bye') {
-        if (opts.onClose) opts.onClose('peer_left');
+        removeGuest(sid, 'peer_left');
         return;
       }
-      if (opts.onMessage) opts.onMessage(msg);
+      if (opts.onMessage) opts.onMessage(msg, g.slot);
     }
 
-    function sendSys(payload, forceVia) {
-      if (closed) return;
-      const pkt = Object.assign({ __sid: mySid }, payload);
-      const via = forceVia || active;
-      if (via === 'rtc' && conn && conn.open) {
-        try { conn.send(pkt); } catch (_) {}
-      } else if (via === 'bc' && bc) {
-        try { bc.postMessage(pkt); } catch (_) {}
-      } else {
-        if (conn && conn.open) try { conn.send(pkt); } catch (_) {}
-        if (bc) try { bc.postMessage(pkt); } catch (_) {}
+    function handleGuestMsg(msg, via) {
+      if (msg.to && msg.to !== mySid) return;
+      if (guestVia === 'rtc' && via !== 'rtc') return;
+      if (msg.__sys === 'roomFull') {
+        emitStatus('房间已满（最多 4 人联机）');
+        if (opts.onError) opts.onError(new Error('room_full'));
+        close();
+        return;
       }
+      if (msg.__sys === 'helloAck') {
+        guestVia = guestVia === 'rtc' ? 'rtc' : via;
+        if (msg.slot) guestSlot = msg.slot;
+        if (!guestOpened) {
+          guestOpened = true;
+          emitStatus(guestVia === 'rtc' ? `P2P 直连成功 · 你是 ${(guestSlot + 1)}P` : `同机多标签直连 · 你是 ${(guestSlot + 1)}P`);
+          if (opts.onOpen) opts.onOpen(guestVia, guestSlot);
+        }
+        return;
+      }
+      if (msg.__sys === 'ping') {
+        sendSys({ __sys: 'pong', t: msg.t }, guestVia, guestConn);
+        return;
+      }
+      if (msg.__sys === 'pong') {
+        const rtt = Math.max(1, Math.round(performance.now() - msg.t));
+        if (opts.onPing) opts.onPing(rtt, guestSlot);
+        return;
+      }
+      if (msg.__sys === 'bye') {
+        if (opts.onClose) opts.onClose('host_left');
+        return;
+      }
+      if (opts.onMessage) opts.onMessage(msg, 0);
     }
 
-    function send(data) {
-      if (closed || !active) return false;
-      sendSys(data, active);
+    function handleIncoming(msg, via, srcConn) {
+      if (closed || !msg || typeof msg !== 'object' || msg.__sid === mySid) return;
+      if (role === 'host') handleHostMsg(msg, via, srcConn);
+      else handleGuestMsg(msg, via);
+    }
+
+    function send(data, targetSlot) {
+      if (closed) return false;
+      const pkt = Object.assign({ __sid: mySid }, data);
+      if (role === 'host') {
+        if (guests.size === 0) return false;
+        let sent = false;
+        const sentBc = false;
+        for (const g of guests.values()) {
+          if (targetSlot != null && g.slot !== targetSlot) continue;
+          if (g.via === 'rtc' && g.conn && g.conn.open) {
+            try { g.conn.send(pkt); sent = true; } catch (_) {}
+          } else if (g.via === 'bc' && bc && (!sentBc || targetSlot != null)) {
+            try { bc.postMessage(Object.assign({ to: g.sid }, pkt)); sent = true; } catch (_) {}
+          }
+        }
+        return sent;
+      }
+      if (!guestVia) return false;
+      sendRaw(pkt, guestVia, guestConn);
       return true;
     }
 
-    // 1. 同浏览器多标签页 BroadcastChannel 即时联机通道
     if (typeof root.BroadcastChannel === 'function') {
       try {
         bc = new root.BroadcastChannel(roomId);
-        bc.onmessage = ev => handleIncoming(ev.data, 'bc');
-        if (role === 'guest') sendSys({ __sys: 'hello', from: 'guest' }, 'bc');
+        bc.onmessage = ev => handleIncoming(ev.data, 'bc', null);
+        if (role === 'guest') sendSys({ __sys: 'hello', from: 'guest' }, 'bc', null);
       } catch (_) { bc = null; }
     }
 
-    // 2. 跨设备 WebRTC PeerJS 通道
-    function bindConn(c) {
+    function bindHostRtc(c) {
       if (closed) { try { c.close(); } catch (_) {} return; }
-      if (conn && conn !== c) { try { conn.close(); } catch (_) {} }
-      conn = c;
+      c.on('open', () => { if (!closed) sendSys({ __sys: 'hello', from: 'host' }, 'rtc', c); });
+      c.on('data', d => handleIncoming(d, 'rtc', c));
+      c.on('close', () => {
+        if (closed) return;
+        for (const [sid, g] of guests.entries()) {
+          if (g.conn === c) { removeGuest(sid, 'disconnected'); break; }
+        }
+      });
+    }
+
+    function bindGuestRtc(c) {
+      if (closed) { try { c.close(); } catch (_) {} return; }
+      if (guestConn && guestConn !== c) { try { guestConn.close(); } catch (_) {} }
+      guestConn = c;
       const onReady = () => {
-        active = 'rtc';
-        sendSys({ __sys: 'hello', from: role }, 'rtc');
-        notifyOpen('rtc');
+        guestVia = 'rtc';
+        sendSys({ __sys: 'hello', from: 'guest' }, 'rtc', c);
       };
       if (c.open) onReady();
       else c.on('open', onReady);
-      c.on('data', d => handleIncoming(d, 'rtc'));
+      c.on('data', d => handleIncoming(d, 'rtc', c));
       c.on('close', () => {
         if (closed) return;
-        if (active === 'rtc') {
-          active = bc && openedNotified ? 'bc' : null;
-          if (!active && opts.onClose) opts.onClose('disconnected');
+        if (guestVia === 'rtc') {
+          guestVia = bc && guestOpened ? 'bc' : null;
+          if (!guestVia && opts.onClose) opts.onClose('disconnected');
         }
       });
       c.on('error', err => {
-        if (!closed && opts.onError && !active) opts.onError(err);
+        if (!closed && opts.onError && !guestVia) opts.onError(err);
       });
     }
 
     if (typeof root.Peer === 'function') {
       try {
-        emitStatus(role === 'host' ? '正在注册 P2P 房间...' : '正在搜索房主...');
+        emitStatus(role === 'host' ? '正在注册 4 人 P2P 房间...' : '正在搜索房主...');
         const peerCfg = {
           debug: 0,
           config: {
@@ -144,52 +237,58 @@
         peer.on('open', () => {
           if (closed) return;
           if (role === 'host') {
-            emitStatus(`房间 ${code} 已就绪，等待队友加入...`);
+            emitStatus(`房间 ${code} 已就绪，最多支持 4 人联机...`);
           } else {
             emitStatus(`正在连接房间 ${code}...`);
-            bindConn(peer.connect(roomId, { reliable: true }));
+            bindGuestRtc(peer.connect(roomId, { reliable: true }));
           }
         });
         if (role === 'host') {
-          peer.on('connection', incoming => {
-            if (closed) return;
-            bindConn(incoming);
-          });
+          peer.on('connection', incoming => { if (!closed) bindHostRtc(incoming); });
         }
         peer.on('error', err => {
           if (closed) return;
-          if (role === 'guest' && err && err.type === 'peer-unavailable' && retries < 4 && !active) {
+          if (role === 'guest' && err && err.type === 'peer-unavailable' && retries < 4 && !guestVia) {
             retries++;
             emitStatus(`未找到房间 ${code}，重试中 (${retries}/4)...`);
             clearTimeout(retryTimer);
             retryTimer = setTimeout(() => {
-              if (!closed && peer && !peer.destroyed) bindConn(peer.connect(roomId, { reliable: true }));
+              if (!closed && peer && !peer.destroyed) bindGuestRtc(peer.connect(roomId, { reliable: true }));
             }, 1400);
             return;
           }
-          if (role === 'host' && err && err.type === 'unavailable-id') {
-            emitStatus('房间码已被占用，请更换或重试');
-          }
-          if (opts.onError && !active) opts.onError(err);
+          if (role === 'host' && err && err.type === 'unavailable-id') emitStatus('房间码已被占用，请更换或重试');
+          if (opts.onError && !guestVia && guests.size === 0) opts.onError(err);
         });
       } catch (err) {
-        if (opts.onError && !active) opts.onError(err);
+        if (opts.onError && !guestVia && guests.size === 0) opts.onError(err);
       }
     } else {
-      emitStatus('仅同浏览器双标签通道可用');
+      emitStatus('仅同浏览器多标签通道可用');
     }
 
     pingTimer = setInterval(() => {
-      if (!closed && active) sendSys({ __sys: 'ping', t: performance.now() }, active);
+      if (closed) return;
+      const now = performance.now();
+      if (role === 'host') {
+        for (const g of guests.values()) sendSys({ __sys: 'ping', to: g.sid, t: now }, g.via, g.conn);
+      } else if (guestVia) {
+        sendSys({ __sys: 'ping', t: now }, guestVia, guestConn);
+      }
     }, 1500);
 
     function close() {
       if (closed) return;
-      if (active) sendSys({ __sys: 'bye' }, active);
+      if (role === 'host') {
+        for (const g of guests.values()) sendSys({ __sys: 'bye', to: g.sid }, g.via, g.conn);
+        guests.clear();
+      } else if (guestVia) {
+        sendSys({ __sys: 'bye' }, guestVia, guestConn);
+      }
       closed = true;
       clearTimeout(retryTimer);
       clearInterval(pingTimer);
-      if (conn) { try { conn.close(); } catch (_) {} conn = null; }
+      if (guestConn) { try { guestConn.close(); } catch (_) {} guestConn = null; }
       if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
       if (bc) { try { bc.close(); } catch (_) {} bc = null; }
     }
@@ -197,8 +296,9 @@
     return {
       code,
       role,
-      get connected() { return !!active; },
-      get transport() { return active; },
+      get connected() { return role === 'host' ? guests.size > 0 : !!guestVia; },
+      get slots() { return connectedSlots(); },
+      get slot() { return guestSlot; },
       send,
       close,
     };

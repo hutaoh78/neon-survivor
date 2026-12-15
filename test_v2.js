@@ -338,6 +338,81 @@ for (const heroId of Object.keys(HEROES)) {
   console.log(`coop_v4 ok: level=${S.level} revived=${revived} snapEnemies=${gGuest.state.enemies.length}`);
 }
 
+// 14. 4-Player Co-op, Claude-chan Ult, Permanent Combat Shield Regen, Vision Cap & Difficulty Tiers
+{
+  const { DIFFICULTIES, UPGRADES, calcTokens } = require('./engine.js');
+  const g4 = createGame({
+    seed: 108, heroId: 'claude', difficulty: 'abyss',
+    coop: { allies: [{ heroId: 'gemini', bot: true }, { heroId: 'gpt', bot: true }, { heroId: 'deepseek', bot: true }] },
+  });
+  const S4 = g4.state;
+  if (S4.players.length !== 4) fail(`expected 4 players, got ${S4.players.length}`);
+  if (S4.difficulty !== 'abyss') fail(`expected difficulty abyss, got ${S4.difficulty}`);
+  if (S4.player.maxShield < 60 || S4.player.shield !== S4.player.maxShield) fail('claude permanent base shield missing');
+
+  // Verify combat slow shield regen (noHitTime in [0.75, 3.2))
+  S4.player.shield = 10;
+  S4.player.noHitTime = 0.85;
+  for (let i = 0; i < 10; i++) g4.update(0.05, {});
+  if (S4.player.shield <= 10.5) fail(`permanent shield combat regen did not trigger: ${S4.player.shield}`);
+
+  // Verify Vision upgrade cap at 4 levels -> fovMult <= 1.56
+  const visUp = UPGRADES.find(u => u.id === 'vision');
+  if (!visUp || visUp.max !== 4) fail('vision upgrade missing or max != 4');
+  for (let i = 0; i < 6; i++) {
+    if (S4.player.visionLevel < visUp.max) visUp.apply(S4.player);
+  }
+  if (S4.player.visionLevel !== 4 || Math.abs(S4.player.fovMult - 1.56) > 0.001) {
+    fail(`vision upgrade cap broken: lv=${S4.player.visionLevel} fov=${S4.player.fovMult}`);
+  }
+
+  // Verify Claude-chan ultimate heals hurt nearby ally + shield and burns enemies
+  const gAlly = S4.players[1];
+  gAlly.x = S4.player.x + 60; gAlly.y = S4.player.y;
+  gAlly.hp = Math.round(gAlly.maxHp * 0.4);
+  gAlly.shield = 5;
+  const preHp = gAlly.hp, preSh = gAlly.shield;
+  S4.player.ultCd = 0;
+  g4.update(DT, { ult: true });
+  for (let i = 0; i < 40; i++) g4.update(DT, {});
+  if (S4.player.claudeDomainTimer <= 0 || gAlly.hp <= preHp || gAlly.shield <= preSh) {
+    fail(`claude ult failed to heal nearby ally: timer=${S4.player.claudeDomainTimer} hp=${preHp}->${gAlly.hp} sh=${preSh}->${gAlly.shield}`);
+  }
+
+  // Run 4-player bot squad for 120 frames + check snapshot sync
+  for (let i = 0; i < 120; i++) {
+    g4.update(DT, autopilot(S4));
+    for (let pi = 0; pi < 4; pi++) if (S4.players[pi].pendingChoices) autoChoose(g4, pi);
+  }
+  const err4 = checkInvariants(S4, 'coop4p');
+  if (err4) fail(err4);
+  const snap4 = serializeSnapshot(S4);
+  const gGuest4 = createGame({
+    seed: 108, heroId: 'claude', difficulty: 'standard',
+    coop: { allies: [{ heroId: 'gemini' }, { heroId: 'gpt' }, { heroId: 'deepseek' }] },
+  });
+  applySnapshot(gGuest4.state, snap4);
+  if (gGuest4.state.players.length !== 4 || gGuest4.state.difficulty !== 'abyss' || Math.abs(gGuest4.state.player.fovMult - 1.56) > 0.02) {
+    fail('4P snapshot round-trip failed for difficulty/fovMult');
+  }
+
+  // Verify DIFFICULTIES scaling (casual < standard < abyss) and Token multiplier
+  const gCas = createGame({ seed: 11, difficulty: 'casual' });
+  const gStd = createGame({ seed: 11, difficulty: 'standard' });
+  const gAby = createGame({ seed: 11, difficulty: 'abyss' });
+  for (let i = 0; i < 60; i++) { gCas.update(DT, {}); gStd.update(DT, {}); gAby.update(DT, {}); }
+  const eCas = gCas.state.enemies[0], eStd = gStd.state.enemies[0], eAby = gAby.state.enemies[0];
+  if (!eCas || !eStd || !eAby || !(eCas.maxHp < eStd.maxHp && eStd.maxHp < eAby.maxHp) || !(eCas.dmg < eStd.dmg && eStd.dmg < eAby.dmg)) {
+    fail('difficulty scaling order failed');
+  }
+  gCas.state.kills = gStd.state.kills = gAby.state.kills = 500;
+  gCas.state.time = gStd.state.time = gAby.state.time = 120;
+  if (!(calcTokens(gCas.state) < calcTokens(gStd.state) && calcTokens(gStd.state) < calcTokens(gAby.state))) {
+    fail('difficulty token multiplier order failed');
+  }
+  console.log(`v5_4p ok: players=${S4.players.length} fov=${S4.player.fovMult} claudeHeal=${preHp}->${Math.round(gAlly.hp)} abyssHp=${eAby.maxHp.toFixed(1)}`);
+}
+
 if (failures.length) {
   console.error('FAILURES:', failures);
   process.exit(1);
