@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -182,7 +182,7 @@
 <div id="over" class="overlay">
   <canvas id="cgFx"></canvas>
   <div class="cg-pure-stage">
-    <img id="pureDefeatImg" src="assets/defeat_gemini.webp" alt="Defeat CG Fullscreen">
+    <img id="pureDefeatImg" src="assets/defeat_gemini.webp?v=2" alt="Defeat CG Fullscreen">
   </div>
 
   <div class="cg-popup">
@@ -195,7 +195,7 @@
     </div>
 
     <div class="cg-frame">
-      <img id="defeatBg" src="assets/defeat_gemini.webp" alt="Defeat CG">
+      <img id="defeatBg" src="assets/defeat_gemini.webp?v=2" alt="Defeat CG">
       <div id="cgMemeBadge" class="cg-meme-badge">STATUS 429 · TOO MANY REQUESTS</div>
     </div>
 
@@ -2465,8 +2465,8 @@ function renderGallery() {
           <div class="gal-thumb" data-src="${lore.standees[0]}" data-cap="${h.name} · 看板立绘">
             <img src="${lore.standees[0]}" alt="${h.name}" style="object-fit:contain;background:#080b1a;"><span>立绘</span>
           </div>
-          <div class="gal-thumb" data-src="assets/defeat_${h.id}.webp" data-cap="${h.name} · 战败破防 CG">
-            <img src="assets/defeat_${h.id}.webp" alt="${h.name} 战败"><span>战败 CG</span>
+          <div class="gal-thumb" data-src="assets/defeat_${h.id}.webp?v=2" data-cap="${h.name} · 战败破防 CG">
+            <img src="assets/defeat_${h.id}.webp?v=2" alt="${h.name} 战败"><span>战败 CG</span>
           </div>
         </div>
         <div class="gal-meta">
@@ -2673,7 +2673,7 @@ function gameOver() {
       return `<div class="dmg-row"><span class="dmg-label">${DMG_LABELS[k] || k}</span><div class="dmg-bar"><div class="dmg-fill" style="width:${wPct}%"></div></div><span class="dmg-val">${valTxt} (${pct}%)</span></div>`;
     }).join('') || '<div style="font-size:11px;opacity:.65;text-align:center;">暂无伤害记录</div>'}
   `;
-  const cgSrc = `assets/defeat_${hid}.webp`;
+  const cgSrc = `assets/defeat_${hid}.webp?v=2`;
   $('defeatBg').src = cgSrc;
   $('pureDefeatImg').src = cgSrc;
   $('cgRoastTag').textContent = lore.roastTag;

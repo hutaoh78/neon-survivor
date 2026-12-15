@@ -578,7 +578,8 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65);
 }
 #defeatBg {
-  width: 100%; height: 100%; object-fit: cover; object-position: center 42%;
+  width: 100%; height: 100%; object-fit: contain; object-position: center;
+  background: radial-gradient(circle at center, rgba(22, 16, 44, 0.9), rgba(4, 6, 18, 0.98));
   animation: kenBurns 16s ease-in-out infinite alternate;
 }
 @keyframes kenBurns { from { transform: scale(1); } to { transform: scale(1.06); } }
@@ -818,7 +819,7 @@ canvas#cgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; 
 }
 .gal-thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; background: rgba(0,0,0,0.35); }
 .gal-thumb { position: relative; aspect-ratio: 4/3; overflow: hidden; border-radius: 8px; cursor: pointer; }
-.gal-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
+.gal-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transition: transform 0.2s; }
 .gal-thumb:hover img { transform: scale(1.06); }
 .gal-thumb span {
   position: absolute; bottom: 4px; left: 4px; padding: 2px 6px; border-radius: 4px;
