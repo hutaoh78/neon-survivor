@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -379,13 +379,13 @@
   </div>
 </div>
 
-<script src="peerjs.min.js?v=8"></script>
-<script src="net.js?v=8"></script>
-<script src="engine.js?v=8"></script>
+<script src="peerjs.min.js?v=9"></script>
+<script src="net.js?v=9"></script>
+<script src="engine.js?v=9"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, HEROES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -798,7 +798,7 @@ function renderRoster() {
   `).join('');
 
   $('rosterList').querySelectorAll('.hero-card').forEach(el => {
-    el.onclick = () => {
+    bindTap(el, () => {
       selectedHero = el.dataset.hero;
       quoteIdx = 0;
       localStorage.setItem('neon_hero', selectedHero);
@@ -806,7 +806,7 @@ function renderRoster() {
       if (mode === 'title') {
         game = createGame({ seed: 1234, heroId: selectedHero, difficulty: selectedDifficulty });
       }
-    };
+    });
   });
 
   $('heroDetail').innerHTML = `
@@ -879,7 +879,7 @@ function renderModes() {
   }
 }
 
-$('standeeStage').onclick = () => {
+bindTap($('standeeStage'), () => {
   quoteIdx++;
   const lore = HERO_LORE[selectedHero];
   const img = $('standeeImg');
@@ -888,7 +888,7 @@ $('standeeStage').onclick = () => {
   void img.offsetWidth;
   img.classList.add('bounce');
   $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
-};
+});
 
 /* ================= 输入（含多指触控优先路由，确保移动时不遮挡音量与暂停） ================= */
 const keys = {};
@@ -1008,7 +1008,21 @@ window.addEventListener('touchstart', e => {
   if (intercepted) { e.preventDefault(); e.stopPropagation(); }
 }, { capture: true, passive: false });
 
-const clearConsumed = e => { for (const t of e.changedTouches) consumedTouches.delete(t.identifier); };
+const clearConsumed = e => {
+  for (const t of e.changedTouches) {
+    consumedTouches.delete(t.identifier);
+    if (touch && t.identifier === touch.id) touch = null;
+  }
+};
+window.addEventListener('touchmove', e => {
+  if (!touch) return;
+  for (const t of e.changedTouches) if (t.identifier === touch.id) {
+    const p = toViewXY(t.clientX, t.clientY);
+    touch.x = p.x; touch.y = p.y;
+    const dx = touch.x - touch.sx, dy = touch.y - touch.sy, d = Math.hypot(dx, dy);
+    if (d > 90) { touch.sx = touch.x - dx / d * 90; touch.sy = touch.y - dy / d * 90; }
+  }
+}, { capture: true, passive: true });
 window.addEventListener('touchend', clearConsumed, true);
 window.addEventListener('touchcancel', clearConsumed, true);
 
@@ -1052,15 +1066,71 @@ function bindInstantTap(el, fn) {
   const key = el.id || ('el_' + Math.random());
   el.addEventListener('click', () => fireBtnOnce(key, el, fn, false));
 }
-function bindTap(el, fn) {
-  let lastTouch = 0;
+function bindTap(el, fn, opts) {
+  if (!el) return;
+  opts = opts || {};
+  let lastTouch = 0, tid = null, sx = 0, sy = 0, t0 = 0, canceled = false;
+  let msx = 0, msy = 0, mMoved = false;
+  const guarded = opts.guarded != null ? opts.guarded : !!(el.closest && (el.closest('#title') || el.closest('#chatPanel')));
+  const maxDrift = guarded ? 10 : 16;
+  const minHold = guarded ? 55 : 0;
+
+  el.addEventListener('mousedown', e => {
+    msx = e.clientX; msy = e.clientY; mMoved = false;
+  });
+  el.addEventListener('mousemove', e => {
+    if (e.buttons & 1) {
+      if (Math.hypot(e.clientX - msx, e.clientY - msy) > maxDrift) mMoved = true;
+    }
+  });
+
+  el.addEventListener('touchstart', e => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    tid = t.identifier; sx = t.clientX; sy = t.clientY; t0 = performance.now(); canceled = false;
+    el.classList.add('tap-hold');
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    if (tid == null || canceled) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier !== tid) continue;
+      const dist = Math.hypot(t.clientX - sx, t.clientY - sy);
+      const r = el.getBoundingClientRect();
+      const inside = t.clientX >= r.left - 4 && t.clientX <= r.right + 4 && t.clientY >= r.top - 4 && t.clientY <= r.bottom + 4;
+      if (dist > maxDrift || !inside) {
+        canceled = true;
+        el.classList.remove('tap-hold');
+      }
+    }
+  }, { passive: true });
+
+  el.addEventListener('touchcancel', () => {
+    canceled = true; tid = null; el.classList.remove('tap-hold');
+  }, { passive: true });
+
   el.addEventListener('touchend', e => {
+    el.classList.remove('tap-hold');
+    let matched = null;
+    for (const t of e.changedTouches) if (tid == null || t.identifier === tid) { matched = t; break; }
+    const held = performance.now() - t0;
+    tid = null;
+    if (canceled) return;
+    if (matched) {
+      const dist = Math.hypot(matched.clientX - sx, matched.clientY - sy);
+      const r = el.getBoundingClientRect();
+      const inside = matched.clientX >= r.left - 4 && matched.clientX <= r.right + 4 && matched.clientY >= r.top - 4 && matched.clientY <= r.bottom + 4;
+      if (dist > maxDrift || !inside) return;
+    }
+    if (guarded && held < minHold) return;
     e.preventDefault(); e.stopPropagation();
     lastTouch = performance.now();
     fn(e);
   }, { passive: false });
+
   el.addEventListener('click', e => {
     if (performance.now() - lastTouch < 500) return;
+    if (mMoved || (msx && Math.hypot(e.clientX - msx, e.clientY - msy) > maxDrift)) return;
     fn(e);
   });
 }
@@ -1277,7 +1347,7 @@ function pick(i) {
     }
     return;
   }
-  if (performance.now() - levelShownAt < 450) return;
+  if (performance.now() - levelShownAt < 220) return;
   if (game.choose(i)) { handleEvents(); syncOverlay(); autoSaveAll('pick'); }
 }
 
@@ -2029,11 +2099,45 @@ function triggerAiReply(userText) {
     }, true);
   }, 650);
 }
+const CHAT_SEND_COOLDOWN_MS = 1800;
+let lastChatSentAt = 0, chatCdTimer = null;
+function checkChatCooldown() {
+  const rem = CHAT_SEND_COOLDOWN_MS - (performance.now() - lastChatSentAt);
+  if (rem > 0) {
+    const s = (rem / 1000).toFixed(1);
+    toast(`⏳ 发送过快，请 ${s}s 后再发`);
+    if ($('chatCount')) $('chatCount').textContent = `⏳ 冷却 ${s}s`;
+    return false;
+  }
+  return true;
+}
+function startChatCooldown() {
+  lastChatSentAt = performance.now();
+  const btn = $('chatSendBtn');
+  const chips = document.querySelectorAll('.chat-chip[data-qmsg]');
+  const updateCd = () => {
+    const rem = CHAT_SEND_COOLDOWN_MS - (performance.now() - lastChatSentAt);
+    if (rem <= 0) {
+      clearInterval(chatCdTimer); chatCdTimer = null;
+      if (btn) { btn.disabled = false; btn.textContent = '发送'; }
+      chips.forEach(c => c.classList.remove('cooling'));
+      updateChatBadge();
+    } else {
+      if (btn) { btn.disabled = true; btn.textContent = `${(rem / 1000).toFixed(1)}s`; }
+      chips.forEach(c => c.classList.add('cooling'));
+    }
+  };
+  if (chatCdTimer) clearInterval(chatCdTimer);
+  updateCd();
+  chatCdTimer = setInterval(updateCd, 180);
+}
 function sendChatInput(textOverride) {
   const inp = $('chatInput');
   const txt = String(textOverride != null ? textOverride : (inp ? inp.value : '')).trim();
   if (!txt) return;
+  if (!checkChatCooldown()) return;
   if (textOverride == null && inp) inp.value = '';
+  startChatCooldown();
   const lp = (mode === 'play' || mode === 'pause') ? localPlayer() : null;
   const hid = (lp && lp.heroId) || selectedHero;
   const h = HEROES[hid] || HEROES.gemini;
@@ -2092,6 +2196,8 @@ async function toggleVoiceClipRec() {
       rd.onload = () => {
         const dataUrl = rd.result;
         if (!dataUrl || typeof dataUrl !== 'string') return;
+        if (!checkChatCooldown()) return;
+        startChatCooldown();
         const lp = (mode === 'play' || mode === 'pause') ? localPlayer() : null;
         const hid = (lp && lp.heroId) || selectedHero;
         const h = HEROES[hid] || HEROES.gemini;
@@ -2253,7 +2359,7 @@ function renderCards() {
   $('cards').innerHTML = S.choices.map((c, i) => `
     <div class="card ${c.rarity || ''}" data-i="${i}">
       <span class="hk">[${i + 1}]</span>
-      <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level))}</span>
+      <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level)))}</span>
       <div class="ic">${c.icon}</div>
       <div class="nm">${c.name}</div>
       <div class="ds">${c.desc}</div>
@@ -2292,7 +2398,7 @@ function syncCoopCards() {
     <div class="cc-list">
       ${cs.map((c, i) => `
         <div class="cc-card ${c.rarity || ''}" data-ci="${i}">
-          <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level)}</span></div>
+          <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level))}</span></div>
           <div class="cc-d">${c.desc}</div>
         </div>
       `).join('')}
@@ -2309,7 +2415,7 @@ function syncOverlay() {
   if (S.phase === 'levelup' && !$('levelup').classList.contains('show')) {
     $('lvSub').textContent = `${HEROES[S.heroId].name} · LV ${S.level} 战术强化`;
     renderCards();
-    show('levelup'); levelShownAt = performance.now(); touch = null;
+    show('levelup'); levelShownAt = performance.now();
   } else if (S.phase === 'play' && $('levelup').classList.contains('show')) {
     show(null);
   }
@@ -2392,6 +2498,9 @@ function gameOver() {
   const dbEl = $('hudDebuffs');
   if (dbEl) {
     const pills = [];
+    if (P.reverseTimer > 0) pills.push(`<span class="debuff-pill">🔀 方向反转 ${Math.ceil(P.reverseTimer)}s</span>`);
+    if (P.blindTimer > 0) pills.push(`<span class="debuff-pill">🌑 视野遮蔽 ${Math.ceil(P.blindTimer)}s</span>`);
+    if (P.antiHealTimer > 0) pills.push(`<span class="debuff-pill">🚫 禁疗 ${Math.ceil(P.antiHealTimer)}s</span>`);
     if (P.curseSlowTimer > 0) pills.push(`<span class="debuff-pill">⛓ 减速 ${Math.ceil(P.curseSlowTimer)}s</span>`);
     if (P.jamTimer > 0) pills.push(`<span class="debuff-pill">✖ 干扰 ${Math.ceil(P.jamTimer)}s</span>`);
     if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
@@ -2415,6 +2524,7 @@ function gameOver() {
   const DMG_LABELS = {
     main: '主武器', orbit: '环绕光刃', chain: '思维链雷', nova: '脉冲新星',
     aegis: '棱镜圣盾', meteor: '算力星陨', ult: '终极技', drone: '浮游Agent',
+    mecha: '小机甲军团', poison: '纳米蚀毒',
   };
   const entries = Object.entries(S.dmgStats || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const totalDmg = entries.reduce((s, x) => s + x[1], 0) || 1;
@@ -2459,7 +2569,12 @@ function handleEvents() {
     if (coopMode === 'host' && netSess && ev.type !== 'hit' && ev.type !== 'shoot' && ev.type !== 'pickup') {
       pendingNetEvents.push(ev);
     }
-    if (ev.type === 'boss') { banner(ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠', '#ff006e'); showComm(comms.boss); }
+    if (ev.type === 'boss') { banner(ev.variant === 3 ? '💀 绝望仲裁者 · 零号天灾 降临 💀' : (ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠'), ev.variant === 3 ? '#ff0040' : '#ff006e', ev.variant === 3); showComm(comms.boss); }
+    if (ev.type === 'bossLock') { banner('🔒 BOSS 触发锁血无敌护盾!', '#ff006e', true); AudioSys.sfx('bossCharge'); }
+    if (ev.type === 'jackpot') {
+      if (ev.win) { banner(`🎰 顶级大奖命中 · ${ev.name}!`, '#ffd166'); AudioSys.sfx('bossDown'); }
+      else { banner('💀 豪赌失败 · 全技能已清空!!', '#ff006e', true); flash = Math.max(flash, 0.55); AudioSys.sfx('dead'); }
+    }
     if (ev.type === 'swarm') banner('虫 潮 来 袭', '#ffb703');
     if (ev.type === 'elite') toast('⚡ 精英强敌出现 · 击杀必掉神秘空投');
     if (ev.type === 'bossDown') { banner('BOSS 击破 +5000', '#ffd166'); flash = 0.6; autoSaveAll('boss'); }
@@ -2569,7 +2684,7 @@ function loop(now) {
   if (topBtnsEl.classList.contains('show') !== showTop) topBtnsEl.classList.toggle('show', showTop);
 
   const tOn = IS_TOUCH && mode === 'play' && S.phase === 'play';
-  if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); if (!tOn) touch = null; }
+  if (tOn !== touchUIOn) { touchUIOn = tOn; $('touchUI').classList.toggle('on', tOn); }
   if (tOn) {
     const dp = Math.max(0, Math.min(1, 1 - lp.dashCd / 1.1));
     btnDash.style.setProperty('--p', dp.toFixed(3)); btnDash.classList.toggle('ready', dp >= 1);
@@ -2663,6 +2778,9 @@ function updateAnimeHud(S, dt) {
   const dbEl = $('hudDebuffs');
   if (dbEl) {
     const pills = [];
+    if (P.reverseTimer > 0) pills.push(`<span class="debuff-pill">🔀 方向反转 ${Math.ceil(P.reverseTimer)}s</span>`);
+    if (P.blindTimer > 0) pills.push(`<span class="debuff-pill">🌑 视野遮蔽 ${Math.ceil(P.blindTimer)}s</span>`);
+    if (P.antiHealTimer > 0) pills.push(`<span class="debuff-pill">🚫 禁疗 ${Math.ceil(P.antiHealTimer)}s</span>`);
     if (P.curseSlowTimer > 0) pills.push(`<span class="debuff-pill">⛓ 减速 ${Math.ceil(P.curseSlowTimer)}s</span>`);
     if (P.jamTimer > 0) pills.push(`<span class="debuff-pill">✖ 干扰 ${Math.ceil(P.jamTimer)}s</span>`);
     if (P.slowTimer > 0) pills.push(`<span class="debuff-pill">❄ 寒霜 ${Math.ceil(P.slowTimer)}s</span>`);
@@ -2892,10 +3010,12 @@ function render(S, dt) {
       drawPickupVisual(g.fakeKind || 'chest', g.x, g.y, bob, true);
       continue;
     }
-    if (g.kind === 'trap_mine' || g.kind === 'curse_slow' || g.kind === 'jam_trap') {
+    if (g.kind === 'trap_mine' || g.kind === 'curse_slow' || g.kind === 'jam_trap' || g.kind === 'reverse_trap' || g.kind === 'blackout_trap' || g.kind === 'tax_trap') {
       ctx.globalCompositeOperation = 'source-over';
-      const col = g.kind === 'trap_mine' ? '#ef4444' : (g.kind === 'curse_slow' ? '#a855f7' : '#f97316');
-      const icon = g.kind === 'trap_mine' ? '☠' : (g.kind === 'curse_slow' ? '⛓' : '✖');
+      const trapCol = { trap_mine: '#ef4444', curse_slow: '#a855f7', jam_trap: '#f97316', reverse_trap: '#e879f9', blackout_trap: '#94a3b8', tax_trap: '#fbbf24' };
+      const trapIco = { trap_mine: '☠', curse_slow: '⛓', jam_trap: '✖', reverse_trap: '🔀', blackout_trap: '🌑', tax_trap: '💸' };
+      const col = trapCol[g.kind] || '#ef4444';
+      const icon = trapIco[g.kind] || '☠';
       ctx.save(); ctx.translate(g.x, g.y);
       ctx.fillStyle = g.kind === 'trap_mine' ? 'rgba(239, 68, 68, 0.24)' : 'rgba(168, 85, 247, 0.24)';
       ctx.beginPath(); ctx.arc(0, 0, 14 + Math.sin(g.t * 8) * 1.5, 0, Math.PI * 2); ctx.fill();
@@ -2988,7 +3108,31 @@ function render(S, dt) {
       ctx.strokeStyle = 'rgba(255, 123, 0, 0.65)'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 6]);
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.cvx * 0.45, e.y + e.cvy * 0.45); ctx.stroke(); ctx.setLineDash([]);
     }
-    if (e.boss && e.bossVariant === 2 && (e.laserWarmup > 0 || e.laserActive > 0)) {
+    if (e.poisonTimer > 0) {
+      ctx.strokeStyle = 'rgba(132, 204, 22, 0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.boss && e.hpLockTimer > 0) {
+      ctx.save(); ctx.translate(e.x, e.y);
+      ctx.strokeStyle = '#ffd166'; ctx.fillStyle = 'rgba(255, 0, 110, 0.16)'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, e.r + 14 + Math.sin(S.time * 12) * 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd166'; ctx.textAlign = 'center'; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`🔒 锁血无敌 ${e.hpLockTimer.toFixed(1)}s`, 0, -e.r - 22);
+      ctx.restore();
+    }
+    if (e.boss && e.gravityWellTimer > 0) {
+      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(S.time * 3);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.52)'; ctx.lineWidth = 2.2; ctx.setLineDash([12, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, 180 + Math.sin(S.time * 6) * 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 290, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (e.boss && e.blinkWarn > 0) {
+      ctx.save(); ctx.strokeStyle = '#ff0040'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.blinkTx, e.blinkTy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (e.boss && (e.bossVariant === 2 || e.bossVariant === 3) && (e.laserWarmup > 0 || e.laserActive > 0)) {
       ctx.save(); ctx.translate(e.x, e.y);
       for (let k2 = 0; k2 < 4; k2++) {
         const la = e.laserAngle + k2 * Math.PI * 0.5;
@@ -3057,6 +3201,32 @@ function render(S, dt) {
       ctx.save(); ctx.translate(dr.x, dr.y); ctx.rotate(dr.a);
       ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 5); ctx.lineTo(-6, -5); ctx.closePath(); ctx.fill();
       ctx.restore();
+    }
+    if (pl.turrets) {
+      for (const tr of pl.turrets) {
+        ctx.save(); ctx.translate(tr.x, tr.y);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.rotate(tr.a || 0);
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(0, -3, 15, 6);
+        ctx.restore();
+      }
+    }
+    if (pl.bombers) {
+      for (const bm of pl.bombers) {
+        ctx.save(); ctx.translate(bm.x, bm.y); ctx.rotate(bm.a || 0);
+        ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-5, 6); ctx.lineTo(-3, 0); ctx.lineTo(-5, -6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+    if (pl.mechaGuards) {
+      for (const mg of pl.mechaGuards) {
+        ctx.save(); ctx.translate(mg.x, mg.y);
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.28)'; ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillRect(-5, -5, 10, 10);
+        ctx.restore();
+      }
     }
     for (const bl of pl.blades) {
       ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(bl.a + Math.PI / 2 + pl.orbitAngle * 2);
@@ -3333,6 +3503,20 @@ function render(S, dt) {
   }
 
   if (mode === 'play') {
+    if (P.blindTimer > 0) {
+      const pxS = W / 2 + (P.x - cam.x) * Z, pyS = H / 2 + (P.y - cam.y) * Z;
+      const gMask = ctx.createRadialGradient(pxS, pyS, 75, pxS, pyS, 210);
+      gMask.addColorStop(0, 'rgba(2,4,14,0)');
+      gMask.addColorStop(0.65, 'rgba(2,4,14,0.82)');
+      gMask.addColorStop(1, 'rgba(2,4,14,0.95)');
+      ctx.fillStyle = gMask;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (P.reverseTimer > 0) {
+      ctx.strokeStyle = `rgba(232, 121, 249, ${0.4 + Math.sin(S.time * 10) * 0.25})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+    }
     drawMinimap();
     const isLandTouch = IS_TOUCH && W > H;
     const hasCoopDrawer = S.coop && P.pendingChoices;
@@ -3342,12 +3526,12 @@ function render(S, dt) {
       const by = H - SAFE.b - (isLandTouch ? 34 : (IS_TOUCH ? 202 : (hasCoopDrawer ? 124 : 38)));
       const b = S.boss;
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx, by, bw, 13);
-      const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0); bg.addColorStop(0, '#ff006e'); bg.addColorStop(1, '#ffbe0b');
+      const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0); bg.addColorStop(0, b.hpLockTimer > 0 ? '#ffd166' : '#ff006e'); bg.addColorStop(1, '#ffbe0b');
       ctx.fillStyle = bg; ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 13);
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.strokeRect(bx, by, bw, 13);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 12px "Segoe UI", sans-serif';
-      const bName = b.bossVariant === 2 ? '霓虹女皇 · 塞壬' : '虚空主宰 · 阿撒托斯';
-      ctx.fillText(`${bName} · 第 ${S.bossCount} 形态${b.hp < b.maxHp * 0.5 ? ' · 狂暴' : ''}`, W / 2, by - 11);
+      const bName = b.bossVariant === 3 ? '绝望仲裁者 · 零号天灾' : (b.bossVariant === 2 ? '霓虹女皇 · 塞壬' : '虚空主宰 · 阿撒托斯');
+      ctx.fillText(`${bName} · 第 ${S.bossCount} 形态${b.hpLockTimer > 0 ? ' · 🔒锁血' : (b.hp < b.maxHp * 0.5 ? ' · 狂暴' : '')}`, W / 2, by - 11);
     }
     if (touch) {
       ctx.strokeStyle = 'rgba(125,249,255,.38)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(touch.sx, touch.sy, 60, 0, Math.PI * 2); ctx.stroke();

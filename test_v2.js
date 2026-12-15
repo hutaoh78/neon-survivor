@@ -563,6 +563,107 @@ for (const heroId of Object.keys(HEROES)) {
   console.log(`v8_mega ok: stage=${SS.stage} stage5Hp=${e5.maxHp.toFixed(0)} skills=${skilled.skills.join('+')} modes=${Object.keys(GAME_MODES).length} diffs=${Object.keys(DIFFICULTIES).length}`);
 }
 
+// 17. V9 Expansion: Jackpot Gambles (Win & Wipe), Mecha & Poison Archetypes, Torment Mode, Boss HP-Lock & Troll Traps
+{
+  const { JACKPOT_UPGRADES, GAME_MODES, UPGRADES, EVOLUTIONS, serializeSnapshot, applySnapshot } = require('./engine.js');
+  if (!Array.isArray(JACKPOT_UPGRADES) || JACKPOT_UPGRADES.length < 4) fail('JACKPOT_UPGRADES missing or < 4');
+  if (!GAME_MODES.torment || Object.keys(GAME_MODES).length < 7) fail('torment mode missing');
+  if (UPGRADES.length < 35 || EVOLUTIONS.length < 12) fail(`V9 UPGRADES=${UPGRADES.length} EVOLUTIONS=${EVOLUTIONS.length}`);
+
+  // Mecha Build + Poison DoT Build
+  const gM = createGame({ seed: 901, heroId: 'gemini' });
+  const SM = gM.state;
+  for (const id of ['drone', 'turret', 'bomber_bot', 'mecha_guard', 'mecha_overclock', 'poison_core']) {
+    const u = UPGRADES.find(x => x.id === id);
+    u.apply(SM.player); u.apply(SM.player);
+    SM.upgradeLevels[id] = 2;
+  }
+  for (const eid of ['evo_mecha_swarm', 'evo_fortress_mech', 'evo_mecha_command']) {
+    EVOLUTIONS.find(x => x.id === eid).apply(SM.player);
+    SM.upgradeLevels[eid] = 1;
+  }
+  for (let i = 0; i < 6; i++) {
+    SM.enemies.push({ id: 77000 + i, type: 'tank', x: SM.player.x + 110 + i * 18, y: SM.player.y + (i % 2 ? 25 : -25), r: 22, hp: 900, maxHp: 900, shieldHp: 0, speed: 10, dmg: 1, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, dead: false });
+  }
+  for (let i = 0; i < 240; i++) {
+    gM.update(DT, autopilot(SM));
+    if (SM.phase === 'levelup') autoChoose(gM);
+  }
+  if (SM.dmgStats.mecha <= 0) fail(`mecha build dealt no mecha damage: ${SM.dmgStats.mecha}`);
+  if (SM.dmgStats.poison <= 0) fail(`poison_core dealt no poison DoT damage: ${SM.dmgStats.poison}`);
+  if (SM.player.turrets.length === 0 || SM.player.mechaGuards.length === 0) fail('mecha units did not stay active');
+  const errM = checkInvariants(SM, 'v9_mecha');
+  if (errM) fail(errM);
+
+  // Jackpot Gamble: Test BOTH Win (max skill / evo / god) & Wipe (all learned skills cleared)
+  let winSeen = false, lossSeen = false;
+  for (let seedTry = 1; seedTry <= 60 && !(winSeen && lossSeen); seedTry++) {
+    const gj = createGame({ seed: seedTry * 17, heroId: 'gpt' });
+    const Sj = gj.state;
+    UPGRADES.find(u => u.id === 'dmg').apply(Sj.player); Sj.upgradeLevels.dmg = 1;
+    UPGRADES.find(u => u.id === 'turret').apply(Sj.player); Sj.upgradeLevels.turret = 1;
+    Sj.xp = Sj.xpNext; gj.update(DT, {});
+    Sj.choices[0] = { id: 'jp_max_one', icon: '🎰', name: '豪赌', desc: '', rarity: 'jackpot', level: 1 };
+    gj.choose(0);
+    const ev = Sj.events.find(e => e.type === 'jackpot');
+    if (ev && ev.win && !winSeen) {
+      winSeen = true;
+      const maxed = UPGRADES.some(u => (Sj.upgradeLevels[u.id] || 0) >= u.max);
+      if (!maxed) fail('winning jp_max_one did not max an upgrade');
+    } else if (ev && !ev.win && !lossSeen) {
+      lossSeen = true;
+      if ((Sj.upgradeLevels.turret || 0) !== 0 || (Sj.upgradeLevels.dmg || 0) !== 0) {
+        fail(`losing jackpot did not wipe learned skills: ${JSON.stringify(Sj.upgradeLevels)}`);
+      }
+    }
+    const errJ = checkInvariants(Sj, 'jackpot');
+    if (errJ) fail(errJ);
+  }
+  if (!winSeen || !lossSeen) fail(`jackpot did not exercise both outcomes: win=${winSeen} loss=${lossSeen}`);
+
+  // Torment Mode + Boss HP Lock + Troll Traps + Snapshot/Save
+  const gT = createGame({ seed: 999, gameMode: 'torment', heroId: 'claude' });
+  const ST = gT.state;
+  ST.bossTimer = 0.01;
+  gT.update(DT, {});
+  const boss = ST.boss;
+  if (!boss || boss.lockPhases < 2 || boss.bossVariant !== 3) fail('torment boss did not spawn with lockPhases >= 2 and variant 3');
+  const lockThr = boss.maxHp * 0.65;
+  ST.beams.push({ x: boss.x - 10, y: boss.y, a: 0, len: 100, w: 40, life: 0.2, max: 0.2, color: '#fff' });
+  // Directly hit boss across 65% threshold via massive nova
+  ST.novas.push({ x: boss.x, y: boss.y, r: 5, maxR: 90, dmg: boss.maxHp * 0.5, color: '#fff', ownerIdx: 0, hit: new Set() });
+  let lockSeen = false;
+  for (let i = 0; i < 8; i++) {
+    gT.update(DT, {});
+    if (ST.events.some(e => e.type === 'bossLock')) lockSeen = true;
+  }
+  if (!lockSeen || boss.hpLockTimer <= 0 || boss.hp < lockThr - 1) {
+    fail(`boss HP-Lock failed: seen=${lockSeen} lockTimer=${boss.hpLockTimer} hp=${boss.hp} thr=${lockThr}`);
+  }
+  // Test reverse_trap inverts movement
+  const px0 = ST.player.x;
+  ST.gems.push({ x: ST.player.x, y: ST.player.y, v: 1, kind: 'reverse_trap', negative: true, mag: false, spd: 0, t: 0, ttl: 20 });
+  gT.update(DT, {});
+  const px1 = ST.player.x;
+  gT.update(DT, { mx: 1, my: 0 });
+  if (ST.player.reverseTimer <= 0 || !(ST.player.x < px1)) fail(`reverse_trap failed to invert movement: timer=${ST.player.reverseTimer} dx=${ST.player.x - px1} px0=${px0}`);
+
+  // Save/Snapshot V9 fields
+  const svT = JSON.parse(JSON.stringify(gM.exportSave()));
+  const gM2 = createGame({ saveData: svT });
+  if (gM2.state.player.turrets.length !== SM.player.turrets.length || gM2.state.dmgStats.mecha !== SM.dmgStats.mecha) {
+    fail('V9 save/restore lost mecha turrets or mecha dmgStats');
+  }
+  const snT = serializeSnapshot(ST);
+  const gSnT = createGame({ seed: 999, gameMode: 'torment' });
+  applySnapshot(gSnT.state, snT);
+  if (gSnT.state.player.reverseTimer <= 0 || !gSnT.state.boss || gSnT.state.boss.hpLockTimer <= 0) {
+    fail('V9 snapshot lost reverseTimer or boss hpLockTimer');
+  }
+
+  console.log(`v9_mega ok: mechaDmg=${Math.round(SM.dmgStats.mecha)} poisonDmg=${Math.round(SM.dmgStats.poison)} bossVar=${boss.bossVariant} modes=${Object.keys(GAME_MODES).length}`);
+}
+
 if (failures.length) {
   console.error('FAILURES:', failures);
   process.exit(1);
