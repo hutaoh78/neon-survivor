@@ -383,8 +383,9 @@
   ];
 
   const CELL = 64;
-  const SPAWN_CAP = 390;
-  const MAX_ENEMIES = 450, MAX_PARTICLES = 700, MAX_GEMS = 400, MAX_TEXTS = 80;
+  const SPAWN_CAP = 220;
+  const MAX_ENEMIES = 260, MAX_PARTICLES = 360, MAX_GEMS = 320, MAX_TEXTS = 50;
+  const MAX_BULLETS = 420, MAX_EBULLETS = 220, MAX_NOVAS = 28, MAX_BOLTS = 48, MAX_STRIKES = 28, MAX_BEAMS = 18, MAX_HAZARDS = 24;
   const cellKey = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
 
   function calcXpNext(lv) {
@@ -536,7 +537,69 @@
     const grid = new Map();
     const tmp = [], tmpChain = [], tmpSplash = [];
 
-    const emit = (type, data) => { S.events.push(Object.assign({ type }, data)); };
+    let frameHitEmits = 0, frameKillEmits = 0;
+    const emit = (type, data) => {
+      if (type === 'hit' && ++frameHitEmits > 3) return;
+      if (type === 'kill' && ++frameKillEmits > 4) return;
+      S.events.push(Object.assign({ type }, data));
+    };
+    const isBossActive = () => !!(S.boss && !S.boss.dead);
+    const effSpawnCap = () => isBossActive() ? (DIFF.bossMobs ? 36 : 64) : (DIFF.bossMobs ? 95 : SPAWN_CAP);
+    const effEnemyCap = () => isBossActive() ? (DIFF.bossMobs ? 48 : 80) : (DIFF.bossMobs ? 115 : MAX_ENEMIES);
+    function cullForBoss() {
+      const target = DIFF.bossMobs ? 32 : 58;
+      if (S.enemies.length <= target) return;
+      const anchor = targetPlayer(0, 0);
+      const keep = [], drop = [];
+      for (const e of S.enemies) {
+        if (e.dead) continue;
+        if (e.boss || e.elite || e.golden) keep.push(e);
+        else drop.push(e);
+      }
+      const allowDrop = Math.max(0, target - keep.length);
+      if (drop.length > allowDrop) {
+        drop.sort((a, b) => ((a.x - anchor.x) ** 2 + (a.y - anchor.y) ** 2) - ((b.x - anchor.x) ** 2 + (b.y - anchor.y) ** 2));
+        drop.length = allowDrop;
+      }
+      S.enemies = keep.concat(drop);
+    }
+    function pushBullet(b) {
+      if (S.bullets.length >= MAX_BULLETS) {
+        if (b.ricochet || b.src === 'mecha') return;
+        S.bullets.shift();
+      }
+      S.bullets.push(b);
+    }
+    function pushEBullet(b, priority) {
+      if (S.ebullets.length >= MAX_EBULLETS) {
+        if (!priority) return;
+        S.ebullets.shift();
+      }
+      S.ebullets.push(b);
+    }
+    function pushNova(n) {
+      if (S.novas.length >= MAX_NOVAS) {
+        if (n.src === 'poison') return;
+        S.novas.shift();
+      }
+      S.novas.push(n);
+    }
+    function pushBolt(b) {
+      if (S.bolts.length >= MAX_BOLTS) S.bolts.shift();
+      S.bolts.push(b);
+    }
+    function pushStrike(s) {
+      if (S.strikes.length >= MAX_STRIKES) S.strikes.shift();
+      S.strikes.push(s);
+    }
+    function pushBeam(b) {
+      if (S.beams.length >= MAX_BEAMS) S.beams.shift();
+      S.beams.push(b);
+    }
+    function pushHazard(h) {
+      if (S.hazards.length >= MAX_HAZARDS) return;
+      S.hazards.push(h);
+    }
     const stageInfo = () => {
       const effT = S.time * (GM.stageRate || 1);
       let base = STAGES[0];
@@ -632,7 +695,8 @@
     }
     function spawnEnemy(type, x, y, elite) {
       const T = ENEMY_TYPES[type];
-      if (S.enemies.length + spawnQueue.length >= MAX_ENEMIES) {
+      const capE = effEnemyCap();
+      if (S.enemies.length + spawnQueue.length >= capE) {
         if (!T.boss && !elite && !T.golden) return null;
         const idx = S.enemies.findIndex(q => !q.boss && !q.golden);
         if (idx >= 0) S.enemies.splice(idx, 1);
@@ -766,7 +830,7 @@
           const tgt = targetPlayer(e.x, e.y);
           for (let k = 0; k < 4 && S.hazards.length < 40; k++) {
             const a = k / 4 * Math.PI * 2 + rand() * 0.5;
-            S.hazards.push({ x: tgt.x + Math.cos(a) * 95, y: tgt.y + Math.sin(a) * 95, r: 64, timer: 0.75, max: 0.75, dmg: 14 * dmgScale(), color: '#ff006e' });
+            pushHazard({ x: tgt.x + Math.cos(a) * 95, y: tgt.y + Math.sin(a) * 95, r: 64, timer: 0.75, max: 0.75, dmg: 14 * dmgScale(), color: '#ff006e' });
           }
           return;
         }
@@ -850,14 +914,14 @@
           }
         }
         if (killer.evoPlagueNova && !e.boss) {
-          S.novas.push({ x: e.x, y: e.y, r: 8, maxR: 150, dmg: effDmg(killer) * 1.4, color: '#84cc16', src: 'poison', ownerIdx: killer.id - 1, hit: new Set([e.id]) });
+          pushNova({ x: e.x, y: e.y, r: 8, maxR: 150, dmg: effDmg(killer) * 1.4, color: '#84cc16', src: 'poison', ownerIdx: killer.id - 1, hit: new Set([e.id]) });
         }
       }
       if (killer && killer.evoFrost && e.frostTimer > 0 && !e.boss) {
         const baseA = rand() * Math.PI * 2;
         for (let k = 0; k < 6; k++) {
           const a = baseA + k / 6 * Math.PI * 2;
-          S.bullets.push({
+          pushBullet({
             x: e.x, y: e.y, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640,
             life: 0.65, pierce: 1, homing: 4.5, dmgMult: 0.9, splashR: 0,
             shape: 'star', color: '#7dd3fc', src: 'main', ownerIdx: killer.id - 1, hit: [],
@@ -865,7 +929,7 @@
         }
       }
       if (e.skills && e.skills.includes('death_nova') && S.hazards.length < 40) {
-        S.hazards.push({ x: e.x, y: e.y, r: 74, timer: 0.55, max: 0.55, dmg: Math.max(12, e.dmg * 1.1), color: '#ff4d6d' });
+        pushHazard({ x: e.x, y: e.y, r: 74, timer: 0.55, max: 0.55, dmg: Math.max(12, e.dmg * 1.1), color: '#ff4d6d' });
       }
       burst(e.x, e.y, e.color, e.boss ? 120 : e.elite ? 36 : 12, e.boss ? 520 : e.elite ? 360 : 240);
 
@@ -901,7 +965,9 @@
         dropGem(e.x, e.y, 1, 'overdrive');
         floatText(e.x, e.y - 24, '黄金算力鱼 +1500!', '#fde047', true);
       }
-      if (e.split) for (let i = 0; i < 3; i++) spawnEnemy('mini', e.x + rr(-12, 12), e.y + rr(-12, 12));
+      if (e.split && S.enemies.length + spawnQueue.length < effEnemyCap() - 4) {
+        for (let i = 0; i < 3; i++) spawnEnemy('mini', e.x + rr(-12, 12), e.y + rr(-12, 12));
+      }
       if (e.boss) {
         S.boss = null; S.bossesKilled++; S.score += 5000;
         for (const pl of S.players) {
@@ -934,7 +1000,7 @@
           const off = rand() * Math.PI * 2;
           for (let i = 0; i < cnt; i++) {
             const a = off + i / cnt * Math.PI * 2;
-            S.bullets.push({
+            pushBullet({
               x: pl.x, y: pl.y, vx: Math.cos(a) * 680, vy: Math.sin(a) * 680,
               life: 0.75, pierce: 2, homing: 3.5, dmgMult: 0.85 + pl.thornsLevel * 0.22, splashR: 0,
               shape: 'star', color: '#5eead4', src: 'aegis', ownerIdx: pl.id - 1, hit: [],
@@ -946,7 +1012,7 @@
         d -= ab;
         if (pl.shield <= 0.01) {
           pl.shield = 0;
-          S.novas.push({
+          pushNova({
             x: pl.x, y: pl.y, r: 10, maxR: 165,
             dmg: effDmg(pl) * 2.8 + pl.maxShield * 0.65, pctHp: 0.18,
             color: '#38bdf8', ownerIdx: pl.id - 1, hit: new Set(),
@@ -970,7 +1036,7 @@
           pl.hp = pl.maxHp;
           pl.shield = pl.maxShield;
           pl.iframes = 2.0;
-          S.novas.push({ x: pl.x, y: pl.y, r: 16, maxR: 260, dmg: effDmg(pl) * 5, pctHp: 0.25, color: '#fde047', ownerIdx: pl.id - 1, hit: new Set() });
+          pushNova({ x: pl.x, y: pl.y, r: 16, maxR: 260, dmg: effDmg(pl) * 5, pctHp: 0.25, color: '#fde047', ownerIdx: pl.id - 1, hit: new Set() });
           floatText(pl.x, pl.y - 30, '🕊 凤凰涅槃重生!', '#fde047', true);
           burst(pl.x, pl.y, '#fde047', 45, 360);
           emit('revive', { playerId: pl.id, phoenix: true });
@@ -1013,7 +1079,7 @@
         }
         if (!best) break;
         hit.add(best.id);
-        S.bolts.push({ x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, life: 0.18, seed: rand(), color: atkP.heroId === 'deepseek' ? '#38bdf8' : '#c084fc' });
+        pushBolt({ x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, life: 0.18, seed: rand(), color: atkP.heroId === 'deepseek' ? '#38bdf8' : '#c084fc' });
         damage(best, jumpDmg, 0, 0, false, 'chain', atkP);
         cur = best;
       }
@@ -1036,7 +1102,7 @@
       const count = twin ? 2 : 1;
       for (let i = 0; i < count; i++) {
         const ang = a + (twin ? (i === 0 ? -0.14 : 0.14) : 0);
-        S.bullets.push({
+        pushBullet({
           x: ox, y: oy, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
           life: 1.1, pierce: 2, homing: 6.0, dmgMult: 1.7 + atkP.aegisLevel * 0.3, splashR: 0,
           shape: HEROES[atkP.heroId].bulletShape, color: twin ? '#fde047' : '#2dd4bf', reflected: true,
@@ -1053,7 +1119,7 @@
       const cap = Math.max(pl.maxShield * 1.18, pl.maxHp * 0.65) + pl.aegisLevel * 15;
       pl.shield = Math.min(cap, pl.shield + 18 + Math.round(pl.maxShield * 0.14) + pl.aegisLevel * 10);
       if (pl.evoBastion) {
-        S.novas.push({ x: pl.x, y: pl.y, r: 14, maxR: 210, dmg: effDmg(pl) * 3.5 + pl.maxShield * 0.8, pctHp: 0.2, color: '#fde047', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set() });
+        pushNova({ x: pl.x, y: pl.y, r: 14, maxR: 210, dmg: effDmg(pl) * 3.5 + pl.maxShield * 0.8, pctHp: 0.2, color: '#fde047', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set() });
       }
       burst(pl.x, pl.y, '#2dd4bf', 24, 240);
       emit('aegis', { playerId: pl.id });
@@ -1081,7 +1147,7 @@
         const len = 460 + uLv * 85 + (pl.evoUlt ? 220 : 0), halfW = 24 + uLv * 5 + (pl.evoUlt ? 10 : 0);
         for (let bk = 0; bk < nBeams; bk++) {
           const ba = a + (bk - (nBeams - 1) / 2) * 0.42;
-          S.beams.push({ x: pl.x, y: pl.y, a: ba, len, w: halfW, life: 0.45, max: 0.45, color: bk % 2 ? '#f472b6' : '#c084fc' });
+          pushBeam({ x: pl.x, y: pl.y, a: ba, len, w: halfW, life: 0.45, max: 0.45, color: bk % 2 ? '#f472b6' : '#c084fc' });
           const cos = Math.cos(ba), sin = Math.sin(ba);
           for (const e of S.enemies) {
             if (e.dead) continue;
@@ -1097,7 +1163,7 @@
         const nStars = 6 + uLv * 3 + (pl.evoUlt ? 8 : 0);
         for (let i = 0; i < nStars; i++) {
           const ma = a + (i / nStars - 0.5) * Math.PI * 1.4;
-          S.bullets.push({
+          pushBullet({
             x: pl.x, y: pl.y, vx: Math.cos(ma) * 600, vy: Math.sin(ma) * 600,
             life: 1.2 + uLv * 0.1, pierce: 1 + Math.floor(uLv / 2), homing: 5.5, dmgMult: 0.78 * ultPow, splashR: uLv > 0 ? 18 + uLv * 4 : 0,
             shape: 'star', color: i % 2 === 0 ? '#f472b6' : '#fde047', src: 'ult', ownerIdx: oIdx, hit: [],
@@ -1105,11 +1171,11 @@
         }
         burst(pl.x, pl.y, '#c084fc', 32 + uLv * 4, 340);
       } else if (pl.heroId === 'gpt') {
-        S.novas.push({ x: pl.x, y: pl.y, r: 12, maxR: 175 + uLv * 38 + (pl.evoUlt ? 130 : 0), dmg: baseD * 2.8 * ultPow, pctHp: ultPct + (pl.evoUlt ? 0.12 : 0), color: '#a78bfa', src: 'ult', ownerIdx: oIdx, hit: new Set() });
+        pushNova({ x: pl.x, y: pl.y, r: 12, maxR: 175 + uLv * 38 + (pl.evoUlt ? 130 : 0), dmg: baseD * 2.8 * ultPow, pctHp: ultPct + (pl.evoUlt ? 0.12 : 0), color: '#a78bfa', src: 'ult', ownerIdx: oIdx, hit: new Set() });
         const nSpears = 4 + Math.min(8, uLv + (pl.evoUlt ? 4 : 0));
         for (let i = 0; i < nSpears; i++) {
           const a = i / nSpears * Math.PI * 2 + 0.2;
-          S.bullets.push({
+          pushBullet({
             x: pl.x, y: pl.y, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620,
             life: 0.8 + uLv * 0.06, pierce: 2 + Math.floor(uLv / 2), homing: uLv >= 2 ? 2.0 : 0, dmgMult: 0.95 * ultPow, splashR: 26 + uLv * 5,
             shape: 'code', color: '#fde047', src: 'ult', ownerIdx: oIdx, hit: [],
@@ -1145,7 +1211,7 @@
         pl.shield = Math.max(pl.shield, pl.maxShield);
         for (let k = 0; k < 6; k++) {
           const sa = k / 6 * Math.PI * 2 + rand() * 0.3;
-          S.strikes.push({
+          pushStrike({
             x: pl.x + Math.cos(sa) * 165, y: pl.y + Math.sin(sa) * 165, r: 120,
             timer: 0.25 + k * 0.06, max: 0.4, dmg: baseD * 4.5, color: '#38bdf8', src: 'ult', ownerIdx: oIdx, done: false,
           });
@@ -1318,6 +1384,7 @@
 
     // ---------- 主更新 ----------
     function update(dt, input, allyInput) {
+      frameHitEmits = 0; frameKillEmits = 0;
       S.events.length = 0;
       if (S.phase !== 'play') { updateFx(dt * (S.phase === 'dead' ? 1 : 0)); return; }
       dt = Math.min(dt, 1 / 20);
@@ -1384,7 +1451,7 @@
               pl.reviveProgress = 0;
               pl.hp = Math.round(pl.maxHp * 0.6);
               pl.iframes = 2.0;
-              S.novas.push({ x: pl.x, y: pl.y, r: 10, maxR: 155, dmg: effDmg(pl) * 2.5, color: '#5dff9a', src: 'nova', ownerIdx: pi, hit: new Set() });
+              pushNova({ x: pl.x, y: pl.y, r: 10, maxR: 155, dmg: effDmg(pl) * 2.5, color: '#5dff9a', src: 'nova', ownerIdx: pi, hit: new Set() });
               burst(pl.x, pl.y, '#5dff9a', 32, 260);
               floatText(pl.x, pl.y - 28, `${pl.id}P 救援复活!`, '#5dff9a', true);
               emit('revive', { playerId: pl.id, heroId: pl.heroId });
@@ -1407,7 +1474,7 @@
           pl.dashTime = 0.18; pl.dashCd = 1.35; pl.iframes = Math.max(pl.iframes, 0.30);
           if (pl.heroId === 'gemini') pl.dashBuff = 1.5;
           if (pl.heroId === 'gpt') {
-            S.novas.push({ x: pl.x, y: pl.y, r: 10, maxR: 120, dmg: effDmg(pl) * 2.8, color: '#a78bfa', src: 'main', ownerIdx: pi, hit: new Set() });
+            pushNova({ x: pl.x, y: pl.y, r: 10, maxR: 120, dmg: effDmg(pl) * 2.8, color: '#a78bfa', src: 'main', ownerIdx: pi, hit: new Set() });
           }
           emit('dash', { playerId: pl.id }); burst(pl.x, pl.y, ph.color, 16, 200);
         }
@@ -1443,7 +1510,7 @@
             const rNova = 155 + pl.shieldNovaLevel * 20;
             compact(S.ebullets, b => (b.x - pl.x) ** 2 + (b.y - pl.y) ** 2 > rNova * rNova);
             pl.shield = Math.min(Math.max(pl.maxShield, pl.shield), pl.shield + 10 + Math.round(pl.maxShield * 0.08));
-            S.novas.push({ x: pl.x, y: pl.y, r: 10, maxR: rNova, dmg: effDmg(pl) * (1.8 + pl.shieldNovaLevel * 0.5) + pl.maxShield * 0.35, pctHp: 0.08, color: '#7dd3fc', src: 'aegis', ownerIdx: pi, hit: new Set() });
+            pushNova({ x: pl.x, y: pl.y, r: 10, maxR: rNova, dmg: effDmg(pl) * (1.8 + pl.shieldNovaLevel * 0.5) + pl.maxShield * 0.35, pctHp: 0.08, color: '#7dd3fc', src: 'aegis', ownerIdx: pi, hit: new Set() });
             emit('nova', {});
           }
         }
@@ -1454,7 +1521,7 @@
             pl.ultEchoTimer = 1.05;
             const eR = 175 + (pl.ultLevel || 0) * 28 + (pl.evoUlt ? 90 : 0);
             compact(S.ebullets, b => (b.x - pl.x) ** 2 + (b.y - pl.y) ** 2 > eR * eR);
-            S.novas.push({
+            pushNova({
               x: pl.x, y: pl.y, r: 14, maxR: eR,
               dmg: effDmg(pl) * (2.2 + (pl.ultEchoLevel || 0) * 0.9) * (pl.evoUlt ? 1.7 : 1),
               pctHp: 0.05 + (pl.ultAmpLevel || 0) * 0.03,
@@ -1496,7 +1563,7 @@
           }
           if (pl.aegisTimer <= 0) {
             pl.aegisTimer = 0;
-            S.novas.push({
+            pushNova({
               x: pl.x, y: pl.y, r: 16,
               maxR: 185 + pl.aegisLevel * 24 + (pl.evoAegis ? 45 : 0),
               dmg: effDmg(pl) * (2.6 + pl.aegisLevel * 0.65 + Math.min(pl.aegisStored, 14) * 0.35) + pl.maxShield * 0.55,
@@ -1512,7 +1579,7 @@
           pl.evoAegisPulseCd -= dt;
           if (pl.evoAegisPulseCd <= 0) {
             pl.evoAegisPulseCd = 3.0;
-            S.novas.push({ x: pl.x, y: pl.y, r: 12, maxR: 165, dmg: effDmg(pl) * 2.4, color: '#67e8f9', ownerIdx: pi, hit: new Set() });
+            pushNova({ x: pl.x, y: pl.y, r: 12, maxR: 165, dmg: effDmg(pl) * 2.4, color: '#67e8f9', ownerIdx: pi, hit: new Set() });
             emit('nova', {});
           }
         }
@@ -1531,7 +1598,7 @@
             for (const e of S.enemies) {
               if (e.dead) continue;
               if ((e.x - pl.x) ** 2 + (e.y - pl.y) ** 2 < (sR + 10) * (sR + 10)) {
-                S.bolts.push({ x1: e.x + rr(-18, 18), y1: e.y - 240, x2: e.x, y2: e.y, life: 0.22, seed: rand(), color: '#38bdf8' });
+                pushBolt({ x1: e.x + rr(-18, 18), y1: e.y - 240, x2: e.x, y2: e.y, life: 0.22, seed: rand(), color: '#38bdf8' });
                 damage(e, zD, 0, 0, true, 'ult', pl);
                 if (++hits >= 2 + Math.floor(uLv / 2)) break;
               }
@@ -1627,7 +1694,7 @@
               tx = pick.x + rr(-20, 20); ty = pick.y + rr(-20, 20);
             }
           }
-          S.strikes.push({
+          pushStrike({
             x: tx, y: ty, r: 105, timer: 0.44, max: 0.44,
             dmg: effDmg(anchor) * 2.8, color: '#38bdf8', src: 'meteor', ownerIdx: anchor.id - 1, done: false,
           });
@@ -1740,37 +1807,42 @@
           }
         }
       }
-      const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult;
-      S.spawnAcc += rate * dt;
+      const bossOn = isBossActive();
+      const capNow = effSpawnCap();
+      const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * coopSpawnMult * (bossOn ? 0.24 : 1);
+      S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
       while (S.spawnAcc >= 1) {
         S.spawnAcc -= 1;
-        if (S.enemies.length + spawnQueue.length < SPAWN_CAP) { const [x, y] = ringPos(); spawnEnemy(pickType(), x, y); }
+        if (S.enemies.length + spawnQueue.length < capNow) { const [x, y] = ringPos(); spawnEnemy(pickType(), x, y); }
       }
-      S.swarmTimer -= dt;
-      if (S.swarmTimer <= 0) {
-        S.swarmTimer = S.time > 240 ? 44 : 52;
-        const n = Math.min(48, 16 + Math.floor(S.time / 32) * 3), base = rr(0, 6.28);
-        const sr = effSpawnR();
-        for (let i = 0; i < n && S.enemies.length + spawnQueue.length < SPAWN_CAP; i++) {
-          const a = base + i / n * Math.PI * 2;
-          spawnEnemy('runner', anchor.x + Math.cos(a) * sr, anchor.y + Math.sin(a) * sr);
+      if (!bossOn) {
+        S.swarmTimer -= dt;
+        if (S.swarmTimer <= 0) {
+          S.swarmTimer = S.time > 240 ? 44 : 52;
+          const n = Math.min(DIFF.bossMobs ? 18 : 40, 14 + Math.floor(S.time / 36) * 3), base = rr(0, 6.28);
+          const sr = effSpawnR();
+          for (let i = 0; i < n && S.enemies.length + spawnQueue.length < capNow; i++) {
+            const a = base + i / n * Math.PI * 2;
+            spawnEnemy('runner', anchor.x + Math.cos(a) * sr, anchor.y + Math.sin(a) * sr);
+          }
+          emit('swarm', {});
         }
-        emit('swarm', {});
-      }
-      S.eliteTimer -= dt;
-      if (S.eliteTimer <= 0) {
-        S.eliteTimer = S.time > 240 ? 32 : 40;
-        const eliteCount = (S.time >= 210 || difficulty === 'abyss') ? 2 : 1;
-        const etypes = S.time > 85 ? ['charger', 'splitter', 'tank'] : ['charger', 'splitter'];
-        for (let i = 0; i < eliteCount; i++) {
-          const [x, y] = ringPos(40);
-          spawnEnemy(etypes[(rand() * etypes.length) | 0], x, y, true);
+        S.eliteTimer -= dt;
+        if (S.eliteTimer <= 0) {
+          S.eliteTimer = S.time > 240 ? 32 : 40;
+          const eliteCount = (S.time >= 210 || difficulty === 'abyss') ? 2 : 1;
+          const etypes = S.time > 85 ? ['charger', 'splitter', 'tank'] : ['charger', 'splitter'];
+          for (let i = 0; i < eliteCount && S.enemies.length + spawnQueue.length < effEnemyCap(); i++) {
+            const [x, y] = ringPos(40);
+            spawnEnemy(etypes[(rand() * etypes.length) | 0], x, y, true);
+          }
+          emit('elite', {});
         }
-        emit('elite', {});
       }
       S.bossTimer -= dt;
       if (S.bossTimer <= 0 && !S.boss) {
         S.bossTimer = GM.bossInterval;
+        cullForBoss();
         const [x, y] = ringPos(0);
         S.boss = spawnEnemy('boss', x, y); S.bossCount++;
         emit('boss', { variant: S.boss.bossVariant });
@@ -1823,7 +1895,7 @@
               const nB = e.elite ? 8 : 5;
               for (let k = 0; k < nB; k++) {
                 const a = baseA + (k - (nB - 1) / 2) * 0.24;
-                S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, r: 5.5, life: 4.5, dmg: 12 * dmgScale() });
+                pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, r: 5.5, life: 4.5, dmg: 12 * dmgScale() });
               }
               e.skillCd = 4.8;
             } else {
@@ -1850,7 +1922,7 @@
           e.cd -= dt;
           if (e.cd <= 0 && d < 520) {
             e.cd = rr(1.8, 2.8);
-            S.ebullets.push({ x: e.x, y: e.y, vx: ux * 280, vy: uy * 280, r: 6, life: 5, dmg: 12 * dmgScale() });
+            pushEBullet({ x: e.x, y: e.y, vx: ux * 280, vy: uy * 280, r: 6, life: 5, dmg: 12 * dmgScale() });
             emit('spit', {});
           }
         }
@@ -1868,12 +1940,14 @@
         if (e.miniBoss && !e.boss) {
           e.miniCd -= dt;
           if (e.miniCd <= 0 && d < 480) {
-            e.miniCd = rr(3.0, 4.8);
-            const ringN = e.elite ? 8 : 6;
-            const bA = Math.atan2(dy, dx);
-            for (let k = 0; k < ringN; k++) {
-              const a = bA + k / ringN * Math.PI * 2;
-              S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, r: 5.5, life: 4.5, dmg: 12 * dmgScale() });
+            e.miniCd = rr(4.4, 6.8);
+            if (S.ebullets.length < MAX_EBULLETS - 24) {
+              const ringN = S.enemies.length > 26 ? 4 : (e.elite ? 8 : 6);
+              const bA = Math.atan2(dy, dx);
+              for (let k = 0; k < ringN; k++) {
+                const a = bA + k / ringN * Math.PI * 2;
+                pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, r: 5.5, life: 4.5, dmg: 12 * dmgScale() });
+              }
             }
             if (!e.charger && !e.ranged) {
               e.kx += ux * 260; e.ky += uy * 260;
@@ -1897,7 +1971,7 @@
               const off = S.time * 2.4;
               for (let i = 0; i < 12; i++) {
                 const a = off + i / 12 * Math.PI * 2;
-                S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265, r: 6.5, life: 5, dmg: 14 * dmgScale() });
+                pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265, r: 6.5, life: 5, dmg: 14 * dmgScale() }, true);
               }
               emit('bossAttack', {});
             }
@@ -1942,7 +2016,7 @@
                 tgtP.antiHealTimer = Math.max(tgtP.antiHealTimer || 0, 5.0);
                 for (let k = 0; k < 5 && S.hazards.length < 40; k++) {
                   const ha = k / 5 * Math.PI * 2;
-                  S.hazards.push({ x: tgtP.x + Math.cos(ha) * 105, y: tgtP.y + Math.sin(ha) * 105, r: 64, timer: 0.72, max: 0.72, dmg: 15 * dmgScale(), color: '#ff0040' });
+                  pushHazard({ x: tgtP.x + Math.cos(ha) * 105, y: tgtP.y + Math.sin(ha) * 105, r: 64, timer: 0.72, max: 0.72, dmg: 15 * dmgScale(), color: '#ff0040' });
                 }
                 floatText(tgtP.x, tgtP.y - 36, '🚫 禁疗诅咒 + 封锁雷环!', '#ff4d6d', true);
               }
@@ -1975,12 +2049,12 @@
                   const fan = (e.bossVariant === 3 ? 13 : (enraged ? 11 : 7));
                   for (let i = 0; i < fan; i++) {
                     const a = baseA + (i - (fan - 1) / 2) * 0.16;
-                    S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265, r: 7, life: 5, dmg: 15 * dmgScale() });
+                    pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265, r: 7, life: 5, dmg: 15 * dmgScale() }, true);
                   }
                   if (e.bossVariant === 3) {
                     for (let i = 0; i < 8; i++) {
                       const a = i / 8 * Math.PI * 2 + e.attackN * 0.4;
-                      S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 6.5, life: 5, dmg: 14 * dmgScale() });
+                      pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 6.5, life: 5, dmg: 14 * dmgScale() }, true);
                     }
                   }
                   emit('bossAttack', {});
@@ -1996,9 +2070,11 @@
                 const n = enraged ? 26 : 18, off = e.attackN * 0.37;
                 for (let i = 0; i < n; i++) {
                   const a = off + i / n * Math.PI * 2;
-                  S.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 7, life: 6, dmg: 14 * dmgScale() });
+                  pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 7, life: 6, dmg: 14 * dmgScale() }, true);
                 }
-                if (enraged) for (let i = 0; i < 3; i++) spawnEnemy('mini', e.x + rr(-30, 30), e.y + rr(-30, 30));
+                if (enraged && S.enemies.length + spawnQueue.length < effSpawnCap()) {
+                  for (let i = 0; i < 2; i++) spawnEnemy('mini', e.x + rr(-30, 30), e.y + rr(-30, 30));
+                }
                 emit('bossAttack', {});
               }
             }
@@ -2064,7 +2140,7 @@
           for (let i = 0; i < n; i++) {
             const a = pl.aim + (i - (n - 1) / 2) * spread;
             const col = pl.heroId === 'gemini' ? ((pl.shotCount + i) % 2 === 0 ? '#f472b6' : '#fde047') : ph.color;
-            S.bullets.push({
+            pushBullet({
               x: pl.x, y: pl.y, vx: Math.cos(a) * pl.bulletSpeed, vy: Math.sin(a) * pl.bulletSpeed,
               life: pl.bulletLife, pierce: pl.pierce, homing: pl.homing, dmgMult: 1, splashR: pl.splashR,
               shape: ph.bulletShape, color: col, ownerIdx: pi, hit: [],
@@ -2072,14 +2148,14 @@
           }
           if (pl.heroId === 'claude' && pl.shotCount % 6 === 0) {
             const ba = pl.aim;
-            S.bullets.push({
+            pushBullet({
               x: pl.x, y: pl.y, vx: Math.cos(ba) * pl.bulletSpeed * 1.15, vy: Math.sin(ba) * pl.bulletSpeed * 1.15,
               life: pl.bulletLife * 1.15, pierce: pl.pierce + 2, homing: 3.5, dmgMult: 1.55,
               splashR: Math.max(pl.splashR, 48), shape: 'petal', color: '#fde68a', src: 'main', ownerIdx: pi, hit: [],
             });
           }
           if (pl.evoStorm && pl.shotCount % 5 === 0) {
-            S.strikes.push({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: baseDmg * 1.9, color: ph.color, src: 'chain', ownerIdx: pi, done: false });
+            pushStrike({ x: target.x, y: target.y, r: 90, timer: 0.05, max: 0.25, dmg: baseDmg * 1.9, color: ph.color, src: 'chain', ownerIdx: pi, done: false });
           }
           emit('shoot', {});
         }
@@ -2105,7 +2181,7 @@
             pl.droneCd = Math.max(0.09, 0.38 / pl.droneCount);
             const d0 = pl.drones[(pl.shotCount + S.kills) % pl.drones.length];
             const a = Math.atan2(dtgt.y - d0.y, dtgt.x - d0.x);
-            S.bullets.push({
+            pushBullet({
               x: d0.x, y: d0.y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720,
               life: 0.9, pierce: 1, homing: 3.5, dmgMult: 0.82 * mechaDmgMult, splashR: 0, shape: ph.bulletShape, color: '#a5f3fc', src: 'mecha', ownerIdx: pi, hit: [],
             });
@@ -2129,7 +2205,7 @@
             tr.a = Math.atan2(ttgt.y - tr.y, ttgt.x - tr.x);
             if (tr.cd <= 0) {
               tr.cd = Math.max(0.24, 0.56 - pl.turretLevel * 0.06);
-              S.bullets.push({
+              pushBullet({
                 x: tr.x, y: tr.y, vx: Math.cos(tr.a) * 780, vy: Math.sin(tr.a) * 780,
                 life: 0.95, pierce: 2, homing: 2.0, dmgMult: (1.1 + pl.turretLevel * 0.25) * mechaDmgMult, splashR: 0,
                 shape: 'code', color: '#38bdf8', src: 'mecha', ownerIdx: pi, hit: [],
@@ -2166,7 +2242,7 @@
           if (!boom && btgt && (btgt.x - bm.x) ** 2 + (btgt.y - bm.y) ** 2 <= (btgt.r + 14) ** 2) boom = true;
           if (boom) {
             bm.life = -1;
-            S.novas.push({
+            pushNova({
               x: bm.x, y: bm.y, r: 8, maxR: 86 + pl.bomberLevel * 10,
               dmg: baseDmg * (1.75 + pl.bomberLevel * 0.42) * mechaDmgMult,
               color: '#fbbf24', src: 'mecha', ownerIdx: pi, hit: new Set(),
@@ -2175,7 +2251,7 @@
               pl.shield = Math.min(Math.max(pl.maxShield, pl.shield), pl.shield + 2.5);
               for (let s = 0; s < 2; s++) {
                 const sa = bm.a + (s === 0 ? -0.45 : 0.45);
-                S.bullets.push({ x: bm.x, y: bm.y, vx: Math.cos(sa) * 660, vy: Math.sin(sa) * 660, life: 0.7, pierce: 1, homing: 5, dmgMult: 0.95 * mechaDmgMult, splashR: 0, shape: 'star', color: '#fde047', src: 'mecha', ownerIdx: pi, hit: [] });
+                pushBullet({ x: bm.x, y: bm.y, vx: Math.cos(sa) * 660, vy: Math.sin(sa) * 660, life: 0.7, pierce: 1, homing: 5, dmgMult: 0.95 * mechaDmgMult, splashR: 0, shape: 'star', color: '#fde047', src: 'mecha', ownerIdx: pi, hit: [] });
               }
             }
           }
@@ -2209,7 +2285,7 @@
             mg.cd = Math.max(0.28, 0.7 - pl.mechaGuardLevel * 0.08);
             const ma = Math.atan2(mtgt.y - mg.y, mtgt.x - mg.x);
             for (const off of [-0.09, 0.09]) {
-              S.bullets.push({
+              pushBullet({
                 x: mg.x, y: mg.y, vx: Math.cos(ma + off) * 700, vy: Math.sin(ma + off) * 700,
                 life: 0.85, pierce: 2, homing: 2.5, dmgMult: (0.95 + pl.mechaGuardLevel * 0.2) * mechaDmgMult,
                 splashR: 22, shape: 'code', color: '#5eead4', src: 'mecha', ownerIdx: pi, hit: [],
@@ -2219,7 +2295,7 @@
           if (pl.evoFortressMech && mg.tetherCd <= 0 && pl.turrets.length) {
             mg.tetherCd = 0.32;
             const tr = pl.turrets[gi % pl.turrets.length];
-            S.bolts.push({ x1: mg.x, y1: mg.y, x2: tr.x, y2: tr.y, life: 0.16, seed: rand(), color: '#2dd4bf' });
+            pushBolt({ x1: mg.x, y1: mg.y, x2: tr.x, y2: tr.y, life: 0.16, seed: rand(), color: '#2dd4bf' });
             const mxMid = (mg.x + tr.x) * 0.5, myMid = (mg.y + tr.y) * 0.5;
             const halfLen = Math.hypot(tr.x - mg.x, tr.y - mg.y) * 0.5 + 32;
             gridQuery(mxMid, myMid, halfLen, tmp);
@@ -2239,7 +2315,7 @@
             if (bt) {
               pl.mechaBeamCd = 3.2;
               const ba = Math.atan2(bt.y - pl.y, bt.x - pl.x);
-              S.beams.push({ x: pl.x, y: pl.y, a: ba, len: 680, w: 28, life: 0.36, max: 0.36, color: '#38bdf8' });
+              pushBeam({ x: pl.x, y: pl.y, a: ba, len: 680, w: 28, life: 0.36, max: 0.36, color: '#38bdf8' });
               const cos = Math.cos(ba), sin = Math.sin(ba);
               for (const e of S.enemies) {
                 if (e.dead) continue;
@@ -2315,7 +2391,7 @@
           pl.novaCd -= dt;
           if (pl.novaCd <= 0) {
             pl.novaCd = Math.max(1.25, 5.2 - pl.novaLevel * 0.65) * (pl.evoNova ? 0.72 : 1);
-            S.novas.push({
+            pushNova({
               x: pl.x, y: pl.y, r: 0,
               maxR: 150 + pl.novaLevel * 35 + (pl.evoNova ? 45 : 0),
               dmg: baseDmg * (1.2 + pl.novaLevel * 0.5) * (pl.evoNova ? 1.3 : 1),
@@ -2338,7 +2414,7 @@
             const cands = S.enemies.filter(e => !e.dead && (e.x - pl.x) ** 2 + (e.y - pl.y) ** 2 < 460 * 460);
             for (let i = 0; i < count && cands.length > 0; i++) {
               const pick = cands[(rand() * cands.length) | 0];
-              S.strikes.push({
+              pushStrike({
                 x: pick.x + rr(-24, 24), y: pick.y + rr(-24, 24), r: pl.evoMeteor ? 148 : 115,
                 timer: 0.42, max: 0.42, dmg: baseDmg * (2.4 + pl.meteorLevel * 0.65) * (pl.evoMeteor ? 1.4 : 1),
                 color: pl.evoMeteor ? '#ff4d6d' : '#fb923c', src: 'meteor', ownerIdx: pi, done: false,
@@ -2378,7 +2454,7 @@
             const bsrc = b.src || 'main';
             damage(e, dmgAmt, b.vx * 0.12, b.vy * 0.12, crit, bsrc, atkP);
             if (atkP.gravityLevel > 0 && crit && !b.ricochet && rand() < 0.45) {
-              S.novas.push({ x: e.x, y: e.y, r: 8, maxR: 110 + atkP.gravityLevel * 20, dmg: atkBaseDmg * 1.35, color: '#c084fc', src: 'nova', ownerIdx: b.ownerIdx || 0, pull: true, hit: new Set() });
+              pushNova({ x: e.x, y: e.y, r: 8, maxR: 110 + atkP.gravityLevel * 20, dmg: atkBaseDmg * 1.35, color: '#c084fc', src: 'nova', ownerIdx: b.ownerIdx || 0, pull: true, hit: new Set() });
             }
             const zapChance = (atkP.heroId === 'deepseek' ? 0.52 : 0.36) + (atkP.evoStorm ? 0.25 : 0);
             if (atkP.chain > 0 && rand() < zapChance) chainLightning(e, atkP.chain + 2, atkP);
@@ -2387,7 +2463,7 @@
               const sp = 1 + (atkP.ricochetLevel >= 3 ? 1 : 0);
               for (let ri = 0; ri < sp; ri++) {
                 const ra = Math.atan2(b.vy, b.vx) + rr(-1.4, 1.4);
-                S.bullets.push({
+                pushBullet({
                   x: b.x, y: b.y, vx: Math.cos(ra) * 620, vy: Math.sin(ra) * 620,
                   life: 0.65, pierce: 0, homing: 5.5, dmgMult: 0.72, splashR: 0,
                   shape: HEROES[atkP.heroId].bulletShape, color: '#7df9ff', ricochet: true, src: 'main', ownerIdx: b.ownerIdx || 0, hit: [e.id],
@@ -2522,7 +2598,7 @@
             const td = Math.max(18, Math.round(22 * dmgScale() * 0.85));
             hurtPlayer(picker, td, 0.35);
             if (S.hazards.length < 40) {
-              S.hazards.push({ x: g.x, y: g.y, r: 78, timer: 0.65, max: 0.65, dmg: Math.max(14, 16 * dmgScale()), color: '#ef4444' });
+              pushHazard({ x: g.x, y: g.y, r: 78, timer: 0.65, max: 0.65, dmg: Math.max(14, 16 * dmgScale()), color: '#ef4444' });
             }
             burst(g.x, g.y, '#ef4444', 28, 300);
             floatText(picker.x, picker.y - 26, '☠ 穿盾毒雷爆破!', '#ff4d6d', true);
@@ -2586,13 +2662,13 @@
                 cnt++;
               }
             }
-            S.novas.push({ x: picker.x, y: picker.y, r: 16, maxR: 420, dmg: effDmg(picker) * 0.8, color: '#7dd3fc', ownerIdx: picker.id - 1, hit: new Set() });
+            pushNova({ x: picker.x, y: picker.y, r: 16, maxR: 420, dmg: effDmg(picker) * 0.8, color: '#7dd3fc', ownerIdx: picker.id - 1, hit: new Set() });
             floatText(picker.x, picker.y - 26, `❄ 全域冻结 (${cnt})!`, '#7dd3fc', true);
             emit('nova', {});
           } else if (g.kind === 'nuke_orb') {
             S.ebullets.length = 0;
             S.hazards.length = 0;
-            S.novas.push({ x: picker.x, y: picker.y, r: 24, maxR: 520, dmg: effDmg(picker) * 6.5, pctHp: 0.30, color: '#fde047', ownerIdx: picker.id - 1, hit: new Set() });
+            pushNova({ x: picker.x, y: picker.y, r: 24, maxR: 520, dmg: effDmg(picker) * 6.5, pctHp: 0.30, color: '#fde047', ownerIdx: picker.id - 1, hit: new Set() });
             S.shake = Math.max(S.shake, 18);
             floatText(picker.x, picker.y - 28, '☢ 轨道清屏弹!', '#fde047', true);
             emit('aegisBurst', { playerId: picker.id });

@@ -719,6 +719,48 @@ for (const heroId of Object.keys(HEROES)) {
   console.log(`v10_overhaul ok: miniBossHp=${Math.round(miniB.hp)} megaLocks=${SN.boss.lockPhases} evoUltCd=${PU.ultCdMax.toFixed(1)}s sanct=${PU.sanctuaryTimer.toFixed(1)}s`);
 }
 
+// 19. V11 Boss-Fight Perf & Hard Entity Caps: 4-player Nightmare+Torment Mega-Boss Stress
+{
+  const { UPGRADES, EVOLUTIONS } = require('./engine.js');
+  const gP = createGame({
+    seed: 1111, heroId: 'claude', difficulty: 'nightmare', gameMode: 'torment',
+    coop: { allies: [{ heroId: 'gemini', bot: true }, { heroId: 'gpt', bot: true }, { heroId: 'deepseek', bot: true }] },
+  });
+  const SP = gP.state;
+  for (const pl of SP.players) {
+    for (const id of ['multi', 'rate', 'ricochet', 'poison_core', 'drone', 'turret', 'bomber_bot', 'mecha_guard']) {
+      const u = UPGRADES.find(x => x.id === id);
+      if (u) { u.apply(pl); u.apply(pl); pl.upgradeLevels[id] = 2; }
+    }
+    const evP = EVOLUTIONS.find(x => x.id === 'evo_plague_nova');
+    if (evP) { evP.apply(pl); pl.upgradeLevels.evo_plague_nova = 1; }
+  }
+  for (let i = 0; i < 160; i++) {
+    const a = i * 0.25;
+    SP.enemies.push({ id: 50000 + i, type: 'grunt', x: Math.cos(a) * 400, y: Math.sin(a) * 400, r: 16, hp: 500, maxHp: 500, shieldHp: 0, speed: 60, dmg: 10, xp: 1, color: '#fff', kx: 0, ky: 0, rot: 0, cd: 2, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0, dead: false });
+  }
+  SP.bossTimer = 0.01;
+  let maxEnemies = 0, maxBullets = 0, maxEBullets = 0, maxNovas = 0, maxBolts = 0;
+  const t0 = Date.now();
+  for (let i = 0; i < 2400; i++) {
+    gP.update(DT, autopilot(SP));
+    for (let pi = 0; pi < SP.players.length; pi++) if (SP.players[pi].pendingChoices) autoChoose(gP, pi);
+    if (SP.enemies.length > maxEnemies) maxEnemies = SP.enemies.length;
+    if (SP.bullets.length > maxBullets) maxBullets = SP.bullets.length;
+    if (SP.ebullets.length > maxEBullets) maxEBullets = SP.ebullets.length;
+    if (SP.novas.length > maxNovas) maxNovas = SP.novas.length;
+    if (SP.bolts.length > maxBolts) maxBolts = SP.bolts.length;
+    if (SP.phase === 'dead') break;
+  }
+  const elapsedMs = Date.now() - t0;
+  if (maxEnemies > 65 || maxEBullets > 220 || maxBullets > 420 || maxNovas > 28 || maxBolts > 48 || elapsedMs >= 3500) {
+    fail(`v11_boss_perf cap/perf breach: enemies=${maxEnemies} eb=${maxEBullets} b=${maxBullets} novas=${maxNovas} bolts=${maxBolts} ms=${elapsedMs}`);
+  }
+  const err11 = checkInvariants(SP, 'v11_boss_perf');
+  if (err11) fail(err11);
+  console.log(`v11_boss_perf ok: maxEnemies=${maxEnemies} maxBullets=${maxBullets} maxEBullets=${maxEBullets} maxNovas=${maxNovas} ms=${elapsedMs}`);
+}
+
 if (failures.length) {
   console.error('FAILURES:', failures);
   process.exit(1);
