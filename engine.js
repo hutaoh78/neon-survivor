@@ -569,6 +569,13 @@
       apply: p => { p.evoDashBreaker = true; p.dashMaxCharges = (p.dashLevel >= 4 ? 3 : 2) + 1; p.dashCharges = p.dashMaxCharges; },
     },
   ];
+  const MAX_SKILL_POINTS = UPGRADES.reduce((acc, u) => acc + u.max, 0) + EVOLUTIONS.length;
+  const FALLEN_START_LEVEL = 1 + MAX_SKILL_POINTS;
+  GAME_MODES.fallen_genius.desc = `豆包娘独占·开局全技能满级(Lv.${FALLEN_START_LEVEL})·禁学技能，每次升级反降1级+随机1技能降1级+全场怪同降1级，降至Lv.1零技能通关 · 2.6x`;
+  {
+    const fgAch = ACHIEVEMENTS.find(a => a.id === 'ach_fallen_genius');
+    if (fgAch) fgAch.desc = `使用豆包娘在「🌠 陨落的天才」从满技能 Lv.${FALLEN_START_LEVEL} 降至 Lv.1 零技能通关`;
+  }
 
   const SYNERGY_HINTS = {};
   for (const ev of EVOLUTIONS) {
@@ -689,7 +696,8 @@
     return Math.floor((2450 + (lv - 15) * 420 + Math.pow(lv - 15, 2.22) * 85) * Math.pow(1.11, Math.min(30, lv - 16)));
   }
   function fallenDegradeXp(lv) {
-    return Math.max(12, Math.round(12 + lv * 1.15));
+    const ratio = Math.max(0, Math.min(1, (Math.max(1, lv) - 1) / Math.max(1, FALLEN_START_LEVEL - 1)));
+    return Math.max(6, Math.round(6 + ratio * 18));
   }
   const DOUBAO_NONSENSE_LINES = [
     '我用最直白、最不绕弯子的话告诉你：这个大招你确实按成功了，而且啥效果也没有！',
@@ -942,8 +950,11 @@
       S.events.push(Object.assign({ type }, data));
     };
     const isBossActive = () => !!(S.boss && !S.boss.dead);
+    const fallenLvRatio = lv => Math.max(0, Math.min(1, (Math.max(1, lv) - 1) / Math.max(1, FALLEN_START_LEVEL - 1)));
+    const fallenHpMult = lv => (0.35 + Math.pow(fallenLvRatio(lv), 1.55) * 14.0) * DIFF.hpMult * coopHpMult;
+    const fallenDmgMult = lv => (0.45 + fallenLvRatio(lv) * 1.65) * DIFF.dmgMult;
     const effSpawnCap = () => GM.fallenGenius
-      ? Math.max(10, Math.round(10 + S.level * 3.8))
+      ? Math.max(8, Math.round(8 + fallenLvRatio(S.level) * 112))
       : (isBossActive() ? (DIFF.bossMobs ? 36 : 64) : (DIFF.bossMobs ? 95 : SPAWN_CAP));
     const effEnemyCap = () => isBossActive() ? (DIFF.bossMobs ? 48 : 80) : (DIFF.bossMobs ? 115 : MAX_ENEMIES);
     function cullForBoss() {
@@ -1022,7 +1033,8 @@
       const missPct = Math.max(0, 1 - (p.hp + p.shield) / Math.max(1, p.maxHp + p.maxShield));
       const bzk = p.berserkLevel > 0 ? (1 + missPct * (0.28 + p.berserkLevel * 0.12)) : 1;
       const bountyMult = S.bountyDmgBuff > 0 ? 1.35 : 1;
-      return p.dmg * (1 + (S.level - 1) * 0.032) * shieldBonus * bzk * bountyMult;
+      const lvDmgMult = GM.fallenGenius ? (1 + fallenLvRatio(S.level) * 1.15) : (1 + (S.level - 1) * 0.032);
+      return p.dmg * lvDmgMult * shieldBonus * bzk * bountyMult;
     };
     function livingPlayers() {
       if (!S.coop) return S.players;
@@ -1086,7 +1098,7 @@
       const st = stageInfo();
       const ch = st.skillChance * (DIFF.skillMult != null ? DIFF.skillMult : 1) * (GM.torment ? 1.6 : 1) * (T.boss ? 2.5 : elite ? 1.8 : 1);
       if (ch <= 0 || rand() >= ch) return [];
-      let pool = S.enabledEnemySkills;
+      let pool = GM.fallenGenius ? S.enabledEnemySkills.filter(id => id !== 'skill_stripper') : S.enabledEnemySkills;
       if (!T.boss) {
         if (GM.torment) {
           if (S.time < 90 || rand() < 0.80) pool = pool.filter(id => id !== 'jailer');
@@ -1118,10 +1130,9 @@
       const np = nastyProb();
       const isMiniBoss = !T.boss && !T.golden && !T.dummy && type !== 'mini' && !!DIFF.bossMobs;
       const isMegaBoss = !!T.boss && (!!DIFF.bossMobs || !!GM.torment);
-      const lvRatio = GM.fallenGenius ? (Math.max(1, S.level) / 30) : 1;
       const bossExtraHp = T.boss ? ((GM.torment ? 2.2 : (DIFF.bossMobs ? 1.85 : (1 + Math.max(0, st.stage - 2) * 0.36))) * (GM.campaign ? (1 + Math.max(0, (S.campaignStage || 1) - 1) * 0.42) : 1)) : 1;
       const sc = GM.fallenGenius
-        ? ((0.32 + Math.pow(lvRatio, 1.75) * 9.5) * (T.boss ? 2.4 : 1) * DIFF.hpMult * coopHpMult)
+        ? (fallenHpMult(S.level) * (T.boss ? 2.4 : 1))
         : (T.boss
           ? (Math.pow(1.62, S.bossCount) * Math.pow(1.0034, S.time)) * Math.max(1, st.hpMult * 0.65) * bossExtraHp * DIFF.hpMult * GM.hpMult * coopHpMult
           : hpScale() * (ruleActive('chain_overload') ? 1.45 : 1));
@@ -1149,7 +1160,7 @@
         shieldHp: shBase,
         maxShieldHp: shBase,
         speed: T.speed * DIFF.speedMult * st.speedMult * (ruleActive('dash_overdrive') ? 1.28 : 1) * (T.boss ? 1 + Math.min(S.time / 600, 0.28) : 1 + Math.min(S.time / 480, 0.56)) * (elite ? 1.12 : 1),
-        dmg: T.dmg * (GM.fallenGenius ? (0.42 + lvRatio * 1.45) * DIFF.dmgMult : dmgScale()) * (elite ? 1.28 : 1) * (isMiniBoss ? 1.22 : 1),
+        dmg: T.dmg * (GM.fallenGenius ? fallenDmgMult(S.level) : dmgScale()) * (elite ? 1.28 : 1) * (isMiniBoss ? 1.22 : 1),
         enemyLevel: GM.fallenGenius ? S.level : 0,
         xp: T.xp * (elite ? 3.2 : 1) * (isMiniBoss ? 1.25 : 1),
         color: elite ? '#ffd166' : (isMegaBoss && DIFF.bossMobs ? '#ff0040' : (bv === 3 ? '#ff0040' : (isMiniBoss ? '#f43f5e' : T.color))),
@@ -1392,7 +1403,7 @@
       if (e.elite) {
         dropGem(e.x, e.y, 1, 'chest');
         if (rand() < 0.35) dropGem(e.x + 14, e.y, 1, rand() < 0.5 ? 'shield_cell' : 'ult_orb');
-        if (rand() < 0.16) dropGem(e.x - 16, e.y, 1, 'jackpot_orb');
+        if (rand() < 0.16 && !GM.fallenGenius) dropGem(e.x - 16, e.y, 1, 'jackpot_orb');
       } else if (!e.boss) {
         const r = rand();
         const trapBoost = (GM.torment ? 2.4 : (S.time > 180 ? 1.45 : 1.0)) * (DIFF.bossMobs ? 1.85 : (DIFF.dmgMult >= 2.1 ? 1.35 : 1.0)) * (dailyMut === 'shield_overload' ? 2.0 : 1);
@@ -1404,7 +1415,7 @@
         else if (r < 0.0238) dropGem(e.x, e.y, 1, 'freeze_orb');
         else if (r < 0.0258) dropGem(e.x, e.y, 1, 'ult_orb');
         else if (r < 0.0270 && S.stage >= 2) dropGem(e.x, e.y, 1, 'nuke_orb');
-        else if (r < 0.0288 && S.time >= 25) dropGem(e.x, e.y, 1, 'jackpot_orb');
+        else if (r < 0.0288 && S.time >= 25 && !GM.fallenGenius) dropGem(e.x, e.y, 1, 'jackpot_orb');
         else if (r < 0.0288 + 0.0048 * trapBoost && (S.time >= 16 || GM.torment)) {
           const traps = (S.time >= 75 || GM.torment)
             ? ['trap_mine', 'curse_slow', 'jam_trap', 'reverse_trap', 'blackout_trap', 'tax_trap']
@@ -1882,13 +1893,53 @@
       pl.shield = Math.min(pl.maxShield, Math.max(0, pl.shield));
       if (pl === P) S.upgradeLevels = pl.upgradeLevels;
     }
-    const MAX_SKILL_POINTS = UPGRADES.reduce((acc, u) => acc + u.max, 0) + EVOLUTIONS.length;
     function applyMaxBuild(pl) {
       for (const u of UPGRADES) pl.upgradeLevels[u.id] = u.max;
       for (const ev of EVOLUTIONS) pl.upgradeLevels[ev.id] = 1;
       rebuildPlayerFromUpgrades(pl);
       pl.hp = pl.maxHp;
       pl.shield = Math.max(pl.shield, pl.maxShield);
+    }
+    function degradeOneRandomSkill(pl) {
+      const ids = Object.keys(pl.upgradeLevels || {}).filter(id => (pl.upgradeLevels[id] || 0) > 0);
+      if (!ids.length) return null;
+      const pid = ids[(rand() * ids.length) | 0];
+      const oldLv = pl.upgradeLevels[pid] | 0;
+      const newLv = Math.max(0, oldLv - 1);
+      if (newLv <= 0) delete pl.upgradeLevels[pid];
+      else pl.upgradeLevels[pid] = newLv;
+      rebuildPlayerFromUpgrades(pl);
+      const metaObj = UPGRADES.find(u => u.id === pid) || EVOLUTIONS.find(e => e.id === pid);
+      const remPts = Object.values(pl.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+      return {
+        id: pid,
+        name: metaObj ? metaObj.name : pid,
+        icon: metaObj ? metaObj.icon : '⬇',
+        oldLv,
+        newLv,
+        isEvo: pid.startsWith('evo_'),
+        remainingPts: remPts,
+      };
+    }
+    function degradeAllEnemies(prevLv, nextLv) {
+      for (let q = 0; q < 2; q++) {
+        const list = q === 0 ? S.enemies : spawnQueue;
+        for (const e of list) {
+          if (!e || e.dead) continue;
+          const oldELv = Math.max(1, e.enemyLevel || prevLv || S.level);
+          const newELv = Math.max(1, Math.min(nextLv, oldELv - 1));
+          const hpScaleRatio = fallenHpMult(newELv) / Math.max(0.05, fallenHpMult(oldELv));
+          const dmgScaleRatio = fallenDmgMult(newELv) / Math.max(0.05, fallenDmgMult(oldELv));
+          e.enemyLevel = newELv;
+          e.maxHp = Math.max(6, Math.round(e.maxHp * hpScaleRatio));
+          e.hp = Math.max(1, Math.min(e.maxHp, Math.round(e.hp * hpScaleRatio)));
+          if (e.maxShieldHp > 0) {
+            e.maxShieldHp = Math.max(1, Math.round(e.maxShieldHp * hpScaleRatio));
+            e.shieldHp = Math.min(e.maxShieldHp, Math.round(e.shieldHp * hpScaleRatio));
+          }
+          e.dmg = Math.max(2, e.dmg * dmgScaleRatio);
+        }
+      }
     }
     function trimPlayerToPoints(pl, targetTotal) {
       const target = Math.max(0, targetTotal | 0);
@@ -1964,7 +2015,7 @@
       return kind;
     }
     function stripPlayerSkill(pl, fullWipe) {
-      if (!pl || pl.downed) return null;
+      if (GM.fallenGenius || !pl || pl.downed) return null;
       const candidates = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) > 0);
       if (!candidates.length) return null;
       candidates.sort((a, b) => (pl.upgradeLevels[b.id] || 0) - (pl.upgradeLevels[a.id] || 0));
@@ -2086,16 +2137,32 @@
       if (GM.fallenGenius) {
         while (S.phase === 'play' && S.xp >= S.xpNext && S.level > 1) {
           S.xp -= S.xpNext;
-          S.level = Math.max(1, S.level - 1);
-          S.xpNext = fallenDegradeXp(S.level);
-          const targetPts = S.level <= 1 ? 0 : Math.round(MAX_SKILL_POINTS * ((S.level - 1) / 29));
+          const prevLv = S.level;
+          let lostInfo = null;
           for (const pl of S.players) {
             if (pl.downed) continue;
-            if (S.level <= 1) wipePlayerSkills(pl);
-            else trimPlayerToPoints(pl, targetPts);
+            const info = degradeOneRandomSkill(pl);
+            if (pl === P) lostInfo = info;
           }
-          emit('fallenDegrade', { level: S.level });
-          if (S.level <= 1) {
+          const remPts = Object.values(P.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+          S.level = Math.max(1, 1 + remPts);
+          S.xpNext = fallenDegradeXp(S.level);
+          degradeAllEnemies(prevLv, S.level);
+          if (lostInfo) {
+            floatText(P.x, P.y - 34, `⬇ LV.${S.level} · ${lostInfo.icon}${lostInfo.name} ${lostInfo.oldLv}→${lostInfo.newLv || '归零'}`, '#f0abfc', true);
+          }
+          emit('fallenDegrade', {
+            level: S.level,
+            skillId: lostInfo ? lostInfo.id : '',
+            skillName: lostInfo ? lostInfo.name : '',
+            skillIcon: lostInfo ? lostInfo.icon : '',
+            oldLv: lostInfo ? lostInfo.oldLv : 0,
+            newLv: lostInfo ? lostInfo.newLv : 0,
+            remainingPts: remPts,
+          });
+          if (S.level <= 1 || remPts <= 0) {
+            S.level = 1;
+            for (const pl of S.players) wipePlayerSkills(pl);
             S.enemies.length = 0; spawnQueue.length = 0; S.ebullets.length = 0; S.hazards.length = 0; S.cages.length = 0;
             S.phase = 'victory'; S.victory = true; S.score += 15000;
             checkAchievements();
@@ -2825,8 +2892,8 @@
         }
       }
 
-      // 赛博黑市补给站 (扩大至 128px 补给域，首次踏入触发 4.5s 清弹保护穹顶，按 [B] 采购专属武装)
-      if (!S.merchant) {
+      // 赛博黑市补给站 (扩大至 128px 补给域，首次踏入触发 4.5s 清弹保护穹顶，按 [B] 采购专属武装；陨落模式禁学技能不开黑市)
+      if (!S.merchant && !GM.fallenGenius) {
         S.merchantTimer -= dt;
         if (S.merchantTimer <= 0) {
           S.merchantTimer = 78;
@@ -2837,7 +2904,7 @@
           S.merchant = { x: mp0.x, y: mp0.y, r: 128, ttl: 45, maxTtl: 45, safeTimer: 0, safeMax: 4.5, safeUsed: false, near: false, items: picked };
           emit('merchant', { title: '赛博黑市补给圈空降 (128px)', desc: '进圈即享 4.5s 保护穹顶，按 [B] 选购黑市专属技能与神装！' });
         }
-      } else {
+      } else if (S.merchant) {
         const mer = S.merchant;
         mer.ttl -= dt;
         mer.near = false;
@@ -2989,7 +3056,7 @@
         }
         const bossOn = isBossActive();
         const capNow = effSpawnCap();
-        const fallenWaveMult = GM.fallenGenius ? (0.26 + 0.94 * (Math.max(1, S.level) / 30)) : 1;
+        const fallenWaveMult = GM.fallenGenius ? (0.28 + 1.05 * fallenLvRatio(S.level)) : 1;
         const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * fallenWaveMult * (ruleActive('hyper_gravity') ? 1.55 : (ruleActive('boss_duel') ? 0.50 : 1)) * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
         S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
         while (S.spawnAcc >= 1) {
@@ -4343,8 +4410,15 @@
             floatText(picker.x, picker.y - 26, '全图上下文磁吸!', '#38bdf8', true);
             emit('heal', {});
           } else if (g.kind === 'jackpot_orb') {
-            const jp = JACKPOT_UPGRADES[(rand() * JACKPOT_UPGRADES.length) | 0];
-            applyJackpot(picker, jp);
+            if (GM.fallenGenius) {
+              S.xp += Math.round(S.xpNext * 0.5);
+              S.score += 350;
+              floatText(picker.x, picker.y - 28, '🌠 能量逸散 · 加速降级!', '#ffd166', true);
+              emit('pickup', { v: 1 });
+            } else {
+              const jp = JACKPOT_UPGRADES[(rand() * JACKPOT_UPGRADES.length) | 0];
+              applyJackpot(picker, jp);
+            }
           } else if (g.kind === 'overdrive') {
             picker.overdrive = 6.0;
             if (S.coop) for (const other of S.players) if (other !== picker && !other.downed) other.overdrive = Math.max(other.overdrive, 3.0);
@@ -4353,8 +4427,13 @@
           } else if (g.kind === 'chest') {
             picker.hp = Math.min(picker.maxHp, picker.hp + picker.maxHp * 0.2);
             S.score += 500;
-            chestTrigger = true;
-            floatText(picker.x, picker.y - 28, '神秘空投 +500', '#ffd166', true);
+            if (GM.fallenGenius) {
+              S.xp += Math.round(S.xpNext * 0.65);
+              floatText(picker.x, picker.y - 28, '神秘空投 · 加速衰退!', '#ffd166', true);
+            } else {
+              chestTrigger = true;
+              floatText(picker.x, picker.y - 28, '神秘空投 +500', '#ffd166', true);
+            }
             emit('chest', {});
           } else {
             S.xp += g.v * picker.xpGainMult * rankXpBonus; emit('pickup', { v: g.v });
@@ -4379,7 +4458,7 @@
       checkAchievements();
       updateFx(dt);
 
-      if (chestTrigger && S.phase === 'play') {
+      if (chestTrigger && S.phase === 'play' && !GM.fallenGenius) {
         if (GM.autoRandomBuild) {
           for (const pl of S.players) if (!pl.downed) applyRandomSkillFor(pl, true);
           checkAchievements();
@@ -4415,6 +4494,7 @@
     }
 
     function chooseFor(playerIdx, i) {
+      if (GM.fallenGenius) return false;
       const pl = S.players[playerIdx || 0];
       if (!pl) return false;
       const list = S.coop ? pl.pendingChoices : (S.phase === 'levelup' ? S.choices : null);
@@ -4455,6 +4535,7 @@
     }
 
     function rerollFor(playerIdx) {
+      if (GM.fallenGenius) return false;
       const pl = S.players[playerIdx || 0];
       if (!pl) return false;
       if (S.coop) {
@@ -4615,14 +4696,14 @@
     if (sd) applySaveData(sd);
     if (GM.campaign && !sd) startCampaignStage(1, opts.campaignRule);
     if (GM.fallenGenius && !sd) {
-      S.level = 30;
+      S.level = FALLEN_START_LEVEL;
       S.xp = 0;
-      S.xpNext = fallenDegradeXp(30);
+      S.xpNext = fallenDegradeXp(FALLEN_START_LEVEL);
       for (const pl of S.players) applyMaxBuild(pl);
     }
 
     function buyMerchant(itemIdx, playerIdx) {
-      if (!S.merchant || !Array.isArray(S.merchant.items)) return false;
+      if (GM.fallenGenius || !S.merchant || !Array.isArray(S.merchant.items)) return false;
       const item = S.merchant.items[itemIdx];
       if (!item || item.bought || S.credits < item.cost) return false;
       const pl = S.players[playerIdx || 0] || P;
@@ -5193,5 +5274,5 @@
     S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, FALLEN_START_LEVEL, MAX_SKILL_POINTS, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });

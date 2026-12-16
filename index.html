@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -513,11 +513,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=25"></script>
+<script src="engine.js?v=26"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, FALLEN_START_LEVEL, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -1622,6 +1622,10 @@ function renderBuildModal() {
     if (S.gameMode === 'campaign' && S.campaignRule) {
       parts.push(`<b>🏆 第 ${S.campaignStage || 1} 关 · ${S.campaignRule.icon} ${S.campaignRule.name}</b> — ${S.campaignRule.desc}`);
     }
+    if (S.gameMode === 'fallen_genius') {
+      const remPts = Object.values(lvls).reduce((a, b) => a + (b | 0), 0);
+      parts.push(`<b>🌠 陨落的天才</b> — 禁学技能 · 剩余 <b>${remPts}</b> 技能点（每次降级随机 1 技能与全场怪物同降 1 级，归零 Lv.1 通关）`);
+    }
     if (pkObj) parts.push(`<b>${pkObj.icon} 特化 · ${pkObj.name}</b> — ${pkObj.desc}`);
     if (relObj && relObj.id !== 'none') parts.push(`<b>${relObj.icon} 遗物 · ${relObj.name}</b> (${relObj.short})`);
     if (P.metaMastery) {
@@ -1644,7 +1648,10 @@ function renderBuildModal() {
       return `<div class="${cls}" title="${sy.desc}"><b>${sy.icon} ${sy.name}</b><span>${badge}</span><small>${sy.desc}</small></div>`;
     }).join('');
   }
-  const atkEff = Math.round(P.dmg * (1 + (S.level - 1) * 0.032));
+  const lvDmgScale = S.gameMode === 'fallen_genius'
+    ? (1 + (Math.max(0, (S.level - 1) / Math.max(1, FALLEN_START_LEVEL - 1))) * 1.15)
+    : (1 + (S.level - 1) * 0.032);
+  const atkEff = Math.round(P.dmg * lvDmgScale);
   const aps = (1 / Math.max(0.05, P.fireInterval)).toFixed(2);
   const stats = [
     ['有效攻击', `${atkEff}`],
@@ -3480,7 +3487,7 @@ function gameOver() {
   $('pureDefeatImg').src = cgSrc;
   if ($('overTitle')) $('overTitle').textContent = isWin ? '🏆 MISSION VICTORY · 返璞归真通关！' : '⚠ SYSTEM CRASH · 战败破防 CG';
   if ($('pureCgBtn')) $('pureCgBtn').textContent = isWin ? '👁 全屏纯享立绘' : '👁 全屏纯享 CG';
-  $('cgRoastTag').textContent = isWin ? 'Lv.30 → Lv.1 通关达成' : lore.roastTag;
+  $('cgRoastTag').textContent = isWin ? `Lv.${FALLEN_START_LEVEL} → Lv.1 零技能通关达成` : lore.roastTag;
   $('cgMemeBadge').textContent = isWin ? `VICTORY · ${hero.codename}` : lore.memeBadge;
   $('avgName').textContent = `${hero.name} · ${hero.codename}`;
   $('avgLine').textContent = (isWin && lore.victoryLine) ? lore.victoryLine : lore.defeatLine;
@@ -3637,7 +3644,8 @@ function handleEvents() {
       toast(ev.text || '说白了就是没有任何效果。');
     }
     if (ev.type === 'fallenDegrade') {
-      toast(`🌠 等级降至 LV.${ev.level} · 怪物变少变弱中（目标 LV.1）`);
+      const loss = ev.skillName ? ` · 失去「${ev.skillIcon || ''}${ev.skillName} Lv.${ev.oldLv}→${ev.newLv > 0 ? ev.newLv : '归零'}」` : '';
+      toast(`🌠 降级 LV.${ev.level}${loss} · 全场怪同降 1 级`);
       AudioSys.sfx('pick');
     }
     if (ev.type === 'fateWarn') {
@@ -3657,7 +3665,7 @@ function handleEvents() {
       AudioSys.sfx('chest');
     }
     if (ev.type === 'victory') {
-      banner('🏆 返璞归真 · 从 Lv.30 降至 Lv.1 成功通关!!', '#ffd166', true);
+      banner(`🏆 返璞归真 · 从 Lv.${FALLEN_START_LEVEL} 降至 Lv.1 零技能通关!!`, '#ffd166', true);
       AudioSys.sfx('bossDown');
       gameOver();
     }
@@ -3988,7 +3996,7 @@ function updateAnimeHud(S, dt) {
       stEl.className = `st${Math.min(5, ((S.campaignStage || 1) - 1) % 5 + 1)}`;
     } else if (S.gameMode === 'fallen_genius') {
       setTxt(stEl, compact ? `陨落·敌等LV.${S.level}` : `🌠 陨落的天才 · 敌等 LV.${S.level}`);
-      stEl.className = `st${Math.min(5, Math.max(1, Math.ceil(S.level / 6)))}`;
+      stEl.className = `st${Math.min(5, Math.max(1, Math.ceil((S.level / Math.max(1, FALLEN_START_LEVEL)) * 5)))}`;
     } else if (S.gameMode === 'rollercoaster') {
       setTxt(stEl, compact ? `过山车·死${S.reviveCount || 0}次` : `🎢 命运过山车 · 复活 ${S.reviveCount || 0}次`);
       stEl.className = 'st3';
@@ -4020,7 +4028,8 @@ function updateAnimeHud(S, dt) {
   if (S.gameMode === 'campaign') {
     setTxt($('hudBossCd'), S.boss ? '★ 关底守卫 BOSS' : `过关击杀 ${S.stageKills || 0}/${S.stageGoalKills || 0}`);
   } else if (S.gameMode === 'fallen_genius') {
-    setTxt($('hudBossCd'), `目标：降至 LV.1 通关 · 在场 ${S.enemies.length} 敌`);
+    const remPts = Object.values((P && P.upgradeLevels) || {}).reduce((a, b) => a + (b | 0), 0);
+    setTxt($('hudBossCd'), `剩余 ${remPts} 技能点 → LV.1 通关 · 在场 ${S.enemies.length} 敌`);
   } else if (S.gameMode === 'rollercoaster') {
     setTxt($('hudBossCd'), S.boss ? '★ BOSS 激战中' : `下次改命 ${Math.max(0, Math.ceil(S.fateTimer || 0))}s`);
   } else {

@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, ARENA_R, FALLEN_START_LEVEL, MAX_SKILL_POINTS, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -1806,13 +1806,17 @@ for (const heroId of Object.keys(HEROES)) {
   if (!HEROES.doubao || HEROES.doubao.modeOnly !== 'fallen_genius') fail('HEROES.doubao missing or wrong modeOnly');
   if (!Array.isArray(HERO_PERKS.doubao) || HERO_PERKS.doubao.length !== 2) fail('HERO_PERKS.doubao must have 2 perks');
 
-  // 30a. fallen_genius locks any requested hero to doubao, starts Lv.30 max build, enemies mirror S.level
+  // 30a. fallen_genius locks any requested hero to doubao, starts at Lv.205 (1 + all 204 skill pts), enemies mirror S.level
   const gFg = createGame({ heroId: 'gemini', gameMode: 'fallen_genius', difficulty: 'standard', seed: 2401 });
   const SFg = gFg.state;
   const PFg = SFg.player;
+  const initPts = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
   if (PFg.heroId !== 'doubao') fail(`fallen_genius failed to lock heroId to doubao: got ${PFg.heroId}`);
-  if (SFg.level !== 30) fail(`fallen_genius should start at Lv.30, got Lv.${SFg.level}`);
-  if (!PFg.evoStorm || !PFg.evoRail) fail('fallen_genius failed to pre-learn max evolutions at Lv.30');
+  if (FALLEN_START_LEVEL !== 1 + MAX_SKILL_POINTS) fail(`FALLEN_START_LEVEL=${FALLEN_START_LEVEL} !== 1+${MAX_SKILL_POINTS}`);
+  if (SFg.level !== FALLEN_START_LEVEL || initPts !== MAX_SKILL_POINTS) {
+    fail(`fallen_genius should start at Lv.${FALLEN_START_LEVEL} with ${MAX_SKILL_POINTS} pts, got Lv.${SFg.level} / ${initPts} pts`);
+  }
+  if (!PFg.evoStorm || !PFg.evoRail) fail('fallen_genius failed to pre-learn max evolutions at start');
 
   // Enemy mirror level + Doubao [Q] ult deals 0 damage and clears 0 enemy bullets
   SFg.enemies.push({
@@ -1835,18 +1839,46 @@ for (const heroId of Object.keys(HEROES)) {
   for (let f = 0; f < 150 && SFg.enemies.filter(e => e.id !== 92401).length < 1; f++) gFg.update(DT, {});
   const spMob = SFg.enemies.find(e => e.id !== 92401 && !e.dead);
   if (!spMob || spMob.enemyLevel !== SFg.level) fail(`expected spawned enemyLevel=${SFg.level}, got ${spMob && spMob.enemyLevel}`);
-  const snapLv30 = serializeSnapshot(SFg);
-  const gFgLv30 = createGame({ heroId: 'doubao', gameMode: 'fallen_genius', seed: 2403 });
-  applySnapshot(gFgLv30.state, snapLv30);
-  if (!gFgLv30.state.enemies.some(e => e.enemyLevel === 30)) fail('v24 snapshot failed to preserve enemyLevel=30');
+  const snapStart = serializeSnapshot(SFg);
+  const gFgStart = createGame({ heroId: 'doubao', gameMode: 'fallen_genius', seed: 2403 });
+  applySnapshot(gFgStart.state, snapStart);
+  if (!gFgStart.state.enemies.some(e => e.enemyLevel === FALLEN_START_LEVEL)) fail(`v24 snapshot failed to preserve enemyLevel=${FALLEN_START_LEVEL}`);
 
-  // Degrade all the way from Lv.30 down to Lv.1 -> triggers victory + ach_fallen_genius + calcTokens bonus
+  // Exact single degrade step: level -1, random 1 skill -1, all live enemies -1 level + weaker stats
+  const liveBefore = SFg.enemies.find(e => e.id === 92401);
+  const oldMobHp = liveBefore.maxHp;
+  const oldMobDmg = liveBefore.dmg;
+  SFg.xp += SFg.xpNext;
+  gFg.update(DT, {});
+  const afterStepPts = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+  const degEv = SFg.events.find(ev => ev.type === 'fallenDegrade');
+  if (SFg.level !== FALLEN_START_LEVEL - 1 || afterStepPts !== MAX_SKILL_POINTS - 1) {
+    fail(`single degrade expected lv=${FALLEN_START_LEVEL - 1} pts=${MAX_SKILL_POINTS - 1}, got lv=${SFg.level} pts=${afterStepPts}`);
+  }
+  if (!degEv || !degEv.skillName || degEv.oldLv !== degEv.newLv + 1) {
+    fail(`fallenDegrade event missing skill diff: ${JSON.stringify(degEv)}`);
+  }
+  if (liveBefore.enemyLevel !== SFg.level || liveBefore.maxHp >= oldMobHp) {
+    fail(`live enemy did not degrade cleanly: lv=${liveBefore.enemyLevel} (exp ${SFg.level}) hp=${liveBefore.maxHp} vs ${oldMobHp}`);
+  }
+
+  // Forbid skill learning in fallen_genius (chest / choose / merchant)
+  SFg.gems.push({ x: PFg.x, y: PFg.y, v: 1, kind: 'chest', t: SFg.time, ttl: 20, dead: false });
+  gFg.update(DT, {});
+  const ptsAfterChest = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+  if (SFg.phase === 'levelup' || ptsAfterChest > afterStepPts) {
+    fail(`fallen_genius allowed learning via chest: phase=${SFg.phase} pts=${ptsAfterChest}>${afterStepPts}`);
+  }
+  if (gFg.choose(0) !== false || gFg.buyMerchant(0, 0) !== false) fail('fallen_genius must block choose() & buyMerchant()');
+
+  // Degrade all the way down to Lv.1 (0 skills left) -> triggers victory + ach_fallen_genius + calcTokens bonus
   while (SFg.level > 1 && SFg.phase === 'play') {
     SFg.xp += SFg.xpNext;
     gFg.update(DT, {});
   }
-  if (SFg.level !== 1 || SFg.phase !== 'victory' || !SFg.victory) {
-    fail(`fallen_genius did not trigger victory at Lv.1: lv=${SFg.level} phase=${SFg.phase} vic=${SFg.victory}`);
+  const remKeys = Object.keys(PFg.upgradeLevels || {}).length;
+  if (SFg.level !== 1 || remKeys !== 0 || SFg.phase !== 'victory' || !SFg.victory) {
+    fail(`fallen_genius did not end cleanly at Lv.1 with 0 skills: lv=${SFg.level} keys=${remKeys} phase=${SFg.phase} vic=${SFg.victory}`);
   }
   if (!SFg.newAchievements.some(a => a.id === 'ach_fallen_genius')) fail('fallen_genius victory did not unlock ach_fallen_genius');
   const fgTokens = calcTokens(SFg);
