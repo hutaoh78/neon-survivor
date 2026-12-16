@@ -841,7 +841,7 @@
       spawnAcc: 0, bossTimer: dailyMut === 'boss_gauntlet' ? Math.max(25, GM.firstBossAt * 0.65) : GM.firstBossAt, bossCount: 0, boss: null, swarmTimer: 52, eliteTimer: 40,
       anomalyTimer: 48, anomalyIdx: 0, zone: null, meteorRain: null, broadcastTimer: GM.torment ? 14 : 32, broadcastIdx: 0, broadcastPing: null,
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
-      cagesSurvived: 0, skillsStripped: 0, firewallBlocks: 0, clonesSpawned: 0, slashesFired: 0, dashCageBreaks: 0, sandboxBossIdx: 0,
+      cagesSurvived: 0, mobCageCd: 0, skillsStripped: 0, firewallBlocks: 0, clonesSpawned: 0, slashesFired: 0, dashCageBreaks: 0, sandboxBossIdx: 0,
       campaignStage: GM.campaign ? 1 : 0, campaignRule: null, stageKills: 0, stageGoalKills: 0, stageBossSpawned: false, campaignStrikesCd: 0,
       credits: p1.startCredits || 0, metaTokenMult: (p1.metaMastery && p1.metaMastery.tactical) ? 1.15 : 1, merchant: null, merchantTimer: 62, merchantBuys: 0,
       dpsHistory: [], curDps: 0, peakDps: 0, _dpsAcc: 0, _dpsTick: 0,
@@ -1851,8 +1851,7 @@
       checkAchievements();
       return picked.id;
     }
-    function spawnCage(x, y, r, duration, hp, color) {
-      if (S.cages.length >= 4) S.cages.shift();
+    function spawnCage(x, y, r, duration, hp, color, fromBoss) {
       const cr = r || 108;
       const pt = { x, y };
       clampArena(pt, cr + 20);
@@ -1860,6 +1859,7 @@
         id: S.nextId++, x: pt.x, y: pt.y, r: cr,
         warmup: 0.36, timer: duration || 5.2, maxTimer: duration || 5.2,
         hp: hp || 260, maxHp: hp || 260, color: color || '#e879f9', trappedIds: [],
+        fromBoss: !!fromBoss,
       };
       S.cages.push(cage);
       emit('cage', { x: pt.x, y: pt.y, r: cr });
@@ -2881,6 +2881,7 @@
       }
       if (spawnQueue.length) { for (const e of spawnQueue) S.enemies.push(e); spawnQueue.length = 0; }
 
+      if (S.mobCageCd > 0) S.mobCageCd = Math.max(0, S.mobCageCd - dt);
       // 赛博量子囚笼（warmup 蓄力后囚禁范围内玩家，玩家弹幕/新星可击破或熬过持续时间）
       for (const cg of S.cages) {
         if (cg.hp <= 0 || cg.timer <= 0) continue;
@@ -2978,9 +2979,13 @@
               burst(e.x, e.y, '#c084fc', 8, 160);
               e.skillCd = 5.5;
             } else if (e.skills.includes('jailer') && d < 460) {
-              if ((e.boss || e.elite) && S.cages.length < (e.boss ? 2 : 1)) {
-                const dur = e.boss ? 4.4 : 2.6;
-                spawnCage(tgtP.x, tgtP.y, 106, dur, Math.round(e.maxHp * 0.14 + 180), '#c084fc');
+              const activeMobCages = S.cages.filter(cg => !cg.fromBoss && cg.hp > 0 && cg.timer > 0).length;
+              if (e.boss) {
+                spawnCage(tgtP.x, tgtP.y, 106, 4.4, Math.round(e.maxHp * 0.14 + 180), '#c084fc', true);
+                floatText(tgtP.x, tgtP.y - 34, '⛓ Boss 量子囚笼封锁!', '#e879f9', true);
+              } else if (e.elite && activeMobCages === 0 && (S.mobCageCd || 0) <= 0 && S.cages.length < 2) {
+                spawnCage(tgtP.x, tgtP.y, 106, 2.6, Math.round(e.maxHp * 0.14 + 180), '#c084fc', false);
+                S.mobCageCd = 12.0;
                 floatText(tgtP.x, tgtP.y - 34, '⛓ 量子囚笼封锁!', '#e879f9', true);
               } else {
                 const a = Math.atan2(dy, dx);
@@ -3172,8 +3177,8 @@
                 }
                 floatText(tgtP.x, tgtP.y - 36, '🚫 禁疗诅咒 + 封锁雷环!', '#ff4d6d', true);
               } else if (pickN === 3) {
-                if (S.cages.length === 0 && rand() < 0.55) {
-                  spawnCage(tgtP.x, tgtP.y, 112, 4.4, Math.round(e.maxHp * 0.08 + 260), '#ff006e');
+                if (rand() < 0.65) {
+                  spawnCage(tgtP.x, tgtP.y, 112, 4.4, Math.round(e.maxHp * 0.08 + 260), '#ff006e', true);
                   floatText(tgtP.x, tgtP.y - 42, '⛓ Boss 量子死牢 · 击破或破围!', '#ff006e', true);
                 } else {
                   floatText(tgtP.x, tgtP.y - 42, '⚡ 虚空雷环封锁!', '#ff006e', true);
@@ -4338,6 +4343,7 @@
         slashes: (S.slashes || []).map(sl => Object.assign({}, sl, { hit: (sl.hit || []).slice() })),
         plasmaOrbs: (S.plasmaOrbs || []).map(o => Object.assign({}, o)),
         cagesSurvived: S.cagesSurvived || 0,
+        mobCageCd: +(S.mobCageCd || 0).toFixed(2),
         skillsStripped: S.skillsStripped || 0,
         firewallBlocks: S.firewallBlocks || 0,
         clonesSpawned: S.clonesSpawned || 0,
@@ -4368,7 +4374,7 @@
         'credits', 'merchantTimer', 'merchantBuys', 'curDps', 'peakDps',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx', 'metaTokenMult',
-        'cagesSurvived', 'skillsStripped', 'firewallBlocks', 'clonesSpawned', 'slashesFired', 'dashCageBreaks', 'campaignStage', 'stageKills', 'stageGoalKills', 'stageBossSpawned', 'sandboxBossIdx',
+        'cagesSurvived', 'mobCageCd', 'skillsStripped', 'firewallBlocks', 'clonesSpawned', 'slashesFired', 'dashCageBreaks', 'campaignStage', 'stageKills', 'stageGoalKills', 'stageBossSpawned', 'sandboxBossIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
       for (const k of scalarKeys) if (data[k] !== undefined) S[k] = data[k];
@@ -4831,7 +4837,7 @@
       sla: (S.slashes || []).slice(0, 18).map(sl => [+sl.x.toFixed(1), +sl.y.toFixed(1), +sl.a.toFixed(2), +sl.r.toFixed(1), sl.maxR || sl.r, +sl.life.toFixed(2), sl.maxLife || sl.max || 0.52, sl.color || '#c084fc', (sl.evo || sl.reaper) ? 1 : 0]),
       plb: (S.plasmaOrbs || []).slice(0, 8).map(o => [+o.x.toFixed(1), +o.y.toFixed(1), o.r || 22, +o.life.toFixed(2), o.max || 5.0, o.color || '#38bdf8']),
       emt: (S.emotes || []).slice(0, 8).map(m => [m.playerId, +m.x.toFixed(1), +m.y.toFixed(1), m.text, m.color, +m.life.toFixed(2), m.max]),
-      cgs: (S.cages || []).map(c => [c.id, +c.x.toFixed(1), +c.y.toFixed(1), c.r, +c.warmup.toFixed(2), +c.timer.toFixed(1), c.maxTimer, Math.round(c.hp), c.maxHp, c.color]),
+      cgs: (S.cages || []).map(c => [c.id, +c.x.toFixed(1), +c.y.toFixed(1), c.r, +c.warmup.toFixed(2), +c.timer.toFixed(1), c.maxTimer, Math.round(c.hp), c.maxHp, c.color, c.fromBoss ? 1 : 0]),
       mer: S.merchant ? { x: +S.merchant.x.toFixed(1), y: +S.merchant.y.toFixed(1), r: S.merchant.r || 128, ttl: +S.merchant.ttl.toFixed(1), m: S.merchant.maxTtl, st: +(S.merchant.safeTimer || 0).toFixed(1), sm: S.merchant.safeMax || 4.5, su: S.merchant.safeUsed ? 1 : 0, n: S.merchant.near ? 1 : 0, it: S.merchant.items.map(i => [i.id, i.icon, i.name, i.cost, i.desc, i.bought ? 1 : 0, i.exclusive ? 1 : 0]) } : null,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
       bd: S.beaconsDone, gk: S.goldfishKilled, rc: S.reflectedCount, sh: +S.shake.toFixed(1),
@@ -4910,7 +4916,7 @@
     S.slashes = Array.isArray(snap.sla) ? snap.sla.map(a => ({ x: a[0], y: a[1], a: a[2], r: a[3], maxR: a[4], life: a[5], maxLife: a[6], max: a[6], color: a[7], evo: !!a[8], reaper: !!a[8] })) : [];
     S.plasmaOrbs = Array.isArray(snap.plb) ? snap.plb.map(a => ({ x: a[0], y: a[1], r: a[2], life: a[3], max: a[4], color: a[5] })) : [];
     S.emotes = Array.isArray(snap.emt) ? snap.emt.map(a => ({ playerId: a[0], x: a[1], y: a[2], text: a[3], color: a[4], life: a[5], max: a[6] })) : [];
-    S.cages = Array.isArray(snap.cgs) ? snap.cgs.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], warmup: a[4], timer: a[5], maxTimer: a[6], hp: a[7], maxHp: a[8], color: a[9], trappedIds: [] })) : [];
+    S.cages = Array.isArray(snap.cgs) ? snap.cgs.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], warmup: a[4], timer: a[5], maxTimer: a[6], hp: a[7], maxHp: a[8], color: a[9], fromBoss: !!a[10], trappedIds: [] })) : [];
     S.merchant = snap.mer ? { x: snap.mer.x, y: snap.mer.y, r: snap.mer.r || 128, ttl: snap.mer.ttl, maxTtl: snap.mer.m, safeTimer: snap.mer.st || 0, safeMax: snap.mer.sm || 4.5, safeUsed: !!snap.mer.su, near: !!snap.mer.n, items: (snap.mer.it || []).map(a => ({ id: a[0], icon: a[1], name: a[2], cost: a[3], desc: a[4], bought: !!a[5], exclusive: !!a[6] })) } : null;
     if (snap.ds) S.dmgStats = snap.ds;
 

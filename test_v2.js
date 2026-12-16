@@ -1450,8 +1450,31 @@ for (const heroId of Object.keys(HEROES)) {
   if (!mobCg || Math.abs(mobCg.maxTimer - 2.6) > 0.05) fail(`mob cage maxTimer=${mobCg && mobCg.maxTimer} != 2.6`);
   if (gMobCage.state.cages.length !== 1) fail(`mob cage simultaneous cap expected 1, got ${gMobCage.state.cages.length}`);
   if (!mobE || mobE.skillCd < 14.5) fail(`mob jailer cooldown too fast: ${mobE && mobE.skillCd}`);
+  if ((gMobCage.state.mobCageCd || 0) < 11.5) fail(`global mobCageCd not set: ${gMobCage.state.mobCageCd}`);
 
-  // Boss jailer skill cage duration reduced by 1s -> 4.4s & cd >= 9.0s
+  // Clearing active mob cage still blocks consecutive mob cage while mobCageCd > 0
+  gMobCage.state.cages.length = 0;
+  const mobE2 = gMobCage.state.enemies.find(e => e.id === 90002);
+  mobE2.skillCd = 0.01;
+  gMobCage.update(DT, {});
+  if (gMobCage.state.cages.length !== 0) fail('consecutive mob cage spawned while global mobCageCd active');
+
+  // With 1 Boss cage active and mobCageCd=0, mob can add 1 cage (total 2); with 2 Boss cages, mob cannot add a 3rd
+  gMobCage.state.mobCageCd = 0;
+  gMobCage.spawnCage(PMc.x, PMc.y, 110, 4.4, 300, '#ff006e', true);
+  mobE2.skillCd = 0.01;
+  gMobCage.update(DT, {});
+  if (gMobCage.state.cages.length !== 2) fail(`expected 1 boss + 1 mob = 2 cages, got ${gMobCage.state.cages.length}`);
+
+  gMobCage.state.cages.length = 0;
+  gMobCage.state.mobCageCd = 0;
+  gMobCage.spawnCage(PMc.x, PMc.y, 110, 4.4, 300, '#ff006e', true);
+  gMobCage.spawnCage(PMc.x, PMc.y, 110, 4.4, 300, '#ff006e', true);
+  mobE2.skillCd = 0.01;
+  gMobCage.update(DT, {});
+  if (gMobCage.state.cages.length !== 2) fail(`mob bypassed combined cap of 2 when 2 boss cages active: got ${gMobCage.state.cages.length}`);
+
+  // Boss jailer skill cage duration 4.4s & unlimited stacking without touching mobCageCd
   const gBossCage = createGame({ heroId: 'gemini', difficulty: 'hard', seed: 1911 });
   const PBc = gBossCage.state.player;
   gBossCage.state.enemies.push({
@@ -1461,9 +1484,14 @@ for (const heroId of Object.keys(HEROES)) {
     frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, lockThresholds: [], hpLockTimer: 0, nastyCd: 9,
     skills: ['jailer'], skillCd: 0.01, dead: false,
   });
-  gBossCage.update(DT, {});
+  for (let bi = 0; bi < 5; bi++) {
+    gBossCage.state.enemies.find(e => e.id === 90003).skillCd = 0.01;
+    gBossCage.update(DT, {});
+  }
   const bossCg = gBossCage.state.cages[0];
   const bossE = gBossCage.state.enemies.find(e => e.id === 90003);
+  if (gBossCage.state.cages.length !== 5) fail(`boss cages failed unlimited stacking: got ${gBossCage.state.cages.length}`);
+  if ((gBossCage.state.mobCageCd || 0) !== 0) fail(`boss cage modified mobCageCd: ${gBossCage.state.mobCageCd}`);
   if (!bossCg || Math.abs(bossCg.maxTimer - 4.4) > 0.05) fail(`boss cage maxTimer=${bossCg && bossCg.maxTimer} != 4.4`);
   if (!bossE || bossE.skillCd < 9.0) fail(`boss jailer cooldown too fast: ${bossE && bossE.skillCd}`);
 
