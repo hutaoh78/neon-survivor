@@ -170,13 +170,18 @@
   }
 
   const MERCHANT_ITEMS = [
-    { id: 'merc_heal', icon: '💉', name: '战地纳米针', cost: 45, desc: '立刻回复 60% 生命、补满常驻护盾并净化全部负面异常' },
-    { id: 'merc_evo_boost', icon: '⚡', name: '模组直推卡', cost: 80, desc: '随机将 1 项已学未满级模组直升 +1 级（全满则全伤 +15%）' },
-    { id: 'merc_reroll_pack', icon: '🎲', name: '算力骰子包', cost: 50, desc: '重抽次数 +3，常驻护盾上限 +25' },
+    { id: 'merc_heal', icon: '💉', name: '战地纳米针', cost: 45, desc: '立刻回复 80% 生命、补满常驻护盾、净化全部异常并获 2s 无敌' },
+    { id: 'merc_evo_boost', icon: '⚡', name: '模组直推卡', cost: 70, desc: '随机将 1 项已学未满级模组直升 +1 级（全满则全伤 +18%）' },
+    { id: 'merc_reroll_pack', icon: '🎲', name: '算力骰子包', cost: 45, desc: '重抽次数 +3，常驻护盾上限 +30' },
     { id: 'merc_curse_power', icon: '💀', name: '禁忌超频契约', cost: 30, desc: '全伤永久 +24%、暴击 +8%；代价：立即失去 25% 当前生命' },
-    { id: 'merc_ult_battery', icon: '★', name: '奇点高能电池', cost: 60, desc: '【Q】终极技冷却立刻归零，冷却上限缩短 6%' },
-    { id: 'merc_shield_matrix', icon: '🛡', name: '泰坦护盾核心', cost: 70, desc: '常驻护盾上限 +60 并回满，护盾再生速度 +20%' },
-    { id: 'merc_gamble_box', icon: '🎁', name: '神秘黑市盲盒', cost: 65, desc: '75% 概率直得 2 级随机模组强化；25% 召唤空投精英' },
+    { id: 'merc_ult_battery', icon: '★', name: '奇点高能电池', cost: 55, desc: '【Q】终极技冷却立刻归零，冷却上限缩短 8%' },
+    { id: 'merc_shield_matrix', icon: '🛡', name: '泰坦护盾核心', cost: 65, desc: '常驻护盾上限 +80 并回满，护盾再生速度 +22%' },
+    { id: 'merc_gamble_box', icon: '🎁', name: '神秘黑市盲盒', cost: 60, desc: '75% 概率直得 2 级随机模组强化；25% 召唤空投精英' },
+    { id: 'merc_orbital_sat', exclusive: true, icon: '🛰', name: '黑市专属·轨道离子炮', cost: 95, desc: '【专属技】部署轨道离子卫星（可叠3级）：每4.2s锁定最高血量敌降下离子天雷（4.2x伤+8%最大生命真伤）并清弹' },
+    { id: 'merc_chrono_field', exclusive: true, icon: '⏳', name: '黑市专属·时空折跃场', cost: 85, desc: '【专属技】立刻并每11s自动展开3.2s时空减速域（敌与敌弹降至40%速，自身攻速+30%暴击+15%）' },
+    { id: 'merc_aegis_overlord', exclusive: true, icon: '💠', name: '黑市专属·黑曜复仇阵', cost: 90, desc: '【专属技】护盾上限+85并回满、防火墙+2层；受击或抵挡异常自动齐射8枚穿甲复仇追踪弹与清弹脉冲' },
+    { id: 'merc_evo_catalyst', exclusive: true, icon: '🧬', name: '黑市专属·觉醒催化剂', cost: 115, desc: '【专属件】优先直接觉醒1项满足前序的觉醒武装，否则将1项已学模组直升+2级（全满则全伤+32%、并发+1）' },
+    { id: 'merc_emp_nuke', exclusive: true, icon: '☢', name: '黑市专属·奇点核爆弹', cost: 75, desc: '【专属打击】瞬间清屏敌弹与全部囚笼，重创全场敌群（非Boss -65%血、Boss -18%血并冰冻4s）且获6s超频' },
   ];
 
   const WEAPON_SKINS = [
@@ -742,6 +747,7 @@
         dashLevel: 0, blinkCounterLevel: 0, evoDashBreaker: false, dashCharges: 1, dashMaxCharges: 1, dashLockCd: 0, dashCritTimer: 0,
         bossDmgMult: 1, ultDmgMult: 1, mechaDmgMult: 1, metaDashCdMult: 1, metaDashIfr: 0, startCredits: 0, creditMult: 1,
         metaMastery: { offense: false, defense: false, tech: false, tactical: false }, shadowCritTimer: 0, mechaOverdriveTimer: 0,
+        orbitalSatLevel: 0, orbitalSatCd: 0, chronoFieldLevel: 0, chronoFieldCd: 0, chronoBuffTimer: 0, obsidianMatrixLevel: 0, obsidianCd: 0,
         ultCd: hs.ultCdMax * 0.65, ultCdMax: hs.ultCdMax,
         ultLevel: 0, ultAmpLevel: 0, ultEchoLevel: 0, evoUlt: false, ultEchoTimer: 0, ultEchoCount: 0,
         sanctuaryTimer: 0, sanctuaryTick: 0,
@@ -1402,11 +1408,41 @@
         }
       } else emit('kill', { x: e.x, y: e.y, elite: e.elite });
     }
+    function triggerObsidianRetaliation(pl) {
+      if (!pl || pl.downed || (pl.obsidianMatrixLevel || 0) <= 0 || (pl.obsidianCd || 0) > 0) return;
+      pl.obsidianCd = 1.2;
+      const dmgM = 1.55 + (pl.obsidianMatrixLevel - 1) * 0.45;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + rr(-0.1, 0.1);
+        pushBullet({
+          x: pl.x, y: pl.y, vx: Math.cos(a) * 690, vy: Math.sin(a) * 690,
+          life: 0.9, pierce: 3, homing: 5.0, dmgMult: dmgM, splashR: 0,
+          shape: 'star', color: '#f472b6', src: 'aegis', ownerIdx: pl.id - 1, hit: [],
+        });
+      }
+      compact(S.ebullets, b => (b.x - pl.x) ** 2 + (b.y - pl.y) ** 2 > 125 * 125);
+      burst(pl.x, pl.y, '#f472b6', 18, 220);
+    }
+    const mercRand = mulberry32(((seed | 0) ^ 0x9e3779b9) >>> 0);
+    function rollMerchantStock() {
+      const exPool = MERCHANT_ITEMS.filter(it => it.exclusive);
+      const genPool = MERCHANT_ITEMS.filter(it => !it.exclusive);
+      const picked = [];
+      while (picked.length < 2 && exPool.length) {
+        picked.push(Object.assign({}, exPool.splice((mercRand() * exPool.length) | 0, 1)[0], { bought: false }));
+      }
+      const remPool = exPool.concat(genPool);
+      while (picked.length < 5 && remPool.length) {
+        picked.push(Object.assign({}, remPool.splice((mercRand() * remPool.length) | 0, 1)[0], { bought: false }));
+      }
+      return picked;
+    }
     function tryFirewallBlock(pl, label) {
       if (!pl || pl.downed || (pl.firewallLevel || 0) <= 0 || (pl.firewallCharges || 0) <= 0) return false;
       pl.firewallCharges--;
       S.firewallBlocks = (S.firewallBlocks || 0) + 1;
       pushNova({ x: pl.x, y: pl.y, r: 12, maxR: 155, dmg: effDmg(pl) * 2.2, color: '#38bdf8', src: 'aegis', ownerIdx: pl.id - 1, hit: new Set() });
+      triggerObsidianRetaliation(pl);
       burst(pl.x, pl.y, '#7df9ff', 22, 240);
       floatText(pl.x, pl.y - 38, `🔐 防火墙免疫 [${label}]!`, '#7df9ff', true);
       emit('firewallBlock', { playerId: pl.id, label });
@@ -1420,6 +1456,7 @@
       const metaDefMit = (pl.shield > 0 && pl.metaMastery && pl.metaMastery.defense) ? 0.88 : 1;
       d *= pl.dmgTakenMult * bastionMit * metaDefMit * (pl.aegisTimer > 0 ? 0.78 : 1) * (ruleActive('glass_crit') ? 1.7 : 1);
       pl.noHitTime = 0;
+      triggerObsidianRetaliation(pl);
       const hadShield = pl.shield > 0;
       let pierceHpDmg = 0;
       if (hadShield && pierceShieldRatio > 0) {
@@ -2622,31 +2659,58 @@
         }
       }
 
-      // 赛博黑市补给站 (🪙 Credits 消费点，非阻塞靠近按 [B] 打开)
+      // 赛博黑市补给站 (扩大至 128px 补给域，首次踏入触发 4.5s 清弹保护穹顶，按 [B] 采购专属武装)
       if (!S.merchant) {
         S.merchantTimer -= dt;
         if (S.merchantTimer <= 0) {
           S.merchantTimer = 78;
-          const pool = MERCHANT_ITEMS.slice();
-          const picked = [];
-          while (picked.length < 4 && pool.length) {
-            const idx = (rand() * pool.length) | 0;
-            const it = pool.splice(idx, 1)[0];
-            picked.push(Object.assign({}, it, { bought: false }));
-          }
-          const ma = rr(0, Math.PI * 2), md = rr(230, 320);
+          const picked = rollMerchantStock();
+          const ma = rr(0, Math.PI * 2), md = rr(220, 310);
           const mp0 = { x: anchor.x + Math.cos(ma) * md, y: anchor.y + Math.sin(ma) * md };
-          clampArena(mp0, 120);
-          S.merchant = { x: mp0.x, y: mp0.y, r: 62, ttl: 36, maxTtl: 36, near: false, items: picked };
-          emit('merchant', { title: '赛博黑市无人机空降', desc: '靠近补给圈按 [B] 消耗 Credits 采购强化道具！' });
+          clampArena(mp0, 150);
+          S.merchant = { x: mp0.x, y: mp0.y, r: 128, ttl: 45, maxTtl: 45, safeTimer: 0, safeMax: 4.5, safeUsed: false, near: false, items: picked };
+          emit('merchant', { title: '赛博黑市补给圈空降 (128px)', desc: '进圈即享 4.5s 保护穹顶，按 [B] 选购黑市专属技能与神装！' });
         }
       } else {
-        S.merchant.ttl -= dt;
-        S.merchant.near = false;
+        const mer = S.merchant;
+        mer.ttl -= dt;
+        mer.near = false;
+        const mR = mer.r || 128;
+        let inSanctuary = false;
         for (const pl of S.players) {
-          if (!pl.downed && Math.hypot(pl.x - S.merchant.x, pl.y - S.merchant.y) <= 82) { S.merchant.near = true; break; }
+          if (pl.downed) continue;
+          const dist = Math.hypot(pl.x - mer.x, pl.y - mer.y);
+          if (dist <= mR + 20) mer.near = true;
+          if (dist <= mR + 12) inSanctuary = true;
         }
-        if (S.merchant.ttl <= 0 || Math.hypot(S.merchant.x - anchor.x, S.merchant.y - anchor.y) > 1500) S.merchant = null;
+        if (inSanctuary && !mer.safeUsed) {
+          mer.safeUsed = true;
+          mer.safeTimer = mer.safeMax || 4.5;
+          compact(S.ebullets, b => (b.x - mer.x) ** 2 + (b.y - mer.y) ** 2 > (mR + 36) ** 2);
+          burst(mer.x, mer.y, '#7df9ff', 28, 260);
+          floatText(mer.x, mer.y - 44, '🛡 黑市购物保护 4.5s 展开!', '#7df9ff', true);
+          emit('merchantSafe', { x: mer.x, y: mer.y });
+        }
+        if (mer.safeTimer > 0) {
+          mer.safeTimer = Math.max(0, mer.safeTimer - dt);
+          compact(S.ebullets, b => (b.x - mer.x) ** 2 + (b.y - mer.y) ** 2 > (mR + 10) ** 2);
+          for (const e of S.enemies) {
+            if (e.dead || e.boss) continue;
+            const dx = e.x - mer.x, dy = e.y - mer.y, limit = mR + (e.r || 16);
+            const d2 = dx * dx + dy * dy;
+            if (d2 < limit * limit) {
+              const dist = Math.sqrt(d2) || 1;
+              e.kx += (dx / dist) * 520 * dt;
+              e.ky += (dy / dist) * 520 * dt;
+            }
+          }
+          for (const pl of S.players) {
+            if (!pl.downed && Math.hypot(pl.x - mer.x, pl.y - mer.y) <= mR + 12) {
+              pl.iframes = Math.max(pl.iframes, 0.25);
+            }
+          }
+        }
+        if (mer.ttl <= 0 || Math.hypot(mer.x - anchor.x, mer.y - anchor.y) > 1500) S.merchant = null;
       }
 
       // 战术广播系统（含真实补给与误导/幻觉广播；沙盒模式下关闭）
@@ -3270,7 +3334,36 @@
         const jamRateMult = pl.jamTimer > 0 ? 0.55 : 1;
         const dashRateMult = pl.dashBuff > 0 ? (pl.heroPerk === 'gemini_flash' ? 1.65 : 1.35) : 1;
         const bladeRateMult = ruleActive('blade_storm') ? 0.75 : 1;
-        const rateMult = dashRateMult * feverMult * rankRateMult * odRate * bzkRate * jamRateMult * bladeRateMult;
+        pl.chronoBuffTimer = Math.max(0, (pl.chronoBuffTimer || 0) - dt);
+        pl.obsidianCd = Math.max(0, (pl.obsidianCd || 0) - dt);
+        if ((pl.orbitalSatLevel || 0) > 0) {
+          pl.orbitalSatCd -= dt;
+          if (pl.orbitalSatCd <= 0) {
+            pl.orbitalSatCd = Math.max(2.0, 4.2 - (pl.orbitalSatLevel - 1) * 0.65);
+            let bestTgt = null, bestHp = -1;
+            for (const e of S.enemies) {
+              if (e.dead) continue;
+              if ((e.x - pl.x) ** 2 + (e.y - pl.y) ** 2 <= 720 * 720 && e.hp > bestHp) { bestHp = e.hp; bestTgt = e; }
+            }
+            if (!bestTgt) bestTgt = nearestEnemy(720, pl.x, pl.y);
+            if (bestTgt) {
+              const satDmg = baseDmg * (4.2 + (pl.orbitalSatLevel - 1) * 1.4) + Math.min(bestTgt.boss ? 650 : bestTgt.maxHp * 0.08, bestTgt.maxHp * 0.08);
+              pushStrike({ x: bestTgt.x, y: bestTgt.y, r: 135, timer: 0.32, max: 0.32, dmg: satDmg, color: '#ffd166', src: 'ult', ownerIdx: pi, done: false });
+              compact(S.ebullets, eb => (eb.x - bestTgt.x) ** 2 + (eb.y - bestTgt.y) ** 2 > 120 * 120);
+            }
+          }
+        }
+        if ((pl.chronoFieldLevel || 0) > 0) {
+          pl.chronoFieldCd -= dt;
+          if (pl.chronoFieldCd <= 0) {
+            pl.chronoFieldCd = Math.max(6.5, 11.0 - (pl.chronoFieldLevel - 1) * 1.5);
+            S.timeSlowTimer = Math.max(S.timeSlowTimer || 0, 3.2);
+            pl.chronoBuffTimer = 3.2;
+            floatText(pl.x, pl.y - 36, '⏳ 时空折跃场展开!', '#7df9ff', true);
+          }
+        }
+        const chronoRateMult = pl.chronoBuffTimer > 0 ? 1.30 : 1;
+        const rateMult = dashRateMult * feverMult * rankRateMult * odRate * bzkRate * jamRateMult * bladeRateMult * chronoRateMult;
 
         // 自动射击（支持智械代打禁射与剑气领域降程）
         pl.fireCd -= dt * rateMult;
@@ -3684,7 +3777,7 @@
           const dx = e.x - b.x, dy = e.y - b.y, rs = e.r + 5;
           if (dx * dx + dy * dy < rs * rs) {
             b.hit.push(e.id);
-            const crit = rand() < (atkP.critChance + rankCritBonus + (atkP.dashCritTimer > 0 ? 0.35 : 0) + (atkP.shadowCritTimer > 0 ? 0.15 : 0) + (ruleActive('glass_crit') ? 0.50 : 0));
+            const crit = rand() < (atkP.critChance + rankCritBonus + (atkP.dashCritTimer > 0 ? 0.35 : 0) + (atkP.shadowCritTimer > 0 ? 0.15 : 0) + (atkP.chronoBuffTimer > 0 ? 0.15 : 0) + (ruleActive('glass_crit') ? 0.50 : 0));
             const bzkC = atkP.berserkLevel > 0 ? Math.max(0, 1 - (atkP.hp + atkP.shield) / Math.max(1, atkP.maxHp + atkP.maxShield)) * atkP.berserkLevel * 0.25 : 0;
             let dmgAmt = atkBaseDmg * (b.dmgMult || 1) * (crit ? (atkP.critMult + bzkC + (ruleActive('glass_crit') ? 1.20 : 0)) : 1);
             if (e.reflectTimer > 0) {
@@ -4339,25 +4432,26 @@
       S.merchantBuys++;
       if (item.id === 'merc_heal') {
         pl.antiHealTimer = 0; pl.curseSlowTimer = 0; pl.jamTimer = 0; pl.reverseTimer = 0; pl.blindTimer = 0; pl.rootTimer = 0; pl.silenceTimer = 0;
-        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.6);
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.8);
         pl.shield = Math.max(pl.shield, pl.maxShield);
+        pl.iframes = Math.max(pl.iframes, 2.0);
       } else if (item.id === 'merc_evo_boost') {
         const pool = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) > 0 && (pl.upgradeLevels[u.id] || 0) < u.max);
         if (pool.length) {
           const u = pool[(rand() * pool.length) | 0];
           u.apply(pl);
           pl.upgradeLevels[u.id] = (pl.upgradeLevels[u.id] || 0) + 1;
-        } else pl.dmg *= 1.15;
+        } else pl.dmg *= 1.18;
       } else if (item.id === 'merc_reroll_pack') {
         pl.rerolls += 3; if (pl === P) S.rerolls = pl.rerolls;
-        pl.maxShield += 25; pl.shield += 25;
+        pl.maxShield += 30; pl.shield += 30;
       } else if (item.id === 'merc_curse_power') {
         pl.dmg *= 1.24; pl.critChance += 0.08;
         pl.hp = Math.max(1, pl.hp * 0.75);
       } else if (item.id === 'merc_ult_battery') {
-        pl.ultCd = 0; pl.ultCdMax *= 0.94;
+        pl.ultCd = 0; pl.ultCdMax *= 0.92;
       } else if (item.id === 'merc_shield_matrix') {
-        pl.maxShield += 60; pl.shield = Math.max(pl.shield, pl.maxShield); pl.shieldRegenMult *= 1.2;
+        pl.maxShield += 80; pl.shield = Math.max(pl.shield, pl.maxShield); pl.shieldRegenMult *= 1.22;
       } else if (item.id === 'merc_gamble_box') {
         if (rand() < 0.75) {
           const pool = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) < u.max);
@@ -4369,12 +4463,71 @@
           const [ex, ey] = ringPos(0);
           spawnEnemy('charger', ex, ey, true);
         }
+      } else if (item.id === 'merc_orbital_sat') {
+        pl.orbitalSatLevel = Math.min(3, (pl.orbitalSatLevel || 0) + 1);
+        pl.orbitalSatCd = 0.2;
+      } else if (item.id === 'merc_chrono_field') {
+        pl.chronoFieldLevel = Math.min(3, (pl.chronoFieldLevel || 0) + 1);
+        pl.chronoFieldCd = Math.max(6.5, 11.0 - (pl.chronoFieldLevel - 1) * 1.5);
+        S.timeSlowTimer = Math.max(S.timeSlowTimer || 0, 3.2);
+        pl.chronoBuffTimer = 3.2;
+      } else if (item.id === 'merc_aegis_overlord') {
+        pl.obsidianMatrixLevel = Math.min(3, (pl.obsidianMatrixLevel || 0) + 1);
+        pl.maxShield += 85; pl.shield = Math.max(pl.shield, pl.maxShield);
+        pl.firewallLevel = Math.max(pl.firewallLevel || 0, 1);
+        pl.firewallCharges = Math.min(4, (pl.firewallCharges || 0) + 2);
+      } else if (item.id === 'merc_evo_catalyst') {
+        const evoPool = EVOLUTIONS.filter(ev => !(pl.upgradeLevels[ev.id] || 0) && Object.entries(ev.req).every(([k, need]) => (pl.upgradeLevels[k] || 0) >= need));
+        if (evoPool.length) {
+          const ev = evoPool[(rand() * evoPool.length) | 0];
+          ev.apply(pl);
+          pl.upgradeLevels[ev.id] = 1;
+          floatText(pl.x, pl.y - 46, `🧬 催化觉醒: ${ev.name}!`, '#fde047', true);
+        } else {
+          const uPool = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) > 0 && (pl.upgradeLevels[u.id] || 0) < u.max);
+          if (uPool.length) {
+            const u = uPool[(rand() * uPool.length) | 0];
+            const steps = Math.min(2, u.max - (pl.upgradeLevels[u.id] || 0));
+            for (let k = 0; k < steps; k++) { u.apply(pl); pl.upgradeLevels[u.id] = (pl.upgradeLevels[u.id] || 0) + 1; }
+          } else {
+            pl.dmg *= 1.32; pl.multishot += 1;
+          }
+        }
+      } else if (item.id === 'merc_emp_nuke') {
+        S.ebullets.length = 0;
+        S.cages.length = 0;
+        for (const e of S.enemies) {
+          if (e.dead) continue;
+          if (e.boss) {
+            e.shieldHp = 0;
+            e.frostTimer = Math.max(e.frostTimer || 0, 4.0);
+            damage(e, e.maxHp * 0.18, 0, 0, true, 'ult', pl);
+          } else {
+            damage(e, e.maxHp * 0.65, 0, 0, true, 'ult', pl);
+          }
+        }
+        pushNova({ x: pl.x, y: pl.y, r: 24, maxR: 520, dmg: effDmg(pl) * 4.5, color: '#ffd166', src: 'ult', ownerIdx: pl.id - 1, hit: new Set() });
+        pl.overdrive = Math.max(pl.overdrive || 0, 6.0);
+        S.shake = Math.max(S.shake, 22);
       }
+      pl.iframes = Math.max(pl.iframes, 1.2);
       burst(pl.x, pl.y, '#ffd166', 24, 240);
       floatText(pl.x, pl.y - 28, `🛒 购入: ${item.name}`, '#ffd166', true);
       emit('merchantBuy', { id: item.id, name: item.name, playerId: pl.id });
       checkAchievements();
       return true;
+    }
+    function rerollMerchant() {
+      if (!S.merchant || (S.credits || 0) < 20) return false;
+      S.credits -= 20;
+      S.merchant.items = rollMerchantStock();
+      floatText(P.x, P.y - 32, '🔄 黑市货架已刷新!', '#7df9ff', true);
+      emit('merchantBuy', { id: 'reroll', name: '黑市刷新货架', playerId: P.id });
+      return true;
+    }
+    function grantShopGrace(playerIdx) {
+      const pl = S.players[playerIdx || 0] || P;
+      if (pl && !pl.downed) pl.iframes = Math.max(pl.iframes, 1.4);
     }
 
     const choose = i => chooseFor(0, i);
@@ -4469,12 +4622,11 @@
         return true;
       }
       if (action === 'merchant') {
-        const pool = MERCHANT_ITEMS.slice(), picked = [];
-        while (picked.length < 4 && pool.length) picked.push(Object.assign({}, pool.splice((rand() * pool.length) | 0, 1)[0], { bought: false }));
+        const picked = rollMerchantStock();
         const mp = { x: P.x + Math.cos(P.aim) * 165, y: P.y + Math.sin(P.aim) * 165 };
-        clampArena(mp, 120);
+        clampArena(mp, 150);
         S.credits = (S.credits || 0) + 600;
-        S.merchant = { x: mp.x, y: mp.y, r: 62, ttl: 60, maxTtl: 60, near: false, items: picked };
+        S.merchant = { x: mp.x, y: mp.y, r: 128, ttl: 60, maxTtl: 60, safeTimer: 0, safeMax: 4.5, safeUsed: false, near: false, items: picked };
         emit('merchant', { title: '沙盒黑市补给空降', desc: '+600 Credits，靠近按 [B] 测试黑市道具！' });
         return true;
       }
@@ -4504,7 +4656,7 @@
       return false;
     }
 
-    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, stripSkill, spawnCage, triggerEmote, sandboxAction, exportSave, rand };
+    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, rerollMerchant, grantShopGrace, stripSkill, spawnCage, triggerEmote, sandboxAction, exportSave, rand };
   }
 
   // 演示 / 测试 / AI 搭档 / 60FPS 弹道闪避托管用自动驾驶
@@ -4680,7 +4832,7 @@
       plb: (S.plasmaOrbs || []).slice(0, 8).map(o => [+o.x.toFixed(1), +o.y.toFixed(1), o.r || 22, +o.life.toFixed(2), o.max || 5.0, o.color || '#38bdf8']),
       emt: (S.emotes || []).slice(0, 8).map(m => [m.playerId, +m.x.toFixed(1), +m.y.toFixed(1), m.text, m.color, +m.life.toFixed(2), m.max]),
       cgs: (S.cages || []).map(c => [c.id, +c.x.toFixed(1), +c.y.toFixed(1), c.r, +c.warmup.toFixed(2), +c.timer.toFixed(1), c.maxTimer, Math.round(c.hp), c.maxHp, c.color]),
-      mer: S.merchant ? { x: +S.merchant.x.toFixed(1), y: +S.merchant.y.toFixed(1), ttl: +S.merchant.ttl.toFixed(1), m: S.merchant.maxTtl, n: S.merchant.near ? 1 : 0, it: S.merchant.items.map(i => [i.id, i.icon, i.name, i.cost, i.desc, i.bought ? 1 : 0]) } : null,
+      mer: S.merchant ? { x: +S.merchant.x.toFixed(1), y: +S.merchant.y.toFixed(1), r: S.merchant.r || 128, ttl: +S.merchant.ttl.toFixed(1), m: S.merchant.maxTtl, st: +(S.merchant.safeTimer || 0).toFixed(1), sm: S.merchant.safeMax || 4.5, su: S.merchant.safeUsed ? 1 : 0, n: S.merchant.near ? 1 : 0, it: S.merchant.items.map(i => [i.id, i.icon, i.name, i.cost, i.desc, i.bought ? 1 : 0, i.exclusive ? 1 : 0]) } : null,
       bt: +S.bossTimer.toFixed(1), bc: S.bossCount, bk: S.bossesKilled,
       bd: S.beaconsDone, gk: S.goldfishKilled, rc: S.reflectedCount, sh: +S.shake.toFixed(1),
       ds: S.dmgStats,
@@ -4759,7 +4911,7 @@
     S.plasmaOrbs = Array.isArray(snap.plb) ? snap.plb.map(a => ({ x: a[0], y: a[1], r: a[2], life: a[3], max: a[4], color: a[5] })) : [];
     S.emotes = Array.isArray(snap.emt) ? snap.emt.map(a => ({ playerId: a[0], x: a[1], y: a[2], text: a[3], color: a[4], life: a[5], max: a[6] })) : [];
     S.cages = Array.isArray(snap.cgs) ? snap.cgs.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], warmup: a[4], timer: a[5], maxTimer: a[6], hp: a[7], maxHp: a[8], color: a[9], trappedIds: [] })) : [];
-    S.merchant = snap.mer ? { x: snap.mer.x, y: snap.mer.y, r: 62, ttl: snap.mer.ttl, maxTtl: snap.mer.m, near: !!snap.mer.n, items: (snap.mer.it || []).map(a => ({ id: a[0], icon: a[1], name: a[2], cost: a[3], desc: a[4], bought: !!a[5] })) } : null;
+    S.merchant = snap.mer ? { x: snap.mer.x, y: snap.mer.y, r: snap.mer.r || 128, ttl: snap.mer.ttl, maxTtl: snap.mer.m, safeTimer: snap.mer.st || 0, safeMax: snap.mer.sm || 4.5, safeUsed: !!snap.mer.su, near: !!snap.mer.n, items: (snap.mer.it || []).map(a => ({ id: a[0], icon: a[1], name: a[2], cost: a[3], desc: a[4], bought: !!a[5], exclusive: !!a[6] })) } : null;
     if (snap.ds) S.dmgStats = snap.ds;
 
     if (Array.isArray(snap.ps)) {

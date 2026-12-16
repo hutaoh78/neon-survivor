@@ -1055,7 +1055,7 @@ for (const heroId of Object.keys(HEROES)) {
 // 23. V16 Cyber Field Merchant + 3 New Enemies + Boss Variant 4 + Mastery Lv.1-10 + DPS Tracker
 {
   if (Object.keys(ENEMY_TYPES).length < 13) fail(`expected >= 13 ENEMY_TYPES, got ${Object.keys(ENEMY_TYPES).length}`);
-  if (MERCHANT_ITEMS.length !== 7) fail(`expected 7 MERCHANT_ITEMS, got ${MERCHANT_ITEMS.length}`);
+  if (MERCHANT_ITEMS.length < 7) fail(`expected >= 7 MERCHANT_ITEMS, got ${MERCHANT_ITEMS.length}`);
   if (ACHIEVEMENTS.length < 16) fail(`expected >= 16 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   if (MASTERY_TITLES.length !== 10) fail(`expected 10 MASTERY_TITLES, got ${MASTERY_TITLES.length}`);
   if (getMasteryLevel(0).level !== 1 || getMasteryLevel(26000).level !== 10) fail('getMasteryLevel bounds mismatch');
@@ -1076,8 +1076,8 @@ for (const heroId of Object.keys(HEROES)) {
   SM.credits = 500;
   SM.merchantTimer = 0.01;
   gM.update(DT, {});
-  if (!SM.merchant || !Array.isArray(SM.merchant.items) || SM.merchant.items.length !== 4) {
-    fail('merchant failed to spawn with 4 items');
+  if (!SM.merchant || !Array.isArray(SM.merchant.items) || SM.merchant.items.length < 4) {
+    fail('merchant failed to spawn with >= 4 items');
   } else {
     SM.merchant.items[0] = { id: 'merc_heal', name: 'A', icon: '💉', cost: 45, desc: 'a', bought: false };
     SM.merchant.items[1] = { id: 'merc_reroll_pack', name: 'B', icon: '🎲', cost: 55, desc: 'b', bought: false };
@@ -1131,7 +1131,7 @@ for (const heroId of Object.keys(HEROES)) {
   const gM2 = createGame({ heroId: 'claude', difficulty: 'normal', gameMode: 'classic', seed: 1602 });
   applySnapshot(gM2.state, snap16);
   if (gM2.state.credits !== SM.credits) fail(`snapshot credits mismatch: ${gM2.state.credits} vs ${SM.credits}`);
-  if (!gM2.state.merchant || gM2.state.merchant.items.length !== 4) fail('snapshot merchant missing');
+  if (!gM2.state.merchant || gM2.state.merchant.items.length < 4) fail('snapshot merchant missing');
 
   const err16 = checkInvariants(SE, 'v16_merchant_enemies_mastery_dps');
   if (err16) fail(err16);
@@ -1685,6 +1685,87 @@ for (const heroId of Object.keys(HEROES)) {
   const err21 = checkInvariants(gDT.state, 'v21_workshop_branches_mastery');
   if (err21) fail(err21);
   console.log(`v21 ok: branches=${META_BRANCHES.length} shop=${META_SHOP.length} credits=${gOT.state.credits} tok=${calcTokens(gBase.state)}->${calcTokens(gOT.state)} drone=${PDT.droneCount} turret=${PDT.turretLevel}`);
+}
+
+// 29. V23: Black Market Exclusive Skills (5 new -> 12 total), Expanded 128px Zone & 4.5s Shopping Sanctuary
+{
+  const exItems = MERCHANT_ITEMS.filter(it => it.exclusive);
+  if (MERCHANT_ITEMS.length !== 12 || exItems.length !== 5) {
+    fail(`expected 12 MERCHANT_ITEMS (5 exclusive), got ${MERCHANT_ITEMS.length} (${exItems.length} exclusive)`);
+  }
+
+  const gMk = createGame({ heroId: 'gemini', difficulty: 'standard', seed: 2301 });
+  const SMk = gMk.state;
+  const PMk = SMk.player;
+  SMk.credits = 900;
+  SMk.merchantTimer = 0.01;
+  gMk.update(DT, {});
+  if (!SMk.merchant || SMk.merchant.r !== 128 || SMk.merchant.items.length !== 5) {
+    fail(`merchant spawn mismatch: r=${SMk.merchant && SMk.merchant.r}, items=${SMk.merchant && SMk.merchant.items.length}`);
+  }
+  const stockEx = SMk.merchant.items.filter(it => it.exclusive).length;
+  if (stockEx < 2) fail(`expected >= 2 exclusive items in merchant stock, got ${stockEx}`);
+
+  // Step within 148px -> near=true, within 140px -> safeTimer triggers & clears ebullets inside dome
+  PMk.x = SMk.merchant.x + 145; PMk.y = SMk.merchant.y;
+  gMk.update(DT, {});
+  if (!SMk.merchant.near) fail('merchant.near expected true within 148px');
+  if (SMk.merchant.safeUsed) fail('sanctuary should not trigger before entering r+12 (140px)');
+
+  SMk.ebullets.push({ x: SMk.merchant.x + 30, y: SMk.merchant.y, vx: 0, vy: 0, r: 6, life: 5, dmg: 20 });
+  PMk.x = SMk.merchant.x + 80; PMk.y = SMk.merchant.y;
+  gMk.update(DT, {});
+  if (!SMk.merchant.safeUsed || SMk.merchant.safeTimer <= 4.0) {
+    fail(`sanctuary failed to trigger: safeUsed=${SMk.merchant.safeUsed}, safeTimer=${SMk.merchant.safeTimer}`);
+  }
+  if (SMk.ebullets.some(b => b.life > 0)) fail('sanctuary did not clear enemy bullets inside dome');
+  if (PMk.iframes <= 0) fail('sanctuary did not protect player inside dome');
+
+  // Test rerollMerchant & grantShopGrace
+  const crBefore = SMk.credits;
+  if (!gMk.rerollMerchant() || SMk.credits !== crBefore - 20) fail('rerollMerchant failed or wrong credit cost');
+  PMk.iframes = 0;
+  gMk.grantShopGrace(0);
+  if (PMk.iframes < 1.35) fail(`grantShopGrace expected >= 1.4s iframes, got ${PMk.iframes}`);
+
+  // Test all 5 exclusive items
+  for (let i = 0; i < 5; i++) SMk.merchant.items[i] = Object.assign({}, exItems[i], { bought: false });
+  PMk.upgradeLevels.dmg = 3; PMk.upgradeLevels.pierce = 3; // satisfies evo_rail prereq for merc_evo_catalyst
+  SMk.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 92301, type: 'tank', elite: false,
+    x: PMk.x + 120, y: PMk.y, r: 22, hp: 5000, maxHp: 5000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false,
+  });
+  SMk.ebullets.push({ x: PMk.x + 300, y: PMk.y, vx: 0, vy: 0, r: 5, life: 5, dmg: 10 });
+  gMk.spawnCage(PMk.x, PMk.y, 120, 4.0, 300, '#fff');
+  for (let i = 0; i < 5; i++) {
+    if (!gMk.buyMerchant(i, 0)) fail(`failed buying exclusive item ${exItems[i].id}`);
+  }
+  if (PMk.orbitalSatLevel !== 1 || PMk.chronoFieldLevel !== 1 || PMk.obsidianMatrixLevel !== 1) {
+    fail(`exclusive skill levels not applied: orb=${PMk.orbitalSatLevel}, chr=${PMk.chronoFieldLevel}, obs=${PMk.obsidianMatrixLevel}`);
+  }
+  if (PMk.firewallCharges < 2 || SMk.cages.length !== 0 || SMk.ebullets.some(b => b.life > 0)) {
+    fail('aegis_overlord / emp_nuke failed to apply firewall/cage clear/ebullet clear');
+  }
+  if (!PMk.evoRail) fail('merc_evo_catalyst failed to catalyze eligible evo_rail evolution');
+
+  // Verify orbitalSat strike & obsidian retaliation fire cleanly
+  PMk.orbitalSatCd = 0.01;
+  gMk.update(DT, {});
+  if (!SMk.strikes.length) fail('orbitalSatLevel did not fire orbital ion strike');
+
+  // Verify snapshot preserves expanded radius & safeTimer
+  const snap23 = serializeSnapshot(SMk);
+  const gMkB = createGame({ heroId: 'gemini', seed: 2302 });
+  applySnapshot(gMkB.state, snap23);
+  if (!gMkB.state.merchant || gMkB.state.merchant.r !== 128 || !gMkB.state.merchant.safeUsed) {
+    fail('v23 snapshot lost merchant r=128 or safeUsed');
+  }
+
+  const err23 = checkInvariants(SMk, 'v23_merchant_exclusives_safezone');
+  if (err23) fail(err23);
+  console.log(`v23 ok: mercItems=${MERCHANT_ITEMS.length} ex=${exItems.length} r=${SMk.merchant.r} safe=${SMk.merchant.safeTimer.toFixed(1)}s evoRail=${PMk.evoRail} fw=${PMk.firewallCharges}`);
 }
 
 if (failures.length) {

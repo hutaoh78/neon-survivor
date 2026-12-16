@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -404,8 +404,9 @@
   <div class="merchant-panel">
     <div class="merchant-head">
       <h2>🛒 赛博黑市补给无人机 · FIELD SHOP</h2>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-        <span id="mercCreditsPill" class="token-pill">🪙 0 Credits · 36s</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="mercCreditsPill" class="token-pill">🪙 0 Credits · 45s</span>
+        <button type="button" id="rerollMercBtn" class="cyber-btn ghost">🔄 换一批货 · 🪙20</button>
         <button type="button" id="closeMerchantBtn" class="cyber-btn ghost">返回战局 [B]</button>
       </div>
     </div>
@@ -511,7 +512,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=22"></script>
+<script src="engine.js?v=23"></script>
 <script>
 (() => {
 'use strict';
@@ -1229,6 +1230,11 @@ window.addEventListener('touchstart', e => {
       consumedTouches.add(t.identifier);
       return;
     }
+    if ($('merchantPrompt') && $('merchantPrompt').classList.contains('show') && hitTestEl($('merchantPrompt'), x, y, 6)) {
+      consumedTouches.add(t.identifier);
+      fireBtnOnce('merchant', $('merchantPrompt'), () => toggleMerchantModal(true), true);
+      intercepted = true; continue;
+    }
     if ($('bountyHud') && $('bountyHud').classList.contains('show') && hitTestEl($('bountyHud'), x, y, 4)) {
       consumedTouches.add(t.identifier);
       fireBtnOnce('bounty', $('bountyHud'), toggleBountyCompact, true);
@@ -1733,13 +1739,17 @@ bindTap($('closeBuildBtn'), () => toggleBuildModal(false));
 function renderMerchantModal() {
   const S = game.state;
   const mer = S.merchant;
-  $('mercCreditsPill').textContent = `🪙 ${S.credits || 0} Credits${mer ? ` · 剩余 ${Math.max(0, Math.ceil(mer.ttl))}s` : ''}`;
+  const safeTxt = mer && mer.safeTimer > 0 ? ` · 🛡 保护 ${mer.safeTimer.toFixed(1)}s` : '';
+  $('mercCreditsPill').textContent = `🪙 ${S.credits || 0} Credits${mer ? ` · 剩余 ${Math.max(0, Math.ceil(mer.ttl))}s` : ''}${safeTxt}`;
+  const rb = $('rerollMercBtn');
+  if (rb) rb.disabled = !mer || (S.credits || 0) < 20;
   if (!mer || !mer.items) { $('mercGrid').innerHTML = '<div style="grid-column:1/-1;padding:24px;opacity:.72;">当前附近暂无赛博黑市无人机。</div>'; return; }
   $('mercGrid').innerHTML = mer.items.map((it, idx) => {
     const canBuy = !it.bought && (S.credits || 0) >= it.cost;
+    const exTag = it.exclusive ? '<span class="merc-ex-tag">★ 专属</span>' : '';
     return `
-      <div class="merc-card ${it.bought ? 'bought' : ''}">
-        <div class="merc-top"><span>${it.icon} ${it.name}</span><span style="color:#ffd166;font-family:Consolas,monospace;">🪙 ${it.cost}</span></div>
+      <div class="merc-card ${it.exclusive ? 'exclusive' : ''} ${it.bought ? 'bought' : ''}">
+        <div class="merc-top"><span>${it.icon} ${it.name} ${exTag}</span><span style="color:#ffd166;font-family:Consolas,monospace;">🪙 ${it.cost}</span></div>
         <div class="merc-desc">${it.desc}</div>
         <button type="button" class="cyber-btn ${canBuy ? 'primary' : 'ghost'} merc-buy" data-mi="${idx}" ${canBuy ? '' : 'disabled'}>
           ${it.bought ? '✓ 已购入' : (canBuy ? `购买 · 🪙 ${it.cost}` : `Credits 不足 (${S.credits || 0}/${it.cost})`)}
@@ -1765,11 +1775,21 @@ function toggleMerchantModal(force) {
     renderMerchantModal();
     show('merchantModal');
   } else {
-    if (mode === 'merchant') mode = 'play';
+    if (mode === 'merchant') {
+      mode = 'play';
+      if (game && game.grantShopGrace) game.grantShopGrace(localPlayerIdx());
+    }
     show(game.state.phase === 'levelup' ? 'levelup' : null);
   }
 }
 bindTap($('merchantPrompt'), () => toggleMerchantModal(true));
+bindTap($('rerollMercBtn'), () => {
+  if (game && game.rerollMerchant && game.rerollMerchant()) {
+    handleEvents();
+    renderMerchantModal();
+    AudioSys.sfx('reroll');
+  }
+});
 bindTap($('closeMerchantBtn'), () => toggleMerchantModal(false));
 
 function getSynergyTag(upId, lvls) {
@@ -3548,6 +3568,7 @@ function handleEvents() {
     }
     if (ev.type === 'boss') { banner(ev.variant === 4 ? '🌌 量子熵灭主脑 · OMEGA-NULL 降临 🌌' : (ev.variant === 3 ? '💀 绝望仲裁者 · 零号天灾 降临 💀' : (ev.variant === 2 ? '⚠ 霓虹女皇 · 塞壬 降临 ⚠' : '⚠ 虚空主宰 · 阿撒托斯 降临 ⚠')), ev.variant === 4 ? '#00f5d4' : (ev.variant === 3 ? '#ff0040' : '#ff006e'), ev.variant >= 3); showComm(comms.boss); }
     if (ev.type === 'merchant') { banner(ev.title, '#ffd166'); toast(ev.desc); AudioSys.sfx('bountyStart'); }
+    if (ev.type === 'merchantSafe') { toast('🛡 黑市保护穹顶已展开 4.5s · 放心采购！'); AudioSys.sfx('aegis'); }
     if (ev.type === 'merchantBuy') { toast(`🛒 已装备: ${ev.name}`); }
     if (ev.type === 'bossLock') { banner('🔒 BOSS 触发锁血无敌护盾!', '#ff006e', true); AudioSys.sfx('bossCharge'); }
     if (ev.type === 'jackpot') {
@@ -4494,20 +4515,27 @@ function render(S, dt) {
     }
   }
 
-  if (S.merchant && vis(S.merchant.x, S.merchant.y, S.merchant.r + 30)) {
+  if (S.merchant && vis(S.merchant.x, S.merchant.y, S.merchant.r + 36)) {
     const m = S.merchant;
+    const mr = m.r || 128;
+    const safeOn = (m.safeTimer || 0) > 0;
     ctx.save(); ctx.translate(m.x, m.y);
-    ctx.fillStyle = m.near ? 'rgba(255, 209, 102, 0.16)' : 'rgba(255, 209, 102, 0.08)';
-    ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = m.near ? '#fde047' : 'rgba(255, 209, 102, 0.72)'; ctx.lineWidth = 2.4; ctx.setLineDash([10, 6]);
-    ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    const rPct = Math.max(0, Math.min(1, m.ttl / (m.maxTtl || 36)));
+    ctx.fillStyle = safeOn ? 'rgba(56, 189, 248, 0.14)' : (m.near ? 'rgba(255, 209, 102, 0.14)' : 'rgba(255, 209, 102, 0.07)');
+    ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = safeOn ? '#38bdf8' : (m.near ? '#fde047' : 'rgba(255, 209, 102, 0.72)'); ctx.lineWidth = safeOn ? 3.2 : 2.4; ctx.setLineDash([12, 7]);
+    ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    const rPct = Math.max(0, Math.min(1, m.ttl / (m.maxTtl || 45)));
     ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, m.r - 6, -Math.PI / 2, -Math.PI / 2 + rPct * Math.PI * 2); ctx.stroke();
-    ctx.font = 'bold 12px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
-    ctx.fillText(`🛒 黑市无人机 ${Math.ceil(m.ttl)}s`, 0, -4);
-    ctx.font = 'bold 10px Consolas, monospace'; ctx.fillStyle = '#7df9ff';
-    ctx.fillText(m.near ? '[按 B 采购]' : '靠近补给', 0, 14);
+    ctx.beginPath(); ctx.arc(0, 0, mr - 7, -Math.PI / 2, -Math.PI / 2 + rPct * Math.PI * 2); ctx.stroke();
+    if (safeOn) {
+      const sPct = Math.max(0, Math.min(1, m.safeTimer / (m.safeMax || 4.5)));
+      ctx.strokeStyle = '#5dff9a'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, mr - 14, -Math.PI / 2, -Math.PI / 2 + sPct * Math.PI * 2); ctx.stroke();
+    }
+    ctx.font = 'bold 13px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+    ctx.fillText(`🛒 黑市补给域 ${Math.ceil(m.ttl)}s`, 0, -6);
+    ctx.font = 'bold 11px Consolas, monospace'; ctx.fillStyle = safeOn ? '#5dff9a' : '#7df9ff';
+    ctx.fillText(safeOn ? `🛡 保护 ${m.safeTimer.toFixed(1)}s · [按 B 采购]` : (m.near ? '[按 B 采购]' : '进圈享 4.5s 保护'), 0, 14);
     ctx.restore();
   }
 
