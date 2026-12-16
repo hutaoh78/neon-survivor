@@ -1844,37 +1844,52 @@ for (const heroId of Object.keys(HEROES)) {
   applySnapshot(gFgStart.state, snapStart);
   if (!gFgStart.state.enemies.some(e => e.enemyLevel === FALLEN_START_LEVEL)) fail(`v24 snapshot failed to preserve enemyLevel=${FALLEN_START_LEVEL}`);
 
-  // Exact single degrade step: level -1, random 1 skill -1, all live enemies -1 level + weaker stats
+  // Self-selected single degrade step: opens 3-card degrade choices, free reroll works, chosen skill -1, all enemies -1 level + weaker stats
   const liveBefore = SFg.enemies.find(e => e.id === 92401);
   const oldMobHp = liveBefore.maxHp;
-  const oldMobDmg = liveBefore.dmg;
   SFg.xp += SFg.xpNext;
   gFg.update(DT, {});
-  const afterStepPts = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
-  const degEv = SFg.events.find(ev => ev.type === 'fallenDegrade');
-  if (SFg.level !== FALLEN_START_LEVEL - 1 || afterStepPts !== MAX_SKILL_POINTS - 1) {
-    fail(`single degrade expected lv=${FALLEN_START_LEVEL - 1} pts=${MAX_SKILL_POINTS - 1}, got lv=${SFg.level} pts=${afterStepPts}`);
+  if (SFg.phase !== 'levelup' || !Array.isArray(SFg.choices) || SFg.choices.length !== 3 || !SFg.choices.every(c => c.degrade)) {
+    fail(`fallen_genius should open 3 degrade choices on XP fill, got phase=${SFg.phase} choices=${SFg.choices && SFg.choices.length}`);
   }
-  if (!degEv || !degEv.skillName || degEv.oldLv !== degEv.newLv + 1) {
-    fail(`fallenDegrade event missing skill diff: ${JSON.stringify(degEv)}`);
+  if (!gFg.reroll() || !SFg.choices || SFg.choices.length !== 3) fail('fallen_genius free reroll failed');
+  const chosenCard = SFg.choices[1];
+  const chosenBefore = PFg.upgradeLevels[chosenCard.id] || 0;
+  if (!gFg.choose(1)) fail('fallen_genius choose(1) failed');
+  const afterStepPts = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+  const chosenAfter = PFg.upgradeLevels[chosenCard.id] || 0;
+  const degEv = SFg.events.find(ev => ev.type === 'fallenDegrade');
+  if (SFg.phase !== 'play' || SFg.level !== FALLEN_START_LEVEL - 1 || afterStepPts !== MAX_SKILL_POINTS - 1) {
+    fail(`single degrade expected play lv=${FALLEN_START_LEVEL - 1} pts=${MAX_SKILL_POINTS - 1}, got phase=${SFg.phase} lv=${SFg.level} pts=${afterStepPts}`);
+  }
+  if (chosenAfter !== chosenBefore - 1) {
+    fail(`chosen degrade skill ${chosenCard.id} expected ${chosenBefore - 1}, got ${chosenAfter}`);
+  }
+  if (!degEv || degEv.skillId !== chosenCard.id || degEv.oldLv !== chosenBefore || degEv.newLv !== chosenAfter) {
+    fail(`fallenDegrade event mismatch: ${JSON.stringify(degEv)} vs ${chosenCard.id}`);
   }
   if (liveBefore.enemyLevel !== SFg.level || liveBefore.maxHp >= oldMobHp) {
     fail(`live enemy did not degrade cleanly: lv=${liveBefore.enemyLevel} (exp ${SFg.level}) hp=${liveBefore.maxHp} vs ${oldMobHp}`);
   }
 
-  // Forbid skill learning in fallen_genius (chest / choose / merchant)
+  // Forbid skill learning in fallen_genius (chest never gives learning choices / merchant blocked)
   SFg.gems.push({ x: PFg.x, y: PFg.y, v: 1, kind: 'chest', t: SFg.time, ttl: 20, dead: false });
   gFg.update(DT, {});
+  while (SFg.phase === 'levelup') gFg.choose(0);
   const ptsAfterChest = Object.values(PFg.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
-  if (SFg.phase === 'levelup' || ptsAfterChest > afterStepPts) {
-    fail(`fallen_genius allowed learning via chest: phase=${SFg.phase} pts=${ptsAfterChest}>${afterStepPts}`);
+  if (ptsAfterChest > afterStepPts) {
+    fail(`fallen_genius allowed learning via chest: pts=${ptsAfterChest}>${afterStepPts}`);
   }
-  if (gFg.choose(0) !== false || gFg.buyMerchant(0, 0) !== false) fail('fallen_genius must block choose() & buyMerchant()');
+  if (gFg.buyMerchant(0, 0) !== false || SFg.merchant !== null) fail('fallen_genius must block merchant');
 
-  // Degrade all the way down to Lv.1 (0 skills left) -> triggers victory + ach_fallen_genius + calcTokens bonus
-  while (SFg.level > 1 && SFg.phase === 'play') {
-    SFg.xp += SFg.xpNext;
-    gFg.update(DT, {});
+  // Self-pick degrade all the way down to Lv.1 (0 skills left) -> triggers victory + ach_fallen_genius + calcTokens bonus
+  while (SFg.level > 1 && SFg.phase !== 'victory' && SFg.phase !== 'dead') {
+    if (SFg.phase === 'levelup') {
+      if (!gFg.choose(0)) break;
+    } else {
+      SFg.xp += SFg.xpNext;
+      gFg.update(DT, {});
+    }
   }
   const remKeys = Object.keys(PFg.upgradeLevels || {}).length;
   if (SFg.level !== 1 || remKeys !== 0 || SFg.phase !== 'victory' || !SFg.victory) {

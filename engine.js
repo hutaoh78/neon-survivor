@@ -571,7 +571,7 @@
   ];
   const MAX_SKILL_POINTS = UPGRADES.reduce((acc, u) => acc + u.max, 0) + EVOLUTIONS.length;
   const FALLEN_START_LEVEL = 1 + MAX_SKILL_POINTS;
-  GAME_MODES.fallen_genius.desc = `豆包娘独占·开局全技能满级(Lv.${FALLEN_START_LEVEL})·禁学技能，每次升级反降1级+随机1技能降1级+全场怪同降1级，降至Lv.1零技能通关 · 2.6x`;
+  GAME_MODES.fallen_genius.desc = `豆包娘独占·开局全技能满级(Lv.${FALLEN_START_LEVEL})·禁学技能，每次升级反降1级+自选1技能降1级+全场怪同降1级，降至Lv.1零技能通关 · 2.6x`;
   {
     const fgAch = ACHIEVEMENTS.find(a => a.id === 'ach_fallen_genius');
     if (fgAch) fgAch.desc = `使用豆包娘在「🌠 陨落的天才」从满技能 Lv.${FALLEN_START_LEVEL} 降至 Lv.1 零技能通关`;
@@ -1900,11 +1900,9 @@
       pl.hp = pl.maxHp;
       pl.shield = Math.max(pl.shield, pl.maxShield);
     }
-    function degradeOneRandomSkill(pl) {
-      const ids = Object.keys(pl.upgradeLevels || {}).filter(id => (pl.upgradeLevels[id] || 0) > 0);
-      if (!ids.length) return null;
-      const pid = ids[(rand() * ids.length) | 0];
-      const oldLv = pl.upgradeLevels[pid] | 0;
+    function degradeSkillById(pl, pid) {
+      const oldLv = (pl.upgradeLevels && pl.upgradeLevels[pid]) | 0;
+      if (oldLv <= 0) return null;
       const newLv = Math.max(0, oldLv - 1);
       if (newLv <= 0) delete pl.upgradeLevels[pid];
       else pl.upgradeLevels[pid] = newLv;
@@ -1920,6 +1918,47 @@
         isEvo: pid.startsWith('evo_'),
         remainingPts: remPts,
       };
+    }
+    function degradeOneRandomSkill(pl) {
+      const ids = Object.keys(pl.upgradeLevels || {}).filter(id => (pl.upgradeLevels[id] || 0) > 0);
+      if (!ids.length) return null;
+      const pid = ids[(rand() * ids.length) | 0];
+      return degradeSkillById(pl, pid);
+    }
+    function rollDegradeChoicesFor(pl, prevIds) {
+      pl = pl || P;
+      const ids = Object.keys(pl.upgradeLevels || {}).filter(id => (pl.upgradeLevels[id] || 0) > 0);
+      if (!ids.length) return [];
+      let pool = ids.slice();
+      if (Array.isArray(prevIds) && prevIds.length && ids.length > 3) {
+        const fresh = ids.filter(id => !prevIds.includes(id));
+        if (fresh.length >= 3) pool = fresh;
+        else {
+          const rest = ids.filter(id => prevIds.includes(id));
+          for (let i = rest.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
+          pool = [...fresh, ...rest.slice(0, 3 - fresh.length)];
+        }
+      }
+      for (let i = pool.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      return pool.slice(0, 3).map(pid => {
+        const curLv = (pl.upgradeLevels[pid] | 0) || 1;
+        const isEvo = pid.startsWith('evo_');
+        const metaObj = UPGRADES.find(u => u.id === pid) || EVOLUTIONS.find(e => e.id === pid);
+        return {
+          id: pid,
+          icon: metaObj ? metaObj.icon : '⬇',
+          name: metaObj ? metaObj.name : pid,
+          rarity: 'degrade',
+          degrade: true,
+          oldLv: curLv,
+          newLv: Math.max(0, curLv - 1),
+          level: Math.max(0, curLv - 1),
+          desc: isEvo
+            ? '削减觉醒武装：移除此项觉醒效果（总技能点 -1）'
+            : `自选降级：Lv.${curLv} → ${curLv - 1 > 0 ? 'Lv.' + (curLv - 1) : '归零移除'}（总技能点 -1）`,
+          hint: metaObj ? `原效果：${metaObj.desc}` : '',
+        };
+      });
     }
     function degradeAllEnemies(prevLv, nextLv) {
       for (let q = 0; q < 2; q++) {
@@ -2128,7 +2167,7 @@
     function queueCoopUpgrade(chestBonus) {
       for (const pl of S.players) {
         if (!pl.downed) pl.iframes = Math.max(pl.iframes, 2.0);
-        if (!pl.pendingChoices) pl.pendingChoices = rollChoicesFor(pl, chestBonus);
+        if (!pl.pendingChoices) pl.pendingChoices = GM.fallenGenius ? rollDegradeChoicesFor(pl) : rollChoicesFor(pl, chestBonus);
         else pl.pendingLevels++;
       }
       S.choices = P.pendingChoices;
@@ -2137,36 +2176,24 @@
       if (GM.fallenGenius) {
         while (S.phase === 'play' && S.xp >= S.xpNext && S.level > 1) {
           S.xp -= S.xpNext;
-          const prevLv = S.level;
-          let lostInfo = null;
-          for (const pl of S.players) {
-            if (pl.downed) continue;
-            const info = degradeOneRandomSkill(pl);
-            if (pl === P) lostInfo = info;
-          }
           const remPts = Object.values(P.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
-          S.level = Math.max(1, 1 + remPts);
-          S.xpNext = fallenDegradeXp(S.level);
-          degradeAllEnemies(prevLv, S.level);
-          if (lostInfo) {
-            floatText(P.x, P.y - 34, `⬇ LV.${S.level} · ${lostInfo.icon}${lostInfo.name} ${lostInfo.oldLv}→${lostInfo.newLv || '归零'}`, '#f0abfc', true);
-          }
-          emit('fallenDegrade', {
-            level: S.level,
-            skillId: lostInfo ? lostInfo.id : '',
-            skillName: lostInfo ? lostInfo.name : '',
-            skillIcon: lostInfo ? lostInfo.icon : '',
-            oldLv: lostInfo ? lostInfo.oldLv : 0,
-            newLv: lostInfo ? lostInfo.newLv : 0,
-            remainingPts: remPts,
-          });
-          if (S.level <= 1 || remPts <= 0) {
+          if (remPts <= 0) {
             S.level = 1;
             for (const pl of S.players) wipePlayerSkills(pl);
             S.enemies.length = 0; spawnQueue.length = 0; S.ebullets.length = 0; S.hazards.length = 0; S.cages.length = 0;
             S.phase = 'victory'; S.victory = true; S.score += 15000;
             checkAchievements();
             emit('victory', { mode: 'fallen_genius', time: S.time, kills: S.kills });
+            break;
+          }
+          if (S.coop) {
+            queueCoopUpgrade(false);
+            emit('levelup', { level: S.level, coop: true, degrade: true });
+            break;
+          } else {
+            S.phase = 'levelup';
+            S.choices = rollDegradeChoicesFor(P);
+            emit('levelup', { level: S.level, degrade: true });
             break;
           }
         }
@@ -4494,12 +4521,57 @@
     }
 
     function chooseFor(playerIdx, i) {
-      if (GM.fallenGenius) return false;
       const pl = S.players[playerIdx || 0];
       if (!pl) return false;
       const list = S.coop ? pl.pendingChoices : (S.phase === 'levelup' ? S.choices : null);
       if (!list || !list[i]) return false;
       const c = list[i];
+      if (GM.fallenGenius) {
+        if (!c.degrade) return false;
+        const info = degradeSkillById(pl, c.id);
+        if (!info) return false;
+        const prevLv = S.level;
+        const remPts = Object.values(P.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+        S.level = Math.max(1, 1 + remPts);
+        S.xpNext = fallenDegradeXp(S.level);
+        degradeAllEnemies(prevLv, S.level);
+        floatText(pl.x, pl.y - 34, `⬇ LV.${S.level} · ${info.icon}${info.name} ${info.oldLv}→${info.newLv || '归零'}`, '#f0abfc', true);
+        emit('fallenDegrade', {
+          level: S.level,
+          skillId: info.id,
+          skillName: info.name,
+          skillIcon: info.icon,
+          oldLv: info.oldLv,
+          newLv: info.newLv,
+          remainingPts: remPts,
+          playerId: pl.id,
+        });
+        if (S.level <= 1 || remPts <= 0) {
+          S.level = 1;
+          for (const pp of S.players) { wipePlayerSkills(pp); pp.pendingChoices = null; pp.pendingLevels = 0; }
+          S.choices = null;
+          S.enemies.length = 0; spawnQueue.length = 0; S.ebullets.length = 0; S.hazards.length = 0; S.cages.length = 0;
+          S.phase = 'victory'; S.victory = true; S.score += 15000;
+          checkAchievements();
+          emit('victory', { mode: 'fallen_genius', time: S.time, kills: S.kills });
+          return true;
+        }
+        if (S.coop) {
+          if (pl.pendingLevels > 0) {
+            pl.pendingLevels--;
+            pl.pendingChoices = rollDegradeChoicesFor(pl);
+          } else {
+            pl.pendingChoices = null;
+          }
+          if (pl === P) S.choices = pl.pendingChoices;
+          checkAchievements();
+          return true;
+        }
+        S.choices = null; S.phase = 'play';
+        checkAchievements();
+        checkLevel();
+        return true;
+      }
       const jp = JACKPOT_UPGRADES.find(x => x.id === c.id);
       if (jp) {
         applyJackpot(pl, jp);
@@ -4535,9 +4607,25 @@
     }
 
     function rerollFor(playerIdx) {
-      if (GM.fallenGenius) return false;
       const pl = S.players[playerIdx || 0];
       if (!pl) return false;
+      if (GM.fallenGenius) {
+        const distinctCnt = Object.keys(pl.upgradeLevels || {}).filter(k => (pl.upgradeLevels[k] || 0) > 0).length;
+        if (distinctCnt <= 3) return false;
+        if (S.coop) {
+          if (!pl.pendingChoices) return false;
+          const prevIds = pl.pendingChoices.map(x => x.id);
+          pl.pendingChoices = rollDegradeChoicesFor(pl, prevIds);
+          if (pl === P) S.choices = pl.pendingChoices;
+          emit('reroll', { playerId: pl.id, degrade: true });
+          return true;
+        }
+        if (S.phase !== 'levelup' || !S.choices) return false;
+        const prevIds = S.choices.map(x => x.id);
+        S.choices = rollDegradeChoicesFor(P, prevIds);
+        emit('reroll', { degrade: true });
+        return true;
+      }
       if (S.coop) {
         if (!pl.pendingChoices || pl.rerolls <= 0) return false;
         pl.rerolls--;
@@ -5093,6 +5181,7 @@
     const pl = S.players[playerIdx];
     const cs = S.coop ? (pl && pl.pendingChoices) : S.choices;
     if (!cs || !cs.length) return false;
+    if (cs[0].degrade) return S.coop ? game.chooseFor(playerIdx, 0) : game.choose(0);
     let bi = 0, bs = 1e9;
     cs.forEach((c, i) => { const s = prio.indexOf(c.id); if (s >= 0 && s < bs) { bs = s; bi = i; } });
     return S.coop ? game.chooseFor(playerIdx, bi) : game.choose(bi);

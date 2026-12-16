@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -160,7 +160,7 @@
   <div class="lv-head">
     <img id="lvAvatar" src="assets/avatar_gemini.webp" alt="">
     <div>
-      <h2>武装超频 · LEVEL UP</h2>
+      <h2 id="lvTitle">武装超频 · LEVEL UP</h2>
       <p id="lvSub">选择一项战术模组强化你的 AI 娘</p>
     </div>
   </div>
@@ -513,7 +513,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=26"></script>
+<script src="engine.js?v=27"></script>
 <script>
 (() => {
 'use strict';
@@ -1585,7 +1585,7 @@ let hostSlots = {
 };
 let localSquadHeroes = HERO_ORDER.filter(id => id !== selectedHero).slice(0, 3);
 while (localSquadHeroes.length < 3) localSquadHeroes.push(HERO_ORDER[localSquadHeroes.length % HERO_ORDER.length]);
-let lastSnapAt = 0, lastInpAt = 0, lastCoopChoicesRef = null;
+let lastSnapAt = 0, lastInpAt = 0, lastCoopChoicesRef = null, lastLevelupChoicesRef = null;
 let remoteAllyInps = {};
 let pendingNetEvents = [];
 const SAVE_SLOT_COUNT = 6;
@@ -1624,7 +1624,7 @@ function renderBuildModal() {
     }
     if (S.gameMode === 'fallen_genius') {
       const remPts = Object.values(lvls).reduce((a, b) => a + (b | 0), 0);
-      parts.push(`<b>🌠 陨落的天才</b> — 禁学技能 · 剩余 <b>${remPts}</b> 技能点（每次降级随机 1 技能与全场怪物同降 1 级，归零 Lv.1 通关）`);
+      parts.push(`<b>🌠 陨落的天才</b> — 禁学技能 · 剩余 <b>${remPts}</b> 技能点（每次降级自选 1 技能与全场怪物同降 1 级，归零 Lv.1 通关）`);
     }
     if (pkObj) parts.push(`<b>${pkObj.icon} 特化 · ${pkObj.name}</b> — ${pkObj.desc}`);
     if (relObj && relObj.id !== 'none') parts.push(`<b>${relObj.icon} 遗物 · ${relObj.name}</b> (${relObj.short})`);
@@ -1904,7 +1904,7 @@ function launchGame(opts) {
   $('hudAvatar').src = curHudExpr;
   $('lvAvatar').src = curHudExpr;
   $('hudHeroName').textContent = SLabelName(lp);
-  hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0; lastCoopChoicesRef = null;
+  hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0; lastCoopChoicesRef = null; lastLevelupChoicesRef = null;
   bountyKey = ''; bountyExpandTimer = 0; bountyPinned = false; bountyForceCompact = false;
   resetBanners();
   updateSpeedUI();
@@ -3355,12 +3355,20 @@ function banner(txt, color, glitch) {
 function renderCards() {
   const S = game.state;
   const lvls = (localPlayer() && localPlayer().upgradeLevels) || {};
+  const isDegrade = S.gameMode === 'fallen_genius' || (S.choices && S.choices[0] && S.choices[0].degrade);
+  const distinctCnt = Object.keys(lvls).filter(k => (lvls[k] || 0) > 0).length;
+  lastLevelupChoicesRef = S.choices;
+  if ($('levelup')) $('levelup').classList.toggle('degrade-mode', !!isDegrade);
+  if ($('lvTitle')) $('lvTitle').textContent = isDegrade ? '🌠 能力衰退 · LEVEL DOWN' : '武装超频 · LEVEL UP';
   $('cards').innerHTML = S.choices.map((c, i) => {
     const syn = c.rarity ? null : getSynergyTag(c.id, lvls);
+    const lvLabel = c.degrade
+      ? (c.oldLv > 1 ? `Lv.${c.oldLv} → ${c.newLv}` : (c.id.startsWith('evo_') ? '觉醒 → 移除' : 'Lv.1 → 归零'))
+      : (c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level))));
     return `
       <div class="card ${c.rarity || ''}" data-i="${i}">
         <span class="hk">[${i + 1}]</span>
-        <span class="lv">${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : (c.rarity === 'overclock' ? '超限' : 'Lv.' + c.level)))}</span>
+        <span class="lv">${lvLabel}</span>
         <div class="ic">${c.icon}</div>
         <div class="nm">${c.name}</div>
         <div class="ds">${c.desc}</div>
@@ -3371,8 +3379,13 @@ function renderCards() {
   }).join('');
   $('cards').querySelectorAll('.card').forEach(el => bindTap(el, () => pick(+el.dataset.i)));
   const rb = $('rerollBtn');
-  rb.textContent = `重构模组 · [F] (剩 ${S.rerolls} 次)`;
-  rb.disabled = S.rerolls <= 0;
+  if (isDegrade) {
+    rb.textContent = distinctCnt > 3 ? `↻ 换一批削减目标 · [F] (免费)` : `↻ 仅剩 ${distinctCnt} 项技能 · 不可重随`;
+    rb.disabled = distinctCnt <= 3;
+  } else {
+    rb.textContent = `重构模组 · [F] (剩 ${S.rerolls} 次)`;
+    rb.disabled = S.rerolls <= 0;
+  }
 }
 
 function syncCoopCards() {
@@ -3393,17 +3406,22 @@ function syncCoopCards() {
   el.classList.add('show');
   if (cs === lastCoopChoicesRef) return;
   lastCoopChoicesRef = cs;
+  const isDegrade = S.gameMode === 'fallen_genius' || (cs[0] && cs[0].degrade);
+  const distinctCnt = Object.keys((lp && lp.upgradeLevels) || {}).filter(k => (lp.upgradeLevels[k] || 0) > 0).length;
   el.innerHTML = `
     <div class="cc-head">
-      <span>★ LV.${S.level} 实时超频选牌 (战斗不暂停 · 点选或按 1-4)</span>
-      <button type="button" class="cyber-btn ghost cc-rr" id="ccRerollBtn" ${lp.rerolls <= 0 ? 'disabled' : ''}>↻ 重抽 (${lp.rerolls})</button>
+      <span>${isDegrade ? `🌠 LV.${S.level} 自选削减技能 (不暂停 · 点选或按 1-3)` : `★ LV.${S.level} 实时超频选牌 (战斗不暂停 · 点选或按 1-4)`}</span>
+      <button type="button" class="cyber-btn ghost cc-rr" id="ccRerollBtn" ${(isDegrade ? distinctCnt <= 3 : lp.rerolls <= 0) ? 'disabled' : ''}>${isDegrade ? '↻ 换目标 (免费)' : `↻ 重抽 (${lp.rerolls})`}</button>
     </div>
     <div class="cc-list">
       ${cs.map((c, i) => {
         const syn = c.rarity ? null : getSynergyTag(c.id, lp.upgradeLevels);
+        const lvTxt = c.degrade
+          ? (c.oldLv > 1 ? `Lv.${c.oldLv}→${c.newLv}` : (c.id.startsWith('evo_') ? '移除觉醒' : '归零'))
+          : (c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level)));
         return `
           <div class="cc-card ${c.rarity || ''}" data-ci="${i}">
-            <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${c.id === 'heal' ? '' : (c.rarity === 'jackpot' ? '🎰 豪赌' : (c.rarity === 'evo' ? '觉醒' : 'Lv.' + c.level))}</span></div>
+            <div class="cc-t"><span>[${i + 1}] ${c.icon} ${c.name}</span><span>${lvTxt}</span></div>
             <div class="cc-d">${c.desc}${syn ? `<br><span style="color:${syn.ready ? '#fde047' : '#7dd3fc'};font-weight:700;">${syn.text}</span>` : ''}</div>
           </div>
         `;
@@ -3418,11 +3436,18 @@ function syncCoopCards() {
 function syncOverlay() {
   const S = game.state;
   if (S.coop) { syncCoopCards(); return; }
-  if (S.phase === 'levelup' && !$('levelup').classList.contains('show')) {
-    $('lvSub').textContent = `${HEROES[S.heroId].name} · LV ${S.level} 战术强化`;
+  if (S.phase === 'levelup' && (!$('levelup').classList.contains('show') || S.choices !== lastLevelupChoicesRef)) {
+    const isDegrade = S.gameMode === 'fallen_genius' || (S.choices && S.choices[0] && S.choices[0].degrade);
+    $('lvSub').textContent = isDegrade
+      ? `${HEROES[S.heroId].name} · 选择 1 项技能降低 1 级（LV.${S.level} → LV.${Math.max(1, S.level - 1)}，全场怪同降 1 级）`
+      : `${HEROES[S.heroId].name} · LV ${S.level} 战术强化`;
     renderCards();
-    show('levelup'); levelShownAt = performance.now();
+    if (!$('levelup').classList.contains('show')) {
+      show('levelup');
+      levelShownAt = performance.now();
+    }
   } else if (S.phase === 'play' && $('levelup').classList.contains('show')) {
+    lastLevelupChoicesRef = null;
     show(null);
   }
 }

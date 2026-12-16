@@ -577,6 +577,19 @@ kbd { padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.28); border-radi
 .card.jackpot .hint {
   color: #ffd166; background: rgba(255, 0, 85, 0.24); border: 1px solid rgba(255, 77, 109, 0.55); font-weight: 700;
 }
+.card.degrade {
+  background: linear-gradient(155deg, rgba(64, 16, 78, 0.96), rgba(20, 12, 34, 0.96));
+  border: 2px solid #e879f9; box-shadow: 0 0 26px rgba(232, 121, 249, 0.36);
+}
+.card.degrade .lv {
+  color: #fda4af; opacity: 1; font-weight: 700;
+}
+.card.degrade .hint {
+  color: #cbd5e1; background: rgba(15, 23, 42, 0.65);
+}
+#levelup.degrade-mode h2 {
+  color: #f0abfc; text-shadow: 0 0 18px rgba(232, 121, 249, 0.65);
+}
 .card.rare { border-color: #38bdf8; }
 .card .ic { font-size: 40px; color: #ffd166; text-shadow: 0 0 14px rgba(255, 209, 102, 0.7); }
 .card .nm { font-size: 18px; font-weight: 800; margin: 6px 0; color: #fff; }
