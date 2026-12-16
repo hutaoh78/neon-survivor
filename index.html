@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=22">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -286,10 +286,15 @@
         <button id="closeShopBtn" class="cyber-btn ghost">返回</button>
       </div>
     </div>
+    <div id="shopBranchTabs" class="shop-branch-tabs"></div>
+    <div id="shopMasteryBar" class="shop-mastery-bar"></div>
     <div id="shopGrid" class="shop-grid"></div>
     <div class="shop-foot">
-      <span style="font-size:12px;opacity:.75;">所有局外强化均可免费全额退还重配，随时调整 Build</span>
-      <button id="refundShopBtn" class="cyber-btn ghost">↻ 免费重置并退还 Token</button>
+      <span style="font-size:12px;opacity:.75;">支持 4 大流派路线 · 任意局外点亮随时免费全额洗点重配</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="refundBranchBtn" class="cyber-btn ghost">↺ 退还本方向</button>
+        <button id="refundShopBtn" class="cyber-btn ghost">↻ 免费重置全部</button>
+      </div>
     </div>
   </div>
 </div>
@@ -501,11 +506,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=21"></script>
+<script src="engine.js?v=22"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, CAMPAIGN_RULES, BUILD_SYNERGIES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -1506,6 +1511,10 @@ function renderBuildModal() {
     }
     if (pkObj) parts.push(`<b>${pkObj.icon} 特化 · ${pkObj.name}</b> — ${pkObj.desc}`);
     if (relObj && relObj.id !== 'none') parts.push(`<b>${relObj.icon} 遗物 · ${relObj.name}</b> (${relObj.short})`);
+    if (P.metaMastery) {
+      const actBranches = META_BRANCHES.filter(b => P.metaMastery[b.id]);
+      if (actBranches.length) parts.push(`<b>⚡ 工坊专精 · ${actBranches.map(b => b.masteryName).join(' / ')}</b>`);
+    }
     if (parts.length) {
       pb.style.display = 'flex';
       pb.innerHTML = `<span>${parts.join(' &nbsp;|&nbsp; ')}</span><span style="color:#ffd166;font-family:Consolas,monospace;">风格 ${S.styleRank || 'D'} · 悬赏 ${S.bountiesDone || 0}</span>`;
@@ -2925,12 +2934,45 @@ $('setTouchSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => 
   saveMeta(); syncSettingsUI();
 }));
 
+let curShopBranch = 'offense';
 function renderShop() {
   updateTokenBadges();
   const foot = document.querySelector('#shop .shop-foot');
   if (foot) foot.style.display = 'flex';
+  const mm = getMetaMastery(metaLevels);
+  const br = META_BRANCHES.find(b => b.id === curShopBranch) || META_BRANCHES[0];
+  const tabsEl = $('shopBranchTabs');
+  if (tabsEl) {
+    tabsEl.innerHTML = META_BRANCHES.map(b => {
+      const sum = mm.sums[b.id] || 0;
+      const act = !!mm.active[b.id];
+      return `<button type="button" class="shop-btab ${b.id === br.id ? 'active' : ''} ${act ? 'mastered' : ''}" data-branch="${b.id}" style="--bc:${b.color};">
+        <span class="sb-top"><span>${b.icon} ${b.name}</span><b>${act ? '★ ' : ''}${sum}/20</b></span>
+        <small>${b.tag}</small>
+      </button>`;
+    }).join('');
+    tabsEl.querySelectorAll('.shop-btab').forEach(btn => {
+      bindTap(btn, () => {
+        curShopBranch = btn.dataset.branch || 'offense';
+        renderShop();
+        AudioSys.sfx('pick');
+      });
+    });
+  }
+  const barEl = $('shopMasteryBar');
+  if (barEl) {
+    const sum = mm.sums[br.id] || 0;
+    const act = !!mm.active[br.id];
+    barEl.className = `shop-mastery-bar${act ? ' on' : ''}`;
+    barEl.style.setProperty('--bc', br.color);
+    barEl.innerHTML = `
+      <div><b>${br.masteryName}</b><span>${br.masteryDesc}</span></div>
+      <em class="smb-badge">${act ? '★ 路线专精已激活' : `专精进度 ${sum}/${br.need} 级`}</em>
+    `;
+  }
+  const branchItems = META_SHOP.filter(m => m.branch === br.id);
   $('shopGrid').style.display = 'grid';
-  $('shopGrid').innerHTML = META_SHOP.map(m => {
+  $('shopGrid').innerHTML = branchItems.map(m => {
     const lv = Math.min(m.max, metaLevels[m.id] | 0);
     const maxed = lv >= m.max;
     const cost = maxed ? 0 : m.costs[lv];
@@ -2968,6 +3010,22 @@ function renderShop() {
 
 bindTap($('shopBtn'), () => { renderShop(); show('shop'); });
 bindTap($('closeShopBtn'), () => { renderRoster(); show('title'); });
+bindTap($('refundBranchBtn'), () => {
+  let refunded = 0;
+  for (const m of META_SHOP) {
+    if (m.branch !== curShopBranch) continue;
+    const lv = Math.min(m.max, metaLevels[m.id] | 0);
+    for (let i = 0; i < lv; i++) refunded += m.costs[i];
+    metaLevels[m.id] = 0;
+  }
+  if (refunded <= 0) { toast('当前方向暂无已投入的强化等级'); return; }
+  tokens += refunded;
+  saveMeta();
+  renderShop();
+  const br = META_BRANCHES.find(b => b.id === curShopBranch);
+  toast(`已重置「${br ? br.name : curShopBranch}」方向，退还 ⚡ ${refunded} Token!`);
+  AudioSys.sfx('reroll');
+});
 bindTap($('refundShopBtn'), () => {
   let refunded = 0;
   for (const m of META_SHOP) {

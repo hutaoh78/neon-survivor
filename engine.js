@@ -309,16 +309,44 @@
   ];
 
   const META_COSTS = [40, 80, 140, 220, 320];
-  const META_SHOP = [
-    { id: 'm_dmg',    icon: '⚔', name: '算力超频', desc: '全武器基础伤害 +8% / 级',       max: 5, costs: META_COSTS, apply: (p, lv) => { p.dmg *= 1 + lv * 0.08; } },
-    { id: 'm_hp',     icon: '♥', name: '冗余容器', desc: '初始生命上限 +15 / 级',         max: 5, costs: META_COSTS, apply: (p, lv) => { p.maxHp += lv * 15; p.hp = p.maxHp; } },
-    { id: 'm_speed',  icon: '»', name: '量子微步', desc: '基础移动速度 +5% / 级',         max: 5, costs: META_COSTS, apply: (p, lv) => { p.speed *= 1 + lv * 0.05; } },
-    { id: 'm_magnet', icon: '◎', name: '广域检索', desc: '初始拾取范围 +15% / 级',        max: 5, costs: META_COSTS, apply: (p, lv) => { p.magnet *= 1 + lv * 0.15; } },
-    { id: 'm_xp',     icon: '✦', name: '知识蒸馏', desc: '经验获取效率 +8% / 级',         max: 5, costs: META_COSTS, apply: (p, lv) => { p.xpGainMult *= 1 + lv * 0.08; } },
-    { id: 'm_reroll', icon: '↻', name: 'Prompt调优', desc: '每级重抽 +1，满级开局护盾 +10', max: 5, costs: META_COSTS, apply: (p, lv, s) => { s.rerolls += lv; if (lv >= 5) { p.maxShield += 10; p.shield += 10; } } },
-    { id: 'm_shield', icon: '🛡', name: '棱镜电容', desc: '初始常驻护盾上限 +14 / 级',     max: 5, costs: META_COSTS, apply: (p, lv) => { p.maxShield += lv * 14; p.shield += lv * 14; } },
-    { id: 'm_crit',   icon: '🎯', name: '弱点解析', desc: '基础暴击率 +3%，暴伤 +10% / 级', max: 5, costs: META_COSTS, apply: (p, lv) => { p.critChance += lv * 0.03; p.critMult += lv * 0.10; } },
+  const META_BRANCHES = [
+    { id: 'offense',  icon: '⚔', name: '火力暴走', tag: '极限爆发 · 暴击穿甲', color: '#ff4d6d', need: 10, masteryName: '🔥 火力过载', masteryDesc: '投入 ≥10 级激活：基础暴伤 +25%，连击 ≥30 时主武器伤害额外 +12%' },
+    { id: 'defense',  icon: '🛡', name: '铁壁反伤', tag: '常驻护盾 · 弹反堡垒', color: '#38bdf8', need: 10, masteryName: '🛡 绝对堡垒', masteryDesc: '投入 ≥10 级激活：护盾存在时额外减伤 12%，破盾震爆范围 +35%' },
+    { id: 'tech',     icon: '🤖', name: '智械技能', tag: '机甲随从 · 终极技流', color: '#c084fc', need: 10, masteryName: '🤖 集群过载', masteryDesc: '投入 ≥10 级激活：随从机甲射速 +20%，释放终极技后全机甲进入 4s 超频 (+40% 攻速)' },
+    { id: 'tactical', icon: '💨', name: '机动战术', tag: '连闪游走 · 黑市发育', color: '#2dd4bf', need: 10, masteryName: '💨 暗影奇袭', masteryDesc: '投入 ≥10 级激活：冲刺后 2.5s 暴击率 +15%，单局结算 Token 收益 +15%' },
   ];
+  const META_SHOP = [
+    { id: 'm_dmg',    branch: 'offense',  icon: '⚔',  name: '算力超频', desc: '全武器基础伤害 +8% / 级',                 max: 5, costs: META_COSTS, apply: (p, lv) => { p.dmg *= 1 + lv * 0.08; } },
+    { id: 'm_crit',   branch: 'offense',  icon: '🎯', name: '弱点解析', desc: '基础暴击率 +3%，暴伤 +10% / 级',          max: 5, costs: META_COSTS, apply: (p, lv) => { p.critChance += lv * 0.03; p.critMult += lv * 0.10; } },
+    { id: 'm_fire',   branch: 'offense',  icon: '⚡', name: '射速压制', desc: '全武器射速 +6% / 级，满级并发弹道 +1',      max: 5, costs: META_COSTS, apply: (p, lv) => { p.fireInterval /= 1 + lv * 0.06; if (lv >= 5) p.multishot += 1; } },
+    { id: 'm_pierce', branch: 'offense',  icon: '🔱', name: '破甲穿刺', desc: '对 Boss 与护盾伤害 +9% / 级，Lv.2/4 穿透 +1', max: 5, costs: META_COSTS, apply: (p, lv) => { p.pierce += Math.floor(lv / 2); p.bossDmgMult = (p.bossDmgMult || 1) * (1 + lv * 0.09); } },
+
+    { id: 'm_hp',     branch: 'defense',  icon: '♥',  name: '冗余容器', desc: '初始生命上限 +15 / 级',                   max: 5, costs: META_COSTS, apply: (p, lv) => { p.maxHp += lv * 15; p.hp = p.maxHp; } },
+    { id: 'm_shield', branch: 'defense',  icon: '🛡', name: '棱镜电容', desc: '初始常驻护盾上限 +14 / 级',               max: 5, costs: META_COSTS, apply: (p, lv) => { p.maxShield += lv * 14; p.shield += lv * 14; } },
+    { id: 'm_sregen', branch: 'defense',  icon: '🔋', name: '护盾再生', desc: '常驻护盾恢复 +15% / 级，棱镜盾冷却 -5% / 级', max: 5, costs: META_COSTS, apply: (p, lv) => { p.shieldRegenMult *= 1 + lv * 0.15; p.aegisCdMax *= Math.max(0.65, 1 - lv * 0.05); } },
+    { id: 'm_thorns', branch: 'defense',  icon: '✴',  name: '反震装甲', desc: '全额减伤 +4% / 级，Lv.3 赠反伤尖刺，Lv.5 赠防火墙', max: 5, costs: META_COSTS, apply: (p, lv) => { p.dmgTakenMult *= Math.max(0.72, 1 - lv * 0.04); if (lv >= 3) { p.thornsLevel = Math.max(p.thornsLevel || 0, 1); p.upgradeLevels.thorns = Math.max(p.upgradeLevels.thorns || 0, 1); } if (lv >= 5) { p.firewallLevel = Math.max(p.firewallLevel || 0, 1); p.firewallCharges = Math.max(p.firewallCharges || 0, 1); p.upgradeLevels.protocol_firewall = Math.max(p.upgradeLevels.protocol_firewall || 0, 1); } } },
+
+    { id: 'm_xp',     branch: 'tech',     icon: '✦',  name: '知识蒸馏', desc: '经验获取效率 +8% / 级',                   max: 5, costs: META_COSTS, apply: (p, lv) => { p.xpGainMult *= 1 + lv * 0.08; } },
+    { id: 'm_reroll', branch: 'tech',     icon: '↻',  name: 'Prompt调优', desc: '每级重抽 +1，满级开局护盾 +10',          max: 5, costs: META_COSTS, apply: (p, lv, s) => { s.rerolls += lv; if (lv >= 5) { p.maxShield += 10; p.shield += 10; } } },
+    { id: 'm_mecha',  branch: 'tech',     icon: '🤖', name: '智械工坊', desc: '随从机甲伤害 +10% / 级，Lv.3 赠浮游炮，Lv.5 赠炮台', max: 5, costs: META_COSTS, apply: (p, lv) => { p.mechaDmgMult = (p.mechaDmgMult || 1) * (1 + lv * 0.10); if (lv >= 3) { p.droneCount += 1; p.upgradeLevels.drone = Math.max(p.upgradeLevels.drone || 0, 1); } if (lv >= 5) { p.turretLevel += 1; p.upgradeLevels.turret = Math.max(p.upgradeLevels.turret || 0, 1); } } },
+    { id: 'm_ult',    branch: 'tech',     icon: '★',  name: '超算核心', desc: '终极技威力 +10%、冷却 -6% / 级，满级开局满能量', max: 5, costs: META_COSTS, apply: (p, lv) => { p.ultCdMax *= Math.max(0.66, 1 - lv * 0.06); p.ultDmgMult = (p.ultDmgMult || 1) * (1 + lv * 0.10); if (lv >= 5) p.ultCd = 0; else p.ultCd = Math.min(p.ultCd, p.ultCdMax * 0.65); } },
+
+    { id: 'm_speed',  branch: 'tactical', icon: '»',  name: '量子微步', desc: '基础移动速度 +5% / 级',                   max: 5, costs: META_COSTS, apply: (p, lv) => { p.speed *= 1 + lv * 0.05; } },
+    { id: 'm_magnet', branch: 'tactical', icon: '◎',  name: '广域检索', desc: '初始拾取范围 +15% / 级',                  max: 5, costs: META_COSTS, apply: (p, lv) => { p.magnet *= 1 + lv * 0.15; } },
+    { id: 'm_dash',   branch: 'tactical', icon: '💨', name: '折跃引擎', desc: '冲刺冷却 -6%、无敌 +0.05s / 级，Lv.4 开局 2 连闪', max: 5, costs: META_COSTS, apply: (p, lv) => { p.metaDashCdMult = Math.max(0.65, 1 - lv * 0.06); p.metaDashIfr = (p.metaDashIfr || 0) + lv * 0.05; if (lv >= 4) { p.dashMaxCharges = Math.max(p.dashMaxCharges || 1, 2); p.dashCharges = p.dashMaxCharges; } } },
+    { id: 'm_greed',  branch: 'tactical', icon: '🪙', name: '黑市套利', desc: '开局信用点 +25、击杀产出 +12% / 级，满级视野 +12%', max: 5, costs: META_COSTS, apply: (p, lv) => { p.startCredits = (p.startCredits || 0) + lv * 25; p.creditMult = (p.creditMult || 1) * (1 + lv * 0.12); if (lv >= 5) p.fovMult = Math.min(1.65, (p.fovMult || 1) * 1.12); } },
+  ];
+  function getMetaMastery(meta) {
+    const sums = { offense: 0, defense: 0, tech: 0, tactical: 0 };
+    if (meta && typeof meta === 'object') {
+      for (const m of META_SHOP) {
+        sums[m.branch] = (sums[m.branch] || 0) + Math.min(m.max, Math.max(0, meta[m.id] | 0));
+      }
+    }
+    const active = {};
+    for (const b of META_BRANCHES) active[b.id] = (sums[b.id] || 0) >= b.need;
+    return { sums, active };
+  }
 
   const ACHIEVEMENTS = [
     { id: 'ach_kill_500',   icon: '⚔', name: '初试算力',     desc: '单局击杀 500 名敌人',       reward: 100, check: s => s.kills >= 500 },
@@ -357,7 +385,7 @@
       S.kills * 0.08 + S.time * 0.35 + (S.bossesKilled || 0) * 35
       + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25 + (S.bountiesDone || 0) * bountyUnit
     );
-    return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult * relicMult * dailyMult));
+    return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult * relicMult * dailyMult * (S.metaTokenMult || 1)));
   }
 
   function compact(arr, keep) {
@@ -712,6 +740,8 @@
         shotCount: 0, synBladeCd: 1.5, synShieldTick: 0,
         iframes: 0, dashCd: 0, dashTime: 0, dashBuff: 0, warpCd: 0,
         dashLevel: 0, blinkCounterLevel: 0, evoDashBreaker: false, dashCharges: 1, dashMaxCharges: 1, dashLockCd: 0, dashCritTimer: 0,
+        bossDmgMult: 1, ultDmgMult: 1, mechaDmgMult: 1, metaDashCdMult: 1, metaDashIfr: 0, startCredits: 0, creditMult: 1,
+        metaMastery: { offense: false, defense: false, tech: false, tactical: false }, shadowCritTimer: 0, mechaOverdriveTimer: 0,
         ultCd: hs.ultCdMax * 0.65, ultCdMax: hs.ultCdMax,
         ultLevel: 0, ultAmpLevel: 0, ultEchoLevel: 0, evoUlt: false, ultEchoTimer: 0, ultEchoCount: 0,
         sanctuaryTimer: 0, sanctuaryTick: 0,
@@ -728,6 +758,9 @@
           const lv = Math.min(m.max, Math.max(0, meta[m.id] | 0));
           if (lv > 0) m.apply(p, lv, p);
         }
+        const mm = getMetaMastery(meta).active;
+        p.metaMastery = mm;
+        if (mm.offense) p.critMult += 0.25;
       }
       if (GM.glassCannon) {
         p.maxHp = Math.max(25, Math.round(p.maxHp * 0.5));
@@ -804,7 +837,7 @@
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
       cagesSurvived: 0, skillsStripped: 0, firewallBlocks: 0, clonesSpawned: 0, slashesFired: 0, dashCageBreaks: 0, sandboxBossIdx: 0,
       campaignStage: GM.campaign ? 1 : 0, campaignRule: null, stageKills: 0, stageGoalKills: 0, stageBossSpawned: false, campaignStrikesCd: 0,
-      credits: 0, merchant: null, merchantTimer: 62, merchantBuys: 0,
+      credits: p1.startCredits || 0, metaTokenMult: (p1.metaMastery && p1.metaMastery.tactical) ? 1.15 : 1, merchant: null, merchantTimer: 62, merchantBuys: 0,
       dpsHistory: [], curDps: 0, peakDps: 0, _dpsAcc: 0, _dpsTick: 0,
       bounty: null, bountyTimer: dailyMut === 'bounty_rush' ? 12 : 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
       dmgStats: { main: 0, orbit: 0, chain: 0, nova: 0, aegis: 0, meteor: 0, ult: 0, drone: 0, mecha: 0, poison: 0 },
@@ -1146,6 +1179,9 @@
       }
       const atkP = pl || P;
       if (atkP.heroPerk === 'ds_open' && (src === 'drone' || src === 'mecha')) amt *= 1.35;
+      if (atkP.bossDmgMult > 1 && (e.boss || e.shieldHp > 0)) amt *= atkP.bossDmgMult;
+      if (atkP.ultDmgMult > 1 && src === 'ult') amt *= atkP.ultDmgMult;
+      if (atkP.metaMastery && atkP.metaMastery.offense && src === 'main' && S.combo >= 30) amt *= 1.12;
       if (e.frostTimer > 0 && atkP.frostLevel > 0) amt *= 1 + atkP.frostLevel * 0.14;
       if (atkP.executeLevel > 0 && (e.hp < e.maxHp * 0.5 || e.boss)) amt *= 1 + atkP.executeLevel * 0.24;
       if (atkP.singularityLevel > 0) {
@@ -1253,7 +1289,8 @@
       e.dead = true;
       S.kills++;
       if (GM.campaign && !e.boss && !e.dummy) S.stageKills = (S.stageKills || 0) + 1;
-      S.credits += e.boss ? 45 : (e.golden ? 25 : (e.elite ? 12 : 1));
+      const baseCr = e.boss ? 45 : (e.golden ? 25 : (e.elite ? 12 : 1));
+      S.credits += Math.max(1, Math.round(baseCr * (killer ? (killer.creditMult || 1) : (P.creditMult || 1))));
       S.killCounts[e.type] = (S.killCounts[e.type] || 0) + 1;
       S.combo++; S.comboTimer = 2.8;
       if (S.combo > S.maxCombo) S.maxCombo = S.combo;
@@ -1380,7 +1417,8 @@
       if (typeof pl === 'number') { pierceShieldRatio = d; d = pl; pl = P; }
       if (!pl || pl.downed || pl.godMode || pl.iframes > 0 || S.phase !== 'play') return;
       const bastionMit = (pl.bastionLevel > 0 && pl.shield > 0) ? Math.max(0.55, 1 - pl.bastionLevel * 0.08) : 1;
-      d *= pl.dmgTakenMult * bastionMit * (pl.aegisTimer > 0 ? 0.78 : 1) * (ruleActive('glass_crit') ? 1.7 : 1);
+      const metaDefMit = (pl.shield > 0 && pl.metaMastery && pl.metaMastery.defense) ? 0.88 : 1;
+      d *= pl.dmgTakenMult * bastionMit * metaDefMit * (pl.aegisTimer > 0 ? 0.78 : 1) * (ruleActive('glass_crit') ? 1.7 : 1);
       pl.noHitTime = 0;
       const hadShield = pl.shield > 0;
       let pierceHpDmg = 0;
@@ -1408,8 +1446,9 @@
         if (pl.shield <= 0.01) {
           pl.shield = 0;
           const synAeg = getBuildSynergies(pl).find(s => s.id === 'syn_aegis');
+          const defBreakMult = (pl.metaMastery && pl.metaMastery.defense) ? 1.35 : 1;
           pushNova({
-            x: pl.x, y: pl.y, r: 10, maxR: synAeg && synAeg.tier >= 1 ? Math.round(165 * 1.6) : 165,
+            x: pl.x, y: pl.y, r: 10, maxR: Math.round((synAeg && synAeg.tier >= 1 ? 165 * 1.6 : 165) * defBreakMult),
             dmg: effDmg(pl) * 2.8 + pl.maxShield * 0.65, pctHp: 0.18,
             color: '#38bdf8', ownerIdx: pl.id - 1, hit: new Set(),
           });
@@ -1525,6 +1564,9 @@
     function spawnReflectedBolt(ox, oy, evx, evy, twin, pl) {
       const atkP = pl || P;
       if (atkP.heroPerk === 'ds_open' && (src === 'drone' || src === 'mecha')) amt *= 1.35;
+      if (atkP.bossDmgMult > 1 && (e.boss || e.shieldHp > 0)) amt *= atkP.bossDmgMult;
+      if (atkP.ultDmgMult > 1 && src === 'ult') amt *= atkP.ultDmgMult;
+      if (atkP.metaMastery && atkP.metaMastery.offense && src === 'main' && S.combo >= 30) amt *= 1.12;
       const tgt = nearestEnemy(560, ox, oy);
       let a = tgt ? Math.atan2(tgt.y - oy, tgt.x - ox) : Math.atan2(-(evy || 0), -(evx || 1));
       const count = twin ? 2 : 1;
@@ -1562,6 +1604,7 @@
       const ultPct = uAmp * 0.04 + (pl.evoUlt ? 0.10 : 0);
       pl.ultCd = pl.ultCdMax;
       pl.iframes = Math.max(pl.iframes, 0.35 + uAmp * 0.16 + (pl.evoUlt ? 0.32 : 0));
+      if (pl.metaMastery && pl.metaMastery.tech) pl.mechaOverdriveTimer = Math.max(pl.mechaOverdriveTimer || 0, 4.0);
       S.shake = Math.max(S.shake, 11 + uLv * 1.5);
       emit('ult', { heroId: pl.heroId, playerId: pl.id, ultLevel: uLv, evoUlt: !!pl.evoUlt });
       const baseD = effDmg(pl);
@@ -1965,7 +2008,9 @@
         if (pl.timeAnchorCd > 0) pl.timeAnchorCd = Math.max(0, pl.timeAnchorCd - dt);
         pl.dashLockCd = Math.max(0, (pl.dashLockCd || 0) - dt);
         pl.dashCritTimer = Math.max(0, (pl.dashCritTimer || 0) - dt);
-        const dashBaseCd = (pl.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35) * Math.pow(0.86, pl.dashLevel || 0) * (ruleActive('dash_overdrive') ? 0.55 : 1);
+        pl.shadowCritTimer = Math.max(0, (pl.shadowCritTimer || 0) - dt);
+        pl.mechaOverdriveTimer = Math.max(0, (pl.mechaOverdriveTimer || 0) - dt);
+        const dashBaseCd = (pl.heroPerk === 'gemini_flash' ? 1.35 * 0.75 : 1.35) * Math.pow(0.86, pl.dashLevel || 0) * (pl.metaDashCdMult || 1) * (ruleActive('dash_overdrive') ? 0.55 : 1);
         const effDashMax = (pl.dashMaxCharges || 1) + (ruleActive('dash_overdrive') ? 2 : 0);
         if ((pl.dashCharges || 0) < effDashMax) {
           pl.dashCd -= dt;
@@ -2026,7 +2071,8 @@
           pl.dashLockCd = 0.16;
           if (pl.dashCd <= 0) pl.dashCd = dashBaseCd;
           pl.dashTime = 0.18;
-          pl.iframes = Math.max(pl.iframes, 0.30 + (pl.dashLevel || 0) * 0.05 + (pl.evoDashBreaker ? 0.12 : 0));
+          pl.iframes = Math.max(pl.iframes, 0.30 + (pl.dashLevel || 0) * 0.05 + (pl.evoDashBreaker ? 0.12 : 0) + (pl.metaDashIfr || 0));
+          if (pl.metaMastery && pl.metaMastery.tactical) pl.shadowCritTimer = Math.max(pl.shadowCritTimer || 0, 2.5);
           const synPh = getBuildSynergies(pl).find(s => s.id === 'syn_phantom');
           if ((pl.cloneLevel > 0 || (synPh && synPh.tier >= 1)) && S.clones.length < (pl.evoPhantom ? 8 : 6)) {
             S.clones.push({ id: S.nextId++, x: pl.x, y: pl.y, heroId: pl.heroId, ownerIdx: pi, ttl: 4.8, maxTtl: 4.8, fireCd: 0.15, aim: pl.aim, evo: !!pl.evoPhantom });
@@ -3298,8 +3344,8 @@
         const effDroneCount = Math.max(pl.droneCount, isMechaRule ? 2 : 0);
         const effTurretLv = Math.max(pl.turretLevel, isMechaRule ? 1 : 0);
         const effBomberLv = Math.max(pl.bomberLevel, isMechaRule ? 1 : 0);
-        const mechaDmgMult = (1 + (pl.mechaOverclock || 0) * 0.32) * (pl.evoMechaCommand ? 1.8 : 1) * (synMecha && synMecha.tier >= 1 ? 1.25 : 1) * (isMechaRule ? 2.2 : 1);
-        const mechaRateMult = (1 + (pl.mechaOverclock || 0) * 0.22) * (pl.relicId === 'relic_mecha_blueprint' ? 1.25 : 1) * (isMechaRule ? 1.6 : 1);
+        const mechaDmgMult = (1 + (pl.mechaOverclock || 0) * 0.32) * (pl.mechaDmgMult || 1) * (pl.evoMechaCommand ? 1.8 : 1) * (synMecha && synMecha.tier >= 1 ? 1.25 : 1) * (isMechaRule ? 2.2 : 1);
+        const mechaRateMult = (1 + (pl.mechaOverclock || 0) * 0.22) * (pl.relicId === 'relic_mecha_blueprint' ? 1.25 : 1) * (isMechaRule ? 1.6 : 1) * (pl.metaMastery && pl.metaMastery.tech ? 1.2 : 1) * (pl.mechaOverdriveTimer > 0 ? 1.4 : 1);
         pl.drones.length = 0;
         if (effDroneCount > 0) {
           pl.droneCd -= dt * rateMult * mechaRateMult;
@@ -3638,7 +3684,7 @@
           const dx = e.x - b.x, dy = e.y - b.y, rs = e.r + 5;
           if (dx * dx + dy * dy < rs * rs) {
             b.hit.push(e.id);
-            const crit = rand() < (atkP.critChance + rankCritBonus + (atkP.dashCritTimer > 0 ? 0.35 : 0) + (ruleActive('glass_crit') ? 0.50 : 0));
+            const crit = rand() < (atkP.critChance + rankCritBonus + (atkP.dashCritTimer > 0 ? 0.35 : 0) + (atkP.shadowCritTimer > 0 ? 0.15 : 0) + (ruleActive('glass_crit') ? 0.50 : 0));
             const bzkC = atkP.berserkLevel > 0 ? Math.max(0, 1 - (atkP.hp + atkP.shield) / Math.max(1, atkP.maxHp + atkP.maxShield)) * atkP.berserkLevel * 0.25 : 0;
             let dmgAmt = atkBaseDmg * (b.dmgMult || 1) * (crit ? (atkP.critMult + bzkC + (ruleActive('glass_crit') ? 1.20 : 0)) : 1);
             if (e.reflectTimer > 0) {
@@ -4228,7 +4274,7 @@
         'structTimer', 'structIdx', 'structuresUsed', 'timeSlowTimer',
         'credits', 'merchantTimer', 'merchantBuys', 'curDps', 'peakDps',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
-        'broadcastTimer', 'broadcastIdx',
+        'broadcastTimer', 'broadcastIdx', 'metaTokenMult',
         'cagesSurvived', 'skillsStripped', 'firewallBlocks', 'clonesSpawned', 'slashesFired', 'dashCageBreaks', 'campaignStage', 'stageKills', 'stageGoalKills', 'stageBossSpawned', 'sandboxBossIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
@@ -4791,5 +4837,5 @@
     S.bounty = snap.bty ? { kind: snap.bty.k, title: snap.bty.t, desc: snap.bty.d, progress: snap.bty.p, need: snap.bty.n, ttl: snap.bty.ttl, maxTtl: snap.bty.m, rewardText: snap.bty.r } : null;
   }
 
-  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, CAMPAIGN_RULES, BUILD_SYNERGIES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
+  return { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS };
 });

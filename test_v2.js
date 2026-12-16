@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, CAMPAIGN_RULES, BUILD_SYNERGIES, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, getMetaMastery, CAMPAIGN_RULES, BUILD_SYNERGIES, META_BRANCHES, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -1637,6 +1637,54 @@ for (const heroId of Object.keys(HEROES)) {
   const err20 = checkInvariants(gCmp.state, 'v20_campaign_rules_synergies_perf');
   if (err20) fail(err20);
   console.log(`v20 ok: rules=${CAMPAIGN_RULES.length} syns=${BUILD_SYNERGIES.length} achs=${ACHIEVEMENTS.length} visibleModes=${visibleModes.length} cmpStage=${gCmp.state.campaignStage}`);
+}
+
+// 28. V21: 4-Branch Token Workshop (16 nodes, 4 Branch Masteries, Gameplay Hooks)
+{
+  if (!Array.isArray(META_BRANCHES) || META_BRANCHES.length !== 4) fail(`expected 4 META_BRANCHES, got ${META_BRANCHES && META_BRANCHES.length}`);
+  if (!Array.isArray(META_SHOP) || META_SHOP.length !== 16) fail(`expected 16 META_SHOP items, got ${META_SHOP && META_SHOP.length}`);
+  for (const br of META_BRANCHES) {
+    const cnt = META_SHOP.filter(m => m.branch === br.id).length;
+    if (cnt !== 4) fail(`branch ${br.id} expected 4 items, got ${cnt}`);
+  }
+
+  // Test Offense + Tactical build
+  const metaOffTac = { m_dmg: 5, m_crit: 5, m_fire: 5, m_pierce: 5, m_dash: 5, m_greed: 5 };
+  const mmOT = getMetaMastery(metaOffTac);
+  if (!mmOT.active.offense || mmOT.active.defense || mmOT.active.tech || !mmOT.active.tactical) {
+    fail(`getMetaMastery active mismatch: ${JSON.stringify(mmOT.active)}`);
+  }
+  const gBase = createGame({ heroId: 'gemini', meta: {}, seed: 2101 });
+  const gOT = createGame({ heroId: 'gemini', meta: metaOffTac, seed: 2102 });
+  const PBase = gBase.state.player, POT = gOT.state.player;
+  if (POT.multishot !== PBase.multishot + 1) fail(`m_fire Lv.5 multishot expected +1, got ${POT.multishot} vs ${PBase.multishot}`);
+  if (POT.pierce !== PBase.pierce + 2 || POT.bossDmgMult < 1.44) fail(`m_pierce Lv.5 failed: pierce=${POT.pierce}, bossDmgMult=${POT.bossDmgMult}`);
+  if (POT.critMult < PBase.critMult + 0.74) fail(`offense mastery + m_crit critMult failed: ${POT.critMult} vs ${PBase.critMult}`);
+  if (POT.dashMaxCharges < 2) fail(`m_dash Lv.5 expected dashMaxCharges >= 2, got ${POT.dashMaxCharges}`);
+  if (gOT.state.credits < 125 || POT.fovMult <= 1) fail(`m_greed Lv.5 failed: credits=${gOT.state.credits}, fov=${POT.fovMult}`);
+  gOT.update(DT, { dash: true });
+  if (POT.shadowCritTimer <= 0) fail('tactical mastery dash did not set shadowCritTimer');
+
+  // Compare calcTokens with tactical mastery (+15%)
+  gBase.state.kills = 1000; gBase.state.time = 200; gBase.state.bossesKilled = 1;
+  gOT.state.kills = 1000; gOT.state.time = 200; gOT.state.bossesKilled = 1;
+  if (calcTokens(gOT.state) <= calcTokens(gBase.state)) {
+    fail(`tactical mastery calcTokens boost failed: ${calcTokens(gOT.state)} vs ${calcTokens(gBase.state)}`);
+  }
+
+  // Test Defense + Tech build
+  const metaDefTech = { m_hp: 5, m_shield: 5, m_sregen: 5, m_thorns: 5, m_mecha: 5, m_ult: 5 };
+  const gDT = createGame({ heroId: 'claude', meta: metaDefTech, seed: 2103 });
+  const PDT = gDT.state.player;
+  if (PDT.thornsLevel < 1 || PDT.firewallCharges < 1) fail(`m_thorns Lv.5 failed: thorns=${PDT.thornsLevel}, fw=${PDT.firewallCharges}`);
+  if (PDT.droneCount < 1 || PDT.turretLevel < 1) fail(`m_mecha Lv.5 failed: drone=${PDT.droneCount}, turret=${PDT.turretLevel}`);
+  if (PDT.ultCd !== 0) fail(`m_ult Lv.5 expected initial ultCd=0, got ${PDT.ultCd}`);
+  gDT.update(DT, { ult: true });
+  if (PDT.mechaOverdriveTimer <= 0) fail('tech mastery ult did not activate mechaOverdriveTimer');
+
+  const err21 = checkInvariants(gDT.state, 'v21_workshop_branches_mastery');
+  if (err21) fail(err21);
+  console.log(`v21 ok: branches=${META_BRANCHES.length} shop=${META_SHOP.length} credits=${gOT.state.credits} tok=${calcTokens(gBase.state)}->${calcTokens(gOT.state)} drone=${PDT.droneCount} turret=${PDT.turretLevel}`);
 }
 
 if (failures.length) {
