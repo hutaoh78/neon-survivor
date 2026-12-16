@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -70,38 +70,15 @@
   <div id="btnBuild" class="icon-pill" role="button" tabindex="0" title="实时配装与觉醒合成表 [Tab]">🎒</div>
   <div id="btnAuto" class="icon-pill" role="button" tabindex="0" title="60FPS AI 实时弹道闪避托管 [G]">🤖</div>
   <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
-  <div id="btnEmote" class="icon-pill" role="button" tabindex="0" title="战术表情 [Z]">😀</div>
   <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
   <div id="btnOrient" class="icon-pill" role="button" tabindex="0" title="切换横屏/竖屏全屏">🔄</div>
   <div id="btnMute" class="icon-pill" role="button" tabindex="0" title="音量切换 [M]">🔊</div>
   <div id="btnPause" class="icon-pill" role="button" tabindex="0" title="暂停 [P]">❚❚</div>
 </div>
 
-<!-- 联机非阻塞即时升级抽屉 & 赛博黑市浮动入口 & 沙盒实验台 & 战术表情轮 -->
+<!-- 联机非阻塞即时升级抽屉 & 赛博黑市浮动入口 -->
 <div id="coopCards"></div>
 <button id="merchantPrompt" type="button">🛒 进入赛博黑市 [B] · 🪙 0</button>
-<div id="sandboxDock">
-  <button type="button" id="sbToggleBtn" class="sb-btn">🧪 沙盒 ▾</button>
-  <div class="sb-btns">
-    <button type="button" class="sb-btn" data-sb="dummy">🎯 木桩</button>
-    <button type="button" class="sb-btn" data-sb="levelup">⬆ 升级</button>
-    <button type="button" class="sb-btn" data-sb="maxbuild">🌟 满配</button>
-    <button type="button" class="sb-btn" data-sb="boss">👹 刷Boss</button>
-    <button type="button" class="sb-btn" data-sb="wave">🌊 敌潮</button>
-    <button type="button" class="sb-btn" data-sb="merchant">🛒 黑市</button>
-    <button type="button" class="sb-btn" data-sb="cage">⛓ 囚笼</button>
-    <button type="button" class="sb-btn" data-sb="jackpot">🎰 豪赌球</button>
-    <button type="button" class="sb-btn" data-sb="god">🛡 无敌</button>
-    <button type="button" class="sb-btn" data-sb="clear">🧹 清场</button>
-  </div>
-</div>
-<div id="emoteBar">
-  <button type="button" class="em-btn" data-em="🔥 火力全开!">🔥 火力全开!</button>
-  <button type="button" class="em-btn" data-em="🆘 救命!">🆘 救命!</button>
-  <button type="button" class="em-btn" data-em="✨ 极限走位!">✨ 极限走位!</button>
-  <button type="button" class="em-btn" data-em="👑 集火BOSS!">👑 集火BOSS!</button>
-  <button type="button" class="em-btn" data-em="🎉 轻松拿捏~">🎉 轻松拿捏~</button>
-</div>
 
 <!-- 终极技立绘切入条 -->
 <div id="ultCutin">
@@ -145,8 +122,11 @@
       <div id="heroDetail" class="hero-detail"></div>
       <div id="modeRow" class="mode-row"></div>
       <div id="diffRow" class="diff-row"></div>
-      <div id="enemySkillBar" class="eskill-bar"></div>
-      <div id="relicBar" class="relic-bar"></div>
+      <details id="advDrawer" class="adv-drawer">
+        <summary>⚙ 进阶战备 · 敌方词缀与战术遗物 ▾</summary>
+        <div id="enemySkillBar" class="eskill-bar"></div>
+        <div id="relicBar" class="relic-bar" style="margin-top:6px;"></div>
+      </details>
 
       <div id="resumeBar" class="resume-bar">
         <button id="continueBtn" type="button" class="cyber-btn primary">▶ 继续上次作战</button>
@@ -155,7 +135,6 @@
 
       <div class="action-row">
         <button id="startBtn" class="cyber-btn primary">出击作战<span class="desk-only"> · ENTER</span></button>
-        <button id="dailyBtn" class="cyber-btn ghost">📅 每日挑战</button>
         <button id="coopBtn" class="cyber-btn ghost">🌐 联机合作</button>
         <button id="shopBtn" class="cyber-btn ghost">⚡ 强化工坊 (<span id="tokenBadge">0</span>)</button>
         <button id="saveBtn" class="cyber-btn ghost">💾 存档</button>
@@ -168,7 +147,6 @@
         <div style="display:flex;align-items:center;gap:6px;">
           <button type="button" id="titleSettingsBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">⚙ 设置</button>
           <button type="button" id="titleOrientBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">🔄 横屏全屏</button>
-          <button type="button" id="titleChatBtn" class="cyber-btn ghost" style="padding:3px 8px;font-size:11px;">💬 对话</button>
           <span>最高 <b id="bestT">0</b></span>
         </div>
       </div>
@@ -273,7 +251,7 @@
     <div id="galPaneAch" style="display:none;">
       <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
         <h3>🏆 成就里程碑</h3>
-        <span id="achSummary" class="token-pill">0 / 21 已解锁</span>
+        <span id="achSummary" class="token-pill">0 / 22 已解锁</span>
       </div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
@@ -308,12 +286,7 @@
         <button id="closeShopBtn" class="cyber-btn ghost">返回</button>
       </div>
     </div>
-    <div class="shop-tabs">
-      <button type="button" class="shop-tab active" data-stab="meta">⚡ 属性工坊</button>
-      <button type="button" class="shop-tab" data-stab="skins">🎨 弹幕皮肤 (6)</button>
-    </div>
     <div id="shopGrid" class="shop-grid"></div>
-    <div id="skinGrid" class="shop-grid" style="display:none;"></div>
     <div class="shop-foot">
       <span style="font-size:12px;opacity:.75;">所有局外强化均可免费全额退还重配，随时调整 Build</span>
       <button id="refundShopBtn" class="cyber-btn ghost">↻ 免费重置并退还 Token</button>
@@ -445,20 +418,11 @@
     <div class="build-sec-title">⚡ 当前实时战斗属性</div>
     <div id="buildStatsGrid" class="build-stats-grid"></div>
     <div class="build-sec-title">🧩 已装配模组</div>
+    <div class="build-sec-title">🧩 已装配模组 &amp; 流派共鸣</div>
+    <div id="buildSynergyRow" class="build-syn-row"></div>
     <div id="buildModsGrid" class="build-mods-grid"></div>
     <div class="build-sec-title">💠 觉醒武装合成路线 (点击模组可规划路线)</div>
     <div id="buildRecipesGrid" class="build-recipes-grid"></div>
-  </div>
-</div>
-
-<!-- 每日算力挑战弹窗 -->
-<div id="dailyModal" class="overlay">
-  <div class="daily-panel">
-    <div class="daily-head">
-      <h2>📅 每日算力挑战 · DAILY PROTOCOL</h2>
-      <button type="button" id="closeDailyBtn" class="cyber-btn ghost">返回</button>
-    </div>
-    <div id="dailyBody" class="daily-card"></div>
   </div>
 </div>
 
@@ -537,11 +501,11 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=19"></script>
+<script src="engine.js?v=20"></script>
 <script>
 (() => {
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, WEAPON_SKINS, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, ARENA_R, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, MERCHANT_ITEMS, CAMPAIGN_RULES, BUILD_SYNERGIES, MASTERY_TITLES, ENEMY_TYPES, ENEMY_SKILLS, STAGES, UPGRADES, EVOLUTIONS, OVERCLOCK_UPGRADES, JACKPOT_UPGRADES, GAME_MODES, DIFFICULTIES, META_SHOP, ACHIEVEMENTS } = NeonEngine;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const cgCv = document.getElementById('cgFx');
@@ -932,7 +896,7 @@ const stars = Array.from({ length: 240 }, () => ({ x: Math.random() * 4000, y: M
 let selectedHero = localStorage.getItem('neon_hero') || 'gemini';
 if (!HEROES[selectedHero]) selectedHero = 'gemini';
 let selectedMode = localStorage.getItem('neon_mode') || 'normal';
-if (!GAME_MODES[selectedMode]) selectedMode = 'normal';
+if (!GAME_MODES[selectedMode] || GAME_MODES[selectedMode].hidden) selectedMode = 'normal';
 let selectedDifficulty = localStorage.getItem('neon_diff') || 'standard';
 if (!DIFFICULTIES[selectedDifficulty]) selectedDifficulty = 'standard';
 let selectedEnemySkills = (() => {
@@ -964,18 +928,6 @@ let metaLevels = (() => { try { return JSON.parse(localStorage.getItem('neon_met
 let unlockedAchs = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_achs') || '[]') || []; } catch { return []; } })());
 let lowFx = localStorage.getItem('neon_lowfx') === '1';
 let unlockedCGs = new Set(JSON.parse(localStorage.getItem('neon_cgs') || '[]'));
-let unlockedSkins = new Set((() => { try { return JSON.parse(localStorage.getItem('neon_skins_v1') || '["default"]'); } catch { return ['default']; } })());
-unlockedSkins.add('default');
-let equippedSkin = localStorage.getItem('neon_equipped_skin_v1') || 'default';
-if (!WEAPON_SKINS.some(s => s.id === equippedSkin) || !unlockedSkins.has(equippedSkin)) equippedSkin = 'default';
-const RAINBOW_BUCKETS = Array.from({ length: 18 }, (_, i) => `hsl(${i * 20}, 95%, 65%)`);
-function resolveSkinColor(baseCol, t) {
-  const sk = WEAPON_SKINS.find(s => s.id === equippedSkin);
-  if (!sk || !sk.color) return baseCol;
-  if (sk.color === 'rainbow') return RAINBOW_BUCKETS[(Math.floor((t || 0) * 6) % 18 + 18) % 18];
-  return sk.color;
-}
-let shopTab = 'meta';
 let heroPerks = (() => { try { return JSON.parse(localStorage.getItem('neon_hero_perks_v1') || '{}') || {}; } catch { return {}; } })();
 let runHistory = (() => { try { const a = JSON.parse(localStorage.getItem('neon_history_v1') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
 function getSelectedPerk(hid) {
@@ -996,8 +948,6 @@ function saveMeta() {
     localStorage.setItem('neon_meta', JSON.stringify(metaLevels));
     localStorage.setItem('neon_achs', JSON.stringify([...unlockedAchs]));
     localStorage.setItem('neon_cgs', JSON.stringify([...unlockedCGs]));
-    localStorage.setItem('neon_skins_v1', JSON.stringify([...unlockedSkins]));
-    localStorage.setItem('neon_equipped_skin_v1', equippedSkin);
     localStorage.setItem('neon_hero_perks_v1', JSON.stringify(heroPerks));
     localStorage.setItem('neon_history_v1', JSON.stringify(runHistory.slice(0, 12)));
     localStorage.setItem('neon_relic_v1', selectedRelic);
@@ -1096,7 +1046,7 @@ function renderRoster() {
 }
 
 function renderModes() {
-  $('modeRow').innerHTML = Object.values(GAME_MODES).map(m => `
+  $('modeRow').innerHTML = Object.values(GAME_MODES).filter(m => !m.hidden).map(m => `
     <button type="button" class="mode-pill ${m.id === selectedMode ? 'active' : ''}" data-mode="${m.id}">
       <span class="mp-n">${m.name}</span>
       <span class="mp-d">${m.desc}</span>
@@ -1218,7 +1168,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && (mode === 'play' || coopMode === 'host' || coopMode === 'guest')) { toggleLiveVoice(); }
   if (e.code === 'KeyR' && mode === 'over') startGame();
   if (e.code === 'KeyN' && mode === 'play') { minimapCollapsed = !minimapCollapsed; toast(minimapCollapsed ? '🗺 小地图已折叠 [N]' : '🗺 小地图已展开'); }
-  if (e.code === 'KeyZ' && mode === 'play') { e.preventDefault(); toggleEmoteBar(); return; }
   if (e.code === 'Tab' && (mode === 'play' || mode === 'pause')) { e.preventDefault(); toggleBuildModal(); return; }
   if (e.code === 'KeyB' && (mode === 'play' || mode === 'merchant')) { e.preventDefault(); toggleMerchantModal(); return; }
   if (e.code === 'Escape' && mode === 'merchant') { e.preventDefault(); toggleMerchantModal(false); return; }
@@ -1237,7 +1186,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnBuildEl = $('btnBuild'), btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnEmoteEl = $('btnEmote'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
+const btnBuildEl = $('btnBuild'), btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -1269,20 +1218,7 @@ window.addEventListener('touchstart', e => {
       consumedTouches.add(t.identifier);
       return;
     }
-    if ($('sandboxDock') && $('sandboxDock').classList.contains('show') && hitTestEl($('sandboxDock'), x, y, 4)) {
-      consumedTouches.add(t.identifier);
-      return;
-    }
-    if ($('emoteBar') && $('emoteBar').classList.contains('show') && hitTestEl($('emoteBar'), x, y, 4)) {
-      consumedTouches.add(t.identifier);
-      return;
-    }
     if (topBtnsEl.classList.contains('show')) {
-      if (hitTestEl(btnEmoteEl, x, y, 10)) {
-        consumedTouches.add(t.identifier);
-        fireBtnOnce('emote', btnEmoteEl, () => toggleEmoteBar(), true);
-        intercepted = true; continue;
-      }
       if (hitTestEl(btnMicEl, x, y, 10)) {
         consumedTouches.add(t.identifier);
         fireBtnOnce('mic', btnMicEl, () => toggleLiveVoice(), true);
@@ -1472,7 +1408,6 @@ bindInstantTap(btnBuildEl, () => toggleBuildModal());
 bindInstantTap(btnAutoEl, () => toggleAutoDemo());
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
-bindInstantTap(btnEmoteEl, () => toggleEmoteBar());
 bindInstantTap(btnChatEl, () => toggleChat());
 bindInstantTap(btnMicEl, () => toggleLiveVoice());
 bindInstantTap(btnOrientEl, () => toggleOrientation());
@@ -1555,7 +1490,7 @@ function localPlayer() {
   return (S.coop && S.players[localPlayerIdx()]) ? S.players[localPlayerIdx()] : S.player;
 }
 
-const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'dailyModal', 'settingsModal', 'merchantModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
+const show = id => ['title', 'levelup', 'pause', 'over', 'gallery', 'shop', 'coopModal', 'saveModal', 'buildModal', 'settingsModal', 'merchantModal', 'lightbox'].forEach(o => $(o).classList.toggle('show', o === id));
 let buildReturnMode = null;
 function renderBuildModal() {
   const S = game.state;
@@ -1566,18 +1501,26 @@ function renderBuildModal() {
   const pb = $('buildPerkBanner');
   if (pb) {
     const parts = [];
+    if (S.gameMode === 'campaign' && S.campaignRule) {
+      parts.push(`<b>🏆 第 ${S.campaignStage || 1} 关 · ${S.campaignRule.icon} ${S.campaignRule.name}</b> — ${S.campaignRule.desc}`);
+    }
     if (pkObj) parts.push(`<b>${pkObj.icon} 特化 · ${pkObj.name}</b> — ${pkObj.desc}`);
     if (relObj && relObj.id !== 'none') parts.push(`<b>${relObj.icon} 遗物 · ${relObj.name}</b> (${relObj.short})`);
-    if (S.dailyChallenge) {
-      const dm = DAILY_MUTATORS[S.dailyChallenge.mutatorId];
-      parts.push(`<b>📅 每日挑战 · ${dm ? dm.name : S.dailyChallenge.date}</b>`);
-    }
     if (parts.length) {
       pb.style.display = 'flex';
       pb.innerHTML = `<span>${parts.join(' &nbsp;|&nbsp; ')}</span><span style="color:#ffd166;font-family:Consolas,monospace;">风格 ${S.styleRank || 'D'} · 悬赏 ${S.bountiesDone || 0}</span>`;
     } else {
       pb.style.display = 'none';
     }
+  }
+  const synRow = $('buildSynergyRow');
+  if (synRow && typeof getBuildSynergies === 'function') {
+    const syns = getBuildSynergies(P);
+    synRow.innerHTML = syns.map(sy => {
+      const cls = sy.tier > 0 ? 'syn-pill on' : 'syn-pill';
+      const badge = sy.tier >= 2 ? 'II阶激活' : (sy.tier === 1 ? 'I阶激活' : `${sy.sum}/${sy.need1}`);
+      return `<div class="${cls}" title="${sy.desc}"><b>${sy.icon} ${sy.name}</b><span>${badge}</span><small>${sy.desc}</small></div>`;
+    }).join('');
   }
   const atkEff = Math.round(P.dmg * (1 + (S.level - 1) * 0.032));
   const aps = (1 / Math.max(0.05, P.fireInterval)).toFixed(2);
@@ -1826,11 +1769,6 @@ function launchGame(opts) {
   $('over').classList.remove('clean');
   $('hud').classList.add('show');
   topBtnsEl.classList.add('show');
-  if ($('sandboxDock')) {
-    $('sandboxDock').classList.toggle('show', gMode === 'sandbox');
-    $('sandboxDock').classList.remove('collapsed');
-  }
-  if ($('emoteBar')) $('emoteBar').classList.remove('show');
   show(null);
   if (opts.saveData) {
     syncOverlay();
@@ -1864,8 +1802,6 @@ function backToTitle() {
   $('allyHudList').innerHTML = '';
   $('coopCards').classList.remove('show');
   topBtnsEl.classList.remove('show');
-  if ($('sandboxDock')) $('sandboxDock').classList.remove('show');
-  if ($('emoteBar')) $('emoteBar').classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
   viewZoom = 1;
@@ -2918,7 +2854,6 @@ async function toggleVoiceClipRec() {
 }
 
 $('chatInput').addEventListener('focus', () => { for (const k in keys) keys[k] = false; touch = null; });
-bindTap($('titleChatBtn'), () => toggleChat(true));
 bindTap($('coopChatBtn'), () => toggleChat(true));
 bindTap($('coopVoiceBtn'), () => toggleLiveVoice());
 bindTap($('chatVoiceBtn'), () => toggleLiveVoice());
@@ -2941,45 +2876,6 @@ bindTap($('fxToggleBtn'), () => {
   updateFxBtn();
   toast(lowFx ? '⚡ 已切换流畅省电画质' : '✨ 已切换高画质霓虹特效');
 });
-
-function renderDailyModal() {
-  const dc = getDailyChallenge();
-  const h = HEROES[dc.heroId] || HEROES.gemini;
-  const pk = (HERO_PERKS[dc.heroId] || []).find(x => x.id === dc.heroPerk);
-  const rel = RELICS.find(r => r.id === dc.relicId) || RELICS[0];
-  const gm = GAME_MODES[dc.gameMode] || GAME_MODES.normal;
-  const df = DIFFICULTIES[dc.difficulty] || DIFFICULTIES.standard;
-  const mut = dc.mutator || DAILY_MUTATORS[dc.mutatorId];
-  const rec = dailyBest[dc.date];
-  $('dailyBody').innerHTML = `
-    <div class="daily-hero">
-      <img src="assets/avatar_${h.id}.webp" alt="${h.name}">
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:15px;font-weight:900;color:${h.color};">${dc.date} · 今日 AI 娘：${h.name}</div>
-        <div style="font-size:11.5px;color:#cbd9ff;margin-top:2px;">确定性种子 #${dc.seed} · 结算 Token +40% 加成</div>
-      </div>
-    </div>
-    <div class="daily-mut"><b>${mut.icon} 今日全局异变 · ${mut.name}</b> — ${mut.desc}</div>
-    <div class="daily-chips">
-      <div class="daily-kv"><b>专属特化</b>${pk ? `${pk.icon} ${pk.name}` : '标准'}</div>
-      <div class="daily-kv"><b>锁定遗物</b>${rel.icon} ${rel.name} (${rel.short})</div>
-      <div class="daily-kv"><b>模式 / 难度</b>${gm.name} · ${df.name}</div>
-      <div class="daily-kv"><b>今日最高战绩</b>${rec ? `${rec.score} 分 · ${rec.timeStr} (${rec.grade})` : '尚无记录 · 等待首破'}</div>
-    </div>
-    <button type="button" id="dailyStartBtn" class="cyber-btn primary" style="width:100%;">▶ 出击今日每日挑战</button>
-  `;
-  bindTap($('dailyStartBtn'), () => {
-    if (netSess) { netSess.close(); netSess = null; }
-    coopMode = null;
-    launchGame({
-      seed: dc.seed, heroId: dc.heroId, heroPerk: dc.heroPerk, relicId: dc.relicId,
-      gameMode: dc.gameMode, difficulty: dc.difficulty, enemySkills: dc.enemySkills,
-      dailyChallenge: { date: dc.date, mutatorId: dc.mutatorId }, meta: metaLevels,
-    });
-  });
-}
-bindTap($('dailyBtn'), () => { renderDailyModal(); show('dailyModal'); });
-bindTap($('closeDailyBtn'), () => show('title'));
 
 let settingsReturnMode = 'title';
 function syncSettingsUI() {
@@ -3032,49 +2928,8 @@ $('setTouchSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => 
 function renderShop() {
   updateTokenBadges();
   const foot = document.querySelector('#shop .shop-foot');
-  if (foot) foot.style.display = shopTab === 'meta' ? 'flex' : 'none';
-  document.querySelectorAll('.shop-tab').forEach(tb => tb.classList.toggle('active', tb.dataset.stab === shopTab));
-  $('shopGrid').style.display = shopTab === 'meta' ? 'grid' : 'none';
-  if ($('skinGrid')) $('skinGrid').style.display = shopTab === 'skins' ? 'grid' : 'none';
-  if (shopTab === 'skins' && $('skinGrid')) {
-    $('skinGrid').innerHTML = WEAPON_SKINS.map(sk => {
-      const owned = unlockedSkins.has(sk.id);
-      const eq = equippedSkin === sk.id;
-      const bg = sk.color === 'rainbow'
-        ? 'linear-gradient(90deg, #ff4d6d, #ffd166, #22ff88, #38bdf8, #c084fc)'
-        : (sk.color ? sk.color : 'linear-gradient(90deg, #a855f7, #38bdf8, #fb923c)');
-      return `
-        <div class="shop-card skin-card ${eq ? 'equipped' : ''}">
-          <div class="shop-top">
-            <span class="shop-name">${sk.icon} ${sk.name}</span>
-            <span class="shop-lv">${eq ? '✓ 已装备' : (owned ? '已拥有' : `⚡ ${sk.cost}`)}</span>
-          </div>
-          <div class="shop-desc">${sk.desc}</div>
-          <div class="skin-swatch" style="background:${bg};"></div>
-          <button type="button" class="cyber-btn ${eq ? 'ghost' : 'primary'} skin-act" data-skid="${sk.id}" ${eq ? 'disabled' : (!owned && tokens < sk.cost ? 'disabled' : '')}>
-            ${eq ? '当前生效中' : (owned ? '装备光效' : `解锁装备 · ⚡ ${sk.cost}`)}
-          </button>
-        </div>
-      `;
-    }).join('');
-    $('skinGrid').querySelectorAll('.skin-act').forEach(btn => {
-      bindTap(btn, () => {
-        const sk = WEAPON_SKINS.find(x => x.id === btn.dataset.skid);
-        if (!sk) return;
-        if (!unlockedSkins.has(sk.id)) {
-          if (tokens < sk.cost) { toast('Token 不足！多出击几局即可攒够'); return; }
-          tokens -= sk.cost;
-          unlockedSkins.add(sk.id);
-        }
-        equippedSkin = sk.id;
-        saveMeta();
-        renderShop();
-        toast(`${sk.icon} 已切换弹幕皮肤：${sk.name}`);
-        AudioSys.sfx('pick');
-      });
-    });
-    return;
-  }
+  if (foot) foot.style.display = 'flex';
+  $('shopGrid').style.display = 'grid';
   $('shopGrid').innerHTML = META_SHOP.map(m => {
     const lv = Math.min(m.max, metaLevels[m.id] | 0);
     const maxed = lv >= m.max;
@@ -3112,36 +2967,6 @@ function renderShop() {
 }
 
 bindTap($('shopBtn'), () => { renderShop(); show('shop'); });
-document.querySelectorAll('.shop-tab').forEach(tb => bindTap(tb, () => {
-  shopTab = tb.dataset.stab || 'meta';
-  renderShop();
-}));
-function toggleEmoteBar(force) {
-  const eb = $('emoteBar'); if (!eb) return;
-  const next = force === undefined ? !eb.classList.contains('show') : !!force;
-  eb.classList.toggle('show', next);
-}
-document.querySelectorAll('#emoteBar .em-btn').forEach(b => bindTap(b, () => {
-  if (!game || mode !== 'play') return;
-  const lp = localPlayer();
-  const idx = Math.max(0, game.state.players.indexOf(lp));
-  game.triggerEmote(idx, b.dataset.em || b.textContent);
-  toggleEmoteBar(false);
-  AudioSys.sfx('pick');
-}));
-if ($('sbToggleBtn')) bindTap($('sbToggleBtn'), () => {
-  const dk = $('sandboxDock'); if (!dk) return;
-  dk.classList.toggle('collapsed');
-  $('sbToggleBtn').textContent = dk.classList.contains('collapsed') ? '🧪 展开 ▸' : '🧪 沙盒 ▾';
-});
-document.querySelectorAll('#sandboxDock [data-sb]').forEach(btn => bindTap(btn, () => {
-  if (!game || mode !== 'play' || game.state.gameMode !== 'sandbox') return;
-  const act = btn.dataset.sb;
-  if (game.sandboxAction && game.sandboxAction(act)) {
-    syncOverlay();
-    AudioSys.sfx(act === 'clear' ? 'reroll' : 'pick');
-  }
-}));
 bindTap($('closeShopBtn'), () => { renderRoster(); show('title'); });
 bindTap($('refundShopBtn'), () => {
   let refunded = 0;
@@ -3546,8 +3371,6 @@ function gameOver() {
   $('allyHudList').innerHTML = '';
   $('coopCards').classList.remove('show');
   topBtnsEl.classList.remove('show');
-  if ($('sandboxDock')) $('sandboxDock').classList.remove('show');
-  if ($('emoteBar')) $('emoteBar').classList.remove('show');
   $('touchUI').classList.remove('on');
   touchUIOn = false;
   const showDelay = S.time < 3 ? 120 : 280;
@@ -3578,6 +3401,11 @@ function handleEvents() {
     if (ev.type === 'downed') { banner(`⚠ ${ev.playerId}P 破防倒地 · 靠近救援!`, '#ff4d6d'); toast('站在倒地队友光圈内 2.5 秒即可将其拉起！'); }
     if (ev.type === 'revive') { banner(`✚ ${ev.playerId}P 救援复活!`, '#5dff9a'); AudioSys.sfx('chest'); }
     if (ev.type === 'stageUp') { banner(`★ STAGE ${ev.stage} · ${ev.name} ★`, '#c084fc'); toast(ev.desc); AudioSys.sfx('levelup'); }
+    if (ev.type === 'campaignStage' && ev.rule) {
+      banner(`🏆 第 ${ev.stage} 关 · ${ev.rule.icon} ${ev.rule.name}`, '#ffd166', true);
+      toast(ev.rule.desc);
+      AudioSys.sfx('levelup');
+    }
     if (ev.type === 'autoPick') { toast(`🎲 系统分配：${ev.icon} ${ev.name} Lv.${ev.level}`); AudioSys.sfx('pick'); }
     if (ev.type === 'broadcast') {
       banner(ev.title, ev.fake ? '#ff4d6d' : '#38bdf8', !!ev.fake);
@@ -3670,12 +3498,17 @@ function handleEvents() {
 }
 
 /* ================= 主循环 ================= */
-let last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0;
+let last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0, fpsEma = 16.6, autoLowFx = false, hudAccum = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   try {
-    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+    const rawDt = (now - last) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, Number.isFinite(rawDt) ? rawDt : 0.016));
+    last = now;
     fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0; }
+    fpsEma = fpsEma * 0.92 + Math.min(80, Math.max(1, (Number.isFinite(rawDt) ? rawDt : 0.016) * 1000)) * 0.08;
+    if (!autoLowFx && fpsEma > 24) autoLowFx = true;
+    else if (autoLowFx && fpsEma < 18) autoLowFx = false;
 
     if (mode === 'title') {
       game.update(dt, autopilot(game.state));
@@ -3778,7 +3611,14 @@ function loop(now) {
       $('ultPct').textContent = up >= 1 ? 'READY' : Math.floor(up * 100) + '%';
     }
 
-    if (mode === 'play') updateAnimeHud(S, dt);
+    if (mode === 'play') {
+      hudAccum += dt;
+      if (hudAccum >= 0.065) {
+        const hdt = hudAccum;
+        hudAccum = 0;
+        updateAnimeHud(S, hdt);
+      }
+    }
     render(S, dt);
     tickCgFx(dt);
   } catch (err) {
@@ -3786,12 +3626,15 @@ function loop(now) {
   }
 }
 
+const setTxt = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };
+const setHtml = (el, v) => { if (el && el.innerHTML !== v) el.innerHTML = v; };
+
 function updateAnimeHud(S, dt) {
   const P = localPlayer();
   const hid = P.heroId || S.heroId;
   $('xpFill').style.width = `${Math.min(100, S.xp / S.xpNext * 100).toFixed(1)}%`;
-  $('hudLv').textContent = `LV.${S.level}`;
-  $('hudScoreMini').textContent = `${Math.floor(S.score)} 分`;
+  setTxt($('hudLv'), `LV.${S.level}`);
+  setTxt($('hudScoreMini'), `${Math.floor(S.score)} 分`);
 
   const hpPct = Math.max(0, Math.min(100, P.hp / P.maxHp * 100));
   hpGhostPct += (hpPct - hpGhostPct) * Math.min(1, dt * 4);
@@ -3800,7 +3643,7 @@ function updateAnimeHud(S, dt) {
   $('hpGhost').style.width = `${hpGhostPct.toFixed(1)}%`;
   const shPct = P.shield > 0 ? Math.min(100, P.shield / P.maxHp * 100) : 0;
   $('shieldFill').style.width = `${shPct.toFixed(1)}%`;
-  $('hpText').textContent = P.downed ? '破防倒地 · 等待队友救援!' : (P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`);
+  setTxt($('hpText'), P.downed ? '破防倒地 · 等待队友救援!' : (P.shield > 0 ? `${Math.ceil(P.hp)}+${Math.ceil(P.shield)} / ${P.maxHp}` : `${Math.ceil(P.hp)} / ${P.maxHp}`));
 
   if (hurtFaceTimer > 0) hurtFaceTimer -= dt;
   const expr = (hpPct < 35 || hurtFaceTimer > 0 || P.downed)
@@ -3820,25 +3663,25 @@ function updateAnimeHud(S, dt) {
   $('ultBarFill').style.width = `${ultPct.toFixed(1)}%`;
   $('ultBarFill').classList.toggle('ready', ultPct >= 100);
 
-  $('hudKills').textContent = `击杀 ${S.kills} · 🪙${S.credits || 0}`;
+  setTxt($('hudKills'), `击杀 ${S.kills} · 🪙${S.credits || 0}`);
   const mpEl = $('merchantPrompt');
   if (mpEl) {
     const showMp = mode === 'play' && S.merchant && S.merchant.near && !autoDemo;
     mpEl.classList.toggle('show', !!showMp);
-    if (showMp) mpEl.textContent = `🛒 进入赛博黑市 [B] · 🪙 ${S.credits || 0}`;
+    if (showMp) setTxt(mpEl, `🛒 进入赛博黑市 [B] · 🪙 ${S.credits || 0}`);
   }
-  $('hudAegisState').innerHTML = P.aegisTimer > 0
+  setHtml($('hudAegisState'), P.aegisTimer > 0
     ? '<span class="aegis-ready-tag">⛨ 棱镜展开</span>'
-    : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`);
+    : (P.aegisCd <= 0 ? '<span class="aegis-ready-tag">[E] 护盾就绪</span>' : `护盾 ${Math.ceil(P.aegisCd)}s`));
   const ultTag = P.evoUlt ? '终焉★' : `Lv.${P.ultLevel || 0}`;
-  $('hudUltState').innerHTML = ultPct >= 100 ? `<span class="ult-ready-tag">★ [Q·${ultTag}] 就绪</span>` : `[Q·${ultTag}] ${Math.floor(ultPct)}%`;
+  setHtml($('hudUltState'), ultPct >= 100 ? `<span class="ult-ready-tag">★ [Q·${ultTag}] 就绪</span>` : `[Q·${ultTag}] ${Math.floor(ultPct)}%`);
 
   const mates = S.coop ? S.players.filter(p => p !== P) : [];
   const allyListEl = $('allyHudList');
   if (mates.length > 0) {
     $('hud').classList.add('has-ally');
     allyListEl.classList.add('show');
-    allyListEl.innerHTML = mates.map(m => {
+    setHtml(allyListEl, mates.map(m => {
       const mp = Math.max(0, Math.min(100, m.hp / m.maxHp * 100));
       const tag = m.bot ? ' AI' : '';
       const vs = (!m.bot && netSess) ? (voiceStates[m.id - 1] || {}) : {};
@@ -3853,7 +3696,7 @@ function updateAnimeHud(S, dt) {
           </div>
         </div>
       `;
-    }).join('');
+    }).join(''));
   } else {
     $('hud').classList.remove('has-ally');
     allyListEl.classList.remove('show');
@@ -3865,8 +3708,15 @@ function updateAnimeHud(S, dt) {
   const stEl = $('hudStage');
   if (stEl) {
     const compact = W <= 820;
-    stEl.textContent = S.stage > 5 ? (compact ? `S${S.stage}·深渊` : `STAGE ${S.stage} · 无尽深渊`) : (compact ? `S${S.stage || 1}·${stObj.name}` : `STAGE ${S.stage || 1} · ${stObj.name}`);
-    stEl.className = `st${Math.min(5, S.stage || 1)}`;
+    if (S.gameMode === 'campaign' && S.campaignRule) {
+      setTxt(stEl, compact
+        ? `第${S.campaignStage || 1}关·${S.campaignRule.name}`
+        : `第 ${S.campaignStage || 1} 关 · ${S.campaignRule.icon}${S.campaignRule.name}`);
+      stEl.className = `st${Math.min(5, ((S.campaignStage || 1) - 1) % 5 + 1)}`;
+    } else {
+      setTxt(stEl, S.stage > 5 ? (compact ? `S${S.stage}·深渊` : `STAGE ${S.stage} · 无尽深渊`) : (compact ? `S${S.stage || 1}·${stObj.name}` : `STAGE ${S.stage || 1} · ${stObj.name}`));
+      stEl.className = `st${Math.min(5, S.stage || 1)}`;
+    }
   }
   const dbEl = $('hudDebuffs');
   if (dbEl) {
@@ -3883,20 +3733,16 @@ function updateAnimeHud(S, dt) {
     if (P.shieldBoostTimer > 0) pills.push(`<span class="debuff-pill good">🛡 充能加速 ${Math.ceil(P.shieldBoostTimer)}s</span>`);
     if (P.firewallCharges > 0) pills.push(`<span class="fw-pill">🔐 防火墙 x${P.firewallCharges}</span>`);
     if ((P.dashMaxCharges || 1) > 1) pills.push(`<span class="fw-pill">💨 连闪 x${P.dashCharges || 0}/${P.dashMaxCharges}</span>`);
-    if (P.godMode) pills.push(`<span class="fw-pill">🛡 沙盒无敌</span>`);
-    const nextHtml = pills.join('');
-    if (dbEl.innerHTML !== nextHtml) dbEl.innerHTML = nextHtml;
-  }
-  if ($('sandboxDock')) {
-    const showSb = mode === 'play' && S.gameMode === 'sandbox';
-    $('sandboxDock').classList.toggle('show', showSb);
-    const godBtn = $('sandboxDock').querySelector('[data-sb="god"]');
-    if (godBtn) godBtn.classList.toggle('on', !!P.godMode);
+    setHtml(dbEl, pills.join(''));
   }
 
   const mm = Math.floor(S.time / 60), ss = Math.floor(S.time % 60);
-  $('hudTime').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-  $('hudBossCd').textContent = S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`;
+  setTxt($('hudTime'), `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`);
+  if (S.gameMode === 'campaign') {
+    setTxt($('hudBossCd'), S.boss ? '★ 关底守卫 BOSS' : `过关击杀 ${S.stageKills || 0}/${S.stageGoalKills || 0}`);
+  } else {
+    setTxt($('hudBossCd'), S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`);
+  }
 
   const rank = S.styleRank || getStyleRank(S.combo || 0);
   const cb = $('comboBadge');
@@ -4008,7 +3854,7 @@ function render(S, dt) {
   ctx.save(); ctx.translate(ox, oy); ctx.scale(Z, Z);
   const hw = W / 2 / Z, hh = H / 2 / Z;
   const vis = (x, y, m) => x > cam.x - hw - m && x < cam.x + hw + m && y > cam.y - hh - m && y < cam.y + hh + m;
-  const busyFx = lowFx || S.enemies.length > 75 || S.bullets.length > 160 || S.ebullets.length > 120 || !!S.boss;
+  const busyFx = lowFx || autoLowFx || S.enemies.length > 70 || S.bullets.length > 140 || S.ebullets.length > 100 || !!S.boss;
   try {
   // 赛博战区强力边界环 (ARENA_R = 2600)
   ctx.save();
@@ -4497,7 +4343,7 @@ function render(S, dt) {
   // 角色专属子弹造型（四角星芒 / 代码尖刺 / 鲸鱼气泡 / 弹幕皮肤染色）
   for (const b of S.bullets) {
     if (!vis(b.x, b.y, 24)) continue;
-    const col = resolveSkinColor(b.color || Hcfg.color, S.time);
+    const col = b.color || Hcfg.color;
     ctx.drawImage(glow(col), b.x - 11, b.y - 11, 22, 22);
     if (busyFx) {
       ctx.fillStyle = '#ffffff';
@@ -4535,7 +4381,7 @@ function render(S, dt) {
   // 虚空斩裂剑气 & 磁暴聚能电球 & 量子残影分身
   for (const sl of (S.slashes || [])) {
     if (!vis(sl.x, sl.y, (sl.maxR || sl.r || 120) + 20)) continue;
-    const sc = resolveSkinColor(sl.color || '#c084fc', S.time);
+    const sc = sl.color || '#c084fc';
     const ratio = Math.max(0, Math.min(1, sl.life / (sl.maxLife || sl.max || 0.52)));
     const isReaper = !!(sl.evo || sl.reaper);
     ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(sl.a);
@@ -4548,7 +4394,7 @@ function render(S, dt) {
   }
   for (const orb of (S.plasmaOrbs || [])) {
     if (!vis(orb.x, orb.y, 60)) continue;
-    const oc = resolveSkinColor(orb.color || '#38bdf8', S.time);
+    const oc = orb.color || '#38bdf8';
     ctx.drawImage(glow(oc), orb.x - 28, orb.y - 28, 56, 56);
     ctx.save(); ctx.translate(orb.x, orb.y); ctx.rotate(S.time * 5);
     ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
@@ -4700,7 +4546,7 @@ function render(S, dt) {
             const age = S.time - tr.t;
             if (age > 0.24) continue;
             ctx.globalAlpha = (1 - age / 0.24) * 0.28;
-            ctx.fillStyle = resolveSkinColor(S.styleRank === 'SSS' ? '#ff006e' : ph.color, S.time);
+            ctx.fillStyle = S.styleRank === 'SSS' ? '#ff006e' : ph.color;
             ctx.beginPath(); ctx.arc(tr.x, tr.y, 14 * (1 - age * 1.4), 0, Math.PI * 2); ctx.fill();
           }
           ctx.globalAlpha = 1;
@@ -4853,8 +4699,8 @@ function render(S, dt) {
     const t = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6));
     const ax = W / 2 + Math.cos(a) * t, ay = H / 2 + Math.sin(a) * t;
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
-    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = (lowFx || busyFx) ? 0 : 12;
-    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, 10); ctx.lineTo(-9, -10); ctx.fill(); ctx.restore();
+    ctx.fillStyle = color; ctx.strokeStyle = 'rgba(2,4,14,0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, 10); ctx.lineTo(-9, -10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     if (label) {
       ctx.save(); ctx.fillStyle = color; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(label, ax, ay + (ay > H / 2 ? -18 : 22)); ctx.restore();
@@ -5010,12 +4856,11 @@ function render(S, dt) {
   if (mode === 'play') {
     if (P.blindTimer > 0) {
       const pxS = W / 2 + (P.x - cam.x) * Z, pyS = H / 2 + (P.y - cam.y) * Z;
-      const gMask = ctx.createRadialGradient(pxS, pyS, 75, pxS, pyS, 210);
-      gMask.addColorStop(0, 'rgba(2,4,14,0)');
-      gMask.addColorStop(0.65, 'rgba(2,4,14,0.82)');
-      gMask.addColorStop(1, 'rgba(2,4,14,0.95)');
-      ctx.fillStyle = gMask;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(2,4,14,0.88)';
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.arc(pxS, pyS, 145, 0, Math.PI * 2, true);
+      ctx.fill('evenodd');
     }
     if (P.reverseTimer > 0) {
       ctx.strokeStyle = `rgba(232, 121, 249, ${0.4 + Math.sin(S.time * 10) * 0.25})`;

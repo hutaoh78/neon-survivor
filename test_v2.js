@@ -1,5 +1,5 @@
 'use strict';
-const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
+const { createGame, autopilot, autopilotFor, autoChoose, calcTokens, serializeSnapshot, applySnapshot, getStyleRank, getDailyChallenge, getMasteryLevel, getBuildSynergies, CAMPAIGN_RULES, BUILD_SYNERGIES, ARENA_R, STAGES, HEROES, HERO_PERKS, RELICS, DAILY_MUTATORS, UPGRADES, EVOLUTIONS, GAME_MODES, META_SHOP, ACHIEVEMENTS, ENEMY_TYPES, ENEMY_SKILLS, MERCHANT_ITEMS, MASTERY_TITLES, WEAPON_SKINS } = require('./engine.js');
 
 const DT = 1 / 60;
 const failures = [];
@@ -1254,7 +1254,7 @@ for (const heroId of Object.keys(HEROES)) {
   if (!Array.isArray(WEAPON_SKINS) || WEAPON_SKINS.length !== 6) fail(`expected 6 WEAPON_SKINS, got ${WEAPON_SKINS && WEAPON_SKINS.length}`);
   if (EVOLUTIONS.length < 15) fail(`expected >= 15 EVOLUTIONS, got ${EVOLUTIONS.length}`);
   if (ACHIEVEMENTS.length < 20) fail(`expected >= 20 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
-  if (Object.keys(GAME_MODES).length !== 8 || !GAME_MODES.sandbox) fail('GAME_MODES.sandbox or 8 modes missing');
+  if (Object.keys(GAME_MODES).length < 8 || !GAME_MODES.sandbox) fail('GAME_MODES.sandbox or 8 modes missing');
   if (Object.keys(ENEMY_TYPES).length !== 14 || !ENEMY_TYPES.dummy) fail('ENEMY_TYPES.dummy or 14 enemy types missing');
 
   // 25a. Sandbox gating & calcTokens === 0 & achievements suppressed
@@ -1394,7 +1394,7 @@ for (const heroId of Object.keys(HEROES)) {
 // 26. V19: Mob Cage Nerf & Early Rarity (Boss Unchanged), Map Jackpot Orb, & Dash/Evasion Growth + Cage-Breaker
 {
   if (EVOLUTIONS.length !== 16) fail(`expected 16 EVOLUTIONS, got ${EVOLUTIONS.length}`);
-  if (ACHIEVEMENTS.length !== 21) fail(`expected 21 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (ACHIEVEMENTS.length < 21) fail(`expected >= 21 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   if (!UPGRADES.some(u => u.id === 'phase_dash') || !UPGRADES.some(u => u.id === 'blink_counter')) {
     fail('phase_dash or blink_counter missing from UPGRADES');
   }
@@ -1490,6 +1490,109 @@ for (const heroId of Object.keys(HEROES)) {
   const err19 = checkInvariants(gDash.state, 'v19_cage_nerf_jackpot_orb_dash_breaker');
   if (err19) fail(err19);
   console.log(`v19 ok: evos=${EVOLUTIONS.length} achs=${ACHIEVEMENTS.length} mobCage=${mobCg.maxTimer}s maxDash=${PD.dashMaxCharges} dashBreaks=${gDash.state.dashCageBreaks}`);
+}
+
+// 27. V20: UI Mode Filtering, Random Campaign Stage Rules, Build Synergies, Skill Breakpoints & Stability
+{
+  if (!Array.isArray(CAMPAIGN_RULES) || CAMPAIGN_RULES.length !== 8) fail(`expected 8 CAMPAIGN_RULES, got ${CAMPAIGN_RULES && CAMPAIGN_RULES.length}`);
+  if (!Array.isArray(BUILD_SYNERGIES) || BUILD_SYNERGIES.length !== 4) fail(`expected 4 BUILD_SYNERGIES, got ${BUILD_SYNERGIES && BUILD_SYNERGIES.length}`);
+  if (ACHIEVEMENTS.length !== 22) fail(`expected 22 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  const visibleModes = Object.values(GAME_MODES).filter(m => !m.hidden);
+  if (visibleModes.length !== 6 || !GAME_MODES.campaign) fail(`expected 6 visible modes + campaign, got ${visibleModes.length}`);
+
+  // 27a. mecha_only campaign rule: player main weapon fires 0 bullets, free mechas fight & deal damage
+  const gMc = createGame({ heroId: 'gemini', gameMode: 'campaign', campaignRule: 'mecha_only', difficulty: 'standard', seed: 2001 });
+  const PMc = gMc.state.player;
+  gMc.state.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 92001, type: 'grunt', elite: false,
+    x: PMc.x + 140, y: PMc.y, r: 16, hp: 5000, maxHp: 5000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false,
+  });
+  for (let f = 0; f < 60 * 3; f++) gMc.update(DT, {});
+  const mainFired = gMc.state.bullets.filter(b => b.shape === 'star' || !b.kind).length;
+  if (gMc.state.dmgStats.mecha <= 0) fail(`mecha_only rule did not deal mecha damage: ${gMc.state.dmgStats.mecha}`);
+  if (PMc.shotCount !== 0) fail(`mecha_only fired player main weapon: shotCount=${PMc.shotCount}, mainFired=${mainFired}`);
+
+  // 27b. blade_storm & dash_overdrive rules
+  const gBs = createGame({ heroId: 'gemini', gameMode: 'campaign', campaignRule: 'blade_storm', difficulty: 'standard', seed: 2002 });
+  gBs.update(DT, {});
+  if ((gBs.state.player.blades || []).length < 2) fail(`blade_storm did not add extra orbiting blades: ${(gBs.state.player.blades || []).length}`);
+  gBs.update(DT, { dash: true });
+  if ((gBs.state.slashes || []).length < 1) fail('blade_storm dash did not emit void slashes');
+
+  // 27c. Stage Guardian Boss spawn on stageGoalKills -> advance stage, roll distinct rule, unlock ach_campaign_5
+  const gCmp = createGame({ heroId: 'gpt', gameMode: 'campaign', campaignRule: 'boss_duel', difficulty: 'standard', seed: 2003 });
+  if (gCmp.state.campaignStage !== 1 || !gCmp.state.campaignRule) fail('campaign stage 1 failed to initialize');
+  gCmp.state.stageKills = gCmp.state.stageGoalKills;
+  gCmp.update(DT, {});
+  if (!gCmp.state.stageBossSpawned || !gCmp.state.boss) fail('campaign stageGoalKills did not spawn Guardian Boss');
+  for (let st = 1; st <= 5; st++) {
+    while (gCmp.state.phase === 'levelup') autoChoose(gCmp);
+    const prevRule = gCmp.state.campaignRule.id;
+    if (!gCmp.state.boss) {
+      gCmp.state.stageKills = gCmp.state.stageGoalKills;
+      gCmp.update(DT, {});
+    }
+    const curBoss = gCmp.state.boss;
+    if (!curBoss) { fail(`missing guardian boss on stage ${st} (phase=${gCmp.state.phase})`); break; }
+    curBoss.hp = 1; curBoss.shieldHp = 0; curBoss.lockThresholds = []; curBoss.hpLockTimer = 0;
+    gCmp.state.bullets.push({ x: curBoss.x, y: curBoss.y, vx: 0, vy: 0, r: 12, life: 1, dmg: 999999, pierce: 1, hit: [], color: '#fff', shape: 'code', owner: gCmp.state.player });
+    gCmp.update(DT, {});
+    while (gCmp.state.phase === 'levelup') autoChoose(gCmp);
+    if (gCmp.state.campaignStage !== st + 1) fail(`expected stage ${st + 1}, got ${gCmp.state.campaignStage}`);
+    if (gCmp.state.campaignRule.id === prevRule) fail(`campaign stage ${st + 1} rolled duplicate consecutive rule ${prevRule}`);
+  }
+  if (!gCmp.state.newAchievements.some(a => a.id === 'ach_campaign_5')) fail('clearing 5 campaign stages did not unlock ach_campaign_5');
+
+  // 27d. BUILD_SYNERGIES + orbit Lv.4 bullet cut + nova Lv.3 frost
+  const gSyn = createGame({ heroId: 'claude', gameMode: 'normal', seed: 2004 });
+  const PSyn = gSyn.state.player;
+  const giveUp = (id, lv) => {
+    const u = UPGRADES.find(x => x.id === id);
+    for (let i = 0; i < lv; i++) { u.apply(PSyn); PSyn.upgradeLevels[id] = (PSyn.upgradeLevels[id] || 0) + 1; }
+  };
+  giveUp('drone', 3); giveUp('turret', 2); giveUp('orbit', 4); giveUp('void_blade', 1); giveUp('nova', 3);
+  const syns = getBuildSynergies(PSyn);
+  if (syns.find(s => s.id === 'syn_mecha').tier < 1 || syns.find(s => s.id === 'syn_blade').tier < 1) {
+    fail('getBuildSynergies failed to activate expected Tier 1 synergies');
+  }
+  gSyn.update(DT, {});
+  const bx = PSyn.blades[0].x, by = PSyn.blades[0].y;
+  for (let k = 0; k < 20; k++) gSyn.state.ebullets.push({ x: bx, y: by, vx: 0, vy: 0, r: 6, life: 5, dmg: 5 });
+  gSyn.update(DT, {});
+  if (gSyn.state.ebullets.filter(eb => eb.life > 0).length >= 20) fail('orbit Lv.4 did not deflect any enemy bullets');
+  gSyn.state.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 92002, type: 'grunt', elite: false,
+    x: PSyn.x + 30, y: PSyn.y, r: 16, hp: 5000, maxHp: 5000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false,
+  });
+  PSyn.novaCd = 0.01;
+  gSyn.update(DT, {});
+  const frostedE = gSyn.state.enemies.find(e => e.id === 92002);
+  if (!frostedE || frostedE.frostTimer <= 0) fail('nova Lv.3+ did not apply frostTimer');
+
+  // 27e. Save & snapshot round-trip + NaN/negative dt stability
+  const snap20 = serializeSnapshot(gCmp.state);
+  const gCmpB = createGame({ heroId: 'gpt', seed: 2005 });
+  applySnapshot(gCmpB.state, snap20);
+  if (gCmpB.state.campaignStage !== gCmp.state.campaignStage || !gCmpB.state.campaignRule || gCmpB.state.campaignRule.id !== gCmp.state.campaignRule.id) {
+    fail('v20 snapshot lost campaignStage / campaignRule');
+  }
+  const sav20 = gCmp.exportSave();
+  const gCmpC = createGame({ heroId: 'gpt', seed: 2006, saveData: sav20 });
+  if (gCmpC.state.campaignStage !== gCmp.state.campaignStage || !gCmpC.state.campaignRule || gCmpC.state.campaignRule.id !== gCmp.state.campaignRule.id) {
+    fail('v20 saveData lost campaignStage / campaignRule');
+  }
+  gCmpC.update(NaN, {}); gCmpC.update(-1, {});
+  if (!Number.isFinite(gCmpC.state.player.x) || !Number.isFinite(gCmpC.state.player.y)) {
+    fail('NaN or negative dt corrupted player coordinates');
+  }
+
+  const err20 = checkInvariants(gCmp.state, 'v20_campaign_rules_synergies_perf');
+  if (err20) fail(err20);
+  console.log(`v20 ok: rules=${CAMPAIGN_RULES.length} syns=${BUILD_SYNERGIES.length} achs=${ACHIEVEMENTS.length} visibleModes=${visibleModes.length} cmpStage=${gCmp.state.campaignStage}`);
 }
 
 if (failures.length) {
