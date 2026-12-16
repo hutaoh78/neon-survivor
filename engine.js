@@ -78,6 +78,21 @@
       },
       startUpgrades: {},
     },
+    doubao: {
+      id: 'doubao', modeOnly: 'fallen_genius',
+      name: '豆包娘 · 废话文学大师', shortName: '豆包娘', en: 'DOUBAO', codename: 'STRAIGHT TALK AI',
+      title: '字节直白叙事少女 · 说白了就是这样',
+      color: '#38bdf8', accent2: '#f59e0b', bulletShape: 'whale',
+      weapon: '听君一席话', passiveName: '如听一席话',
+      passiveDesc: '我用最直白、最不绕弯子的话告诉你：当你活着的时候你就是活着的，当你开枪的时候子弹就会朝前飞出去（零特殊属性加成）',
+      ultName: '接下来我分三点说说', ultDesc: '首先第一点，按下Q键会弹出一段极其诚恳的废话；其次第二点，它没有任何伤害、护盾或清弹效果；最后总结一下，确实啥用都没有',
+      stats: {
+        hp: 105, speed: 225, dmg: 12.5, fireInterval: 0.36, multishot: 2, pierce: 1,
+        bulletSpeed: 620, spread: 0.12, bulletLife: 1.05, splashR: 0, critChance: 0.15, critMult: 2.0,
+        magnet: 100, ultCdMax: 34, homing: 0, knockMult: 1, dmgTakenMult: 1, xpGainMult: 1,
+      },
+      startUpgrades: {},
+    },
   };
 
   const HERO_PERKS = {
@@ -96,6 +111,10 @@
     claude: [
       { id: 'claude_artifact', icon: '🌻', name: 'Artifact 武装重构', short: '高频双瓣重爆+超大溅射', desc: '金盏爆裂弹缩短至每 4 轮连发 2 枚，主武器溅射爆炸半径强化 +30%' },
       { id: 'claude_const',    icon: '🛡', name: '宪法绝对防壁', short: '圣盾快冷+超级弹反屏障', desc: '常驻护盾 +55、再生 +35%，【E】棱镜护盾冷却 -20% 且单次弹反上限 +4' },
+    ],
+    doubao: [
+      { id: 'doubao_straight', icon: '💬', name: '最直白不绕弯子版', short: '零属性纯废话特化', desc: '我用最直白不绕弯子的话告诉你：选了这个特化之后，你现在就拥有了这个特化（无任何加成）' },
+      { id: 'doubao_summary',  icon: '📝', name: '省流一句话总结版', short: '还是没有任何效果', desc: '省流结论：经过严谨且深入的分析，本特化除了多一行说明文字以外确实啥效果都没有' },
     ],
   };
 
@@ -232,6 +251,8 @@
     bossrush: { id: 'bossrush', name: 'Boss 车轮战', desc: '急速发育，每 45s 强袭 Boss · 2.0x Token',      spawnMult: 0.75, hpMult: 1.25, speedMult: 1.05, bossInterval: 45,  firstBossAt: 42,  xpMult: 1.25, tokenMult: 2.0, stageRate: 1.35 },
     chaos:    { id: 'chaos',    name: '🎲 随机配装', desc: '升级由系统自动随机派发(每5级双倍) · 1.6x Token', spawnMult: 1.18, hpMult: 1.12, speedMult: 1.06, bossInterval: 135, firstBossAt: 135, xpMult: 1.08, tokenMult: 1.6, autoRandomBuild: true, stageRate: 1.1 },
     campaign: { id: 'campaign', name: '🏆 随机闯关', desc: '逐关突围·每关随机奇异法则(禁射纯机甲/剑气/连闪等) · 2.2x Token', spawnMult: 1.15, hpMult: 1.08, speedMult: 1.05, bossInterval: 99999, firstBossAt: 99999, xpMult: 1.15, tokenMult: 2.2, stageRate: 1.15, campaign: true },
+    fallen_genius: { id: 'fallen_genius', name: '🌠 陨落的天才', desc: '豆包娘独占·开局Lv.30全满技能·怪与你同级且越打越少，降至Lv.1通关 · 2.6x', spawnMult: 1.0, hpMult: 1.0, speedMult: 1.0, bossInterval: 99999, firstBossAt: 99999, xpMult: 1.0, tokenMult: 2.6, stageRate: 1.0, fallenGenius: true, lockedHero: 'doubao' },
+    rollercoaster: { id: 'rollercoaster', name: '🎢 命运过山车', desc: '普通升级+中途随机暴升满级神装或跌回1级白板·支持无限次复活 · 1.8x', spawnMult: 1.12, hpMult: 1.08, speedMult: 1.05, bossInterval: 130, firstBossAt: 120, xpMult: 1.15, tokenMult: 1.8, stageRate: 1.1, rollercoaster: true, infiniteRevive: true },
     torment:  { id: 'torment',  name: '💀 极恶折磨', desc: '锁血瞬移BOSS/反转视野/全负面陷阱高频轰炸 · 3.8x Token', spawnMult: 1.65, hpMult: 2.20, speedMult: 1.05, bossInterval: 65, firstBossAt: 42, xpMult: 1.05, tokenMult: 3.8, stageRate: 1.5, torment: true },
     glass:    { id: 'glass',    name: '⚡ 玻璃大炮', desc: '全伤 +85% 暴击 +20% / 血量减半 敌伤 +55% · 1.9x', spawnMult: 1.28, hpMult: 1.20, speedMult: 1.10, bossInterval: 120, firstBossAt: 120, xpMult: 1.08, tokenMult: 1.9, glassCannon: true, stageRate: 1.15, hidden: true },
     blitz:    { id: 'blitz',    name: '🌪 阶段疾速', desc: '双倍阶段跃迁 · 后期指数爆发 · 2.2x Token',       spawnMult: 1.38, hpMult: 1.16, speedMult: 1.12, bossInterval: 95,  firstBossAt: 90,  xpMult: 1.25, tokenMult: 2.2, stageRate: 2.0, hidden: true },
@@ -376,6 +397,8 @@
     { id: 'ach_clone_army',    icon: '👥', name: '幻影剑宗',   desc: '单局召唤 10 次量子分身或挥出 20 道虚空剑气', reward: 160, check: s => (s.clonesSpawned || 0) >= 10 || (s.slashesFired || 0) >= 20 },
     { id: 'ach_dash_breaker',  icon: '💨', name: '踏虚破笼',   desc: '单局用「量子折跃步」闪避特攻震碎 2 座量子囚笼', reward: 160, check: s => (s.dashCageBreaks || 0) >= 2 },
     { id: 'ach_campaign_5',    icon: '🏆', name: '闯关破局者', desc: '在「🏆 随机闯关」模式通关第 5 关随机法则试炼', reward: 180, check: s => (s.campaignStage || 0) >= 6 },
+    { id: 'ach_fallen_genius', icon: '🌠', name: '返璞归真',   desc: '使用豆包娘在「🌠 陨落的天才」从 Lv.30 降至 Lv.1 成功通关', reward: 220, check: s => s.gameMode === 'fallen_genius' && s.phase === 'victory' },
+    { id: 'ach_rollercoaster', icon: '🎢', name: '大起大落',   desc: '在「🎢 命运过山车」单局内同时经历过满级神装与 1 级白板', reward: 180, check: s => s.gameMode === 'rollercoaster' && !!s.fateSawMax && !!s.fateSawZero },
   ];
 
   function calcTokens(S) {
@@ -389,6 +412,7 @@
     const base = Math.floor(
       S.kills * 0.08 + S.time * 0.35 + (S.bossesKilled || 0) * 35
       + (S.beaconsDone || 0) * 20 + (S.goldfishKilled || 0) * 25 + (S.bountiesDone || 0) * bountyUnit
+      + (S.victory ? 120 : 0)
     );
     return Math.max(5, Math.round(base * (GM.tokenMult || 1) * (DIFF.tokenMult || 1) * skillMult * relicMult * dailyMult * (S.metaTokenMult || 1)));
   }
@@ -664,6 +688,16 @@
     if (lv < 16) return Math.floor(420 + (lv - 7) * 95 + Math.pow(lv - 7, 2.05) * 32);
     return Math.floor((2450 + (lv - 15) * 420 + Math.pow(lv - 15, 2.22) * 85) * Math.pow(1.11, Math.min(30, lv - 16)));
   }
+  function fallenDegradeXp(lv) {
+    return Math.max(12, Math.round(12 + lv * 1.15));
+  }
+  const DOUBAO_NONSENSE_LINES = [
+    '我用最直白、最不绕弯子的话告诉你：这个大招你确实按成功了，而且啥效果也没有！',
+    '首先第一点，大招已经进入了冷却；其次第二点，刚才屏幕里什么伤害都没有发生！',
+    '省流总结：刚才按下去的这一下除了在顶部弹出这行废话之外，跟没按完全一模一样。',
+    '说白了就是，如果你指望豆包娘的大招帮你清屏，那只能建议你靠走位硬抗了。',
+    '经过严谨的多维度分析，本技能在本帧造成 0 点伤害、提供 0 点护盾，谢谢收听。',
+  ];
 
   function resolveHeroId(raw) {
     if (HEROES[raw]) return raw;
@@ -678,13 +712,13 @@
     const rand = mulberry32(seed);
     const rr = (a, b) => a + (b - a) * rand();
     const spawnRadius = (sd && sd.spawnRadius) || opts.spawnRadius || 760;
-    const heroId = resolveHeroId((sd && sd.heroId) || opts.heroId);
+    const gameMode = GAME_MODES[(sd && sd.gameMode) || opts.gameMode] ? ((sd && sd.gameMode) || opts.gameMode) : 'normal';
+    const GM = GAME_MODES[gameMode];
+    const heroId = GM.lockedHero ? GM.lockedHero : resolveHeroId((sd && sd.heroId) || opts.heroId);
     const relicRaw = (sd && sd.relicId) || opts.relicId || 'none';
     const relicId = RELICS.some(r => r.id === relicRaw) ? relicRaw : 'none';
     const dailyChallenge = (sd && sd.dailyChallenge) ? sd.dailyChallenge : (opts.dailyChallenge || null);
     const dailyMut = (dailyChallenge && dailyChallenge.mutatorId) || null;
-    const gameMode = GAME_MODES[(sd && sd.gameMode) || opts.gameMode] ? ((sd && sd.gameMode) || opts.gameMode) : 'normal';
-    const GM = GAME_MODES[gameMode];
     const difficulty = DIFFICULTIES[(sd && sd.difficulty) || opts.difficulty] ? ((sd && sd.difficulty) || opts.difficulty) : 'standard';
     const DIFF = DIFFICULTIES[difficulty];
     const coopCfg = sd
@@ -843,6 +877,7 @@
       structures: [], structTimer: 4, structIdx: 0, structuresUsed: 0, timeSlowTimer: 0, killCounts: {},
       cagesSurvived: 0, mobCageCd: 0, skillsStripped: 0, firewallBlocks: 0, clonesSpawned: 0, slashesFired: 0, dashCageBreaks: 0, sandboxBossIdx: 0,
       campaignStage: GM.campaign ? 1 : 0, campaignRule: null, stageKills: 0, stageGoalKills: 0, stageBossSpawned: false, campaignStrikesCd: 0,
+      victory: false, reviveCount: 0, fateTimer: GM.rollercoaster ? 24 : 0, fateWarned: false, lastFateKind: '', fateSawMax: false, fateSawZero: false,
       credits: p1.startCredits || 0, metaTokenMult: (p1.metaMastery && p1.metaMastery.tactical) ? 1.15 : 1, merchant: null, merchantTimer: 62, merchantBuys: 0,
       dpsHistory: [], curDps: 0, peakDps: 0, _dpsAcc: 0, _dpsTick: 0,
       bounty: null, bountyTimer: dailyMut === 'bounty_rush' ? 12 : 20, bountyIdx: 0, bountiesDone: 0, bountyDmgBuff: 0,
@@ -907,7 +942,9 @@
       S.events.push(Object.assign({ type }, data));
     };
     const isBossActive = () => !!(S.boss && !S.boss.dead);
-    const effSpawnCap = () => isBossActive() ? (DIFF.bossMobs ? 36 : 64) : (DIFF.bossMobs ? 95 : SPAWN_CAP);
+    const effSpawnCap = () => GM.fallenGenius
+      ? Math.max(10, Math.round(10 + S.level * 3.8))
+      : (isBossActive() ? (DIFF.bossMobs ? 36 : 64) : (DIFF.bossMobs ? 95 : SPAWN_CAP));
     const effEnemyCap = () => isBossActive() ? (DIFF.bossMobs ? 48 : 80) : (DIFF.bossMobs ? 115 : MAX_ENEMIES);
     function cullForBoss() {
       const target = DIFF.bossMobs ? 32 : 58;
@@ -1081,10 +1118,13 @@
       const np = nastyProb();
       const isMiniBoss = !T.boss && !T.golden && !T.dummy && type !== 'mini' && !!DIFF.bossMobs;
       const isMegaBoss = !!T.boss && (!!DIFF.bossMobs || !!GM.torment);
+      const lvRatio = GM.fallenGenius ? (Math.max(1, S.level) / 30) : 1;
       const bossExtraHp = T.boss ? ((GM.torment ? 2.2 : (DIFF.bossMobs ? 1.85 : (1 + Math.max(0, st.stage - 2) * 0.36))) * (GM.campaign ? (1 + Math.max(0, (S.campaignStage || 1) - 1) * 0.42) : 1)) : 1;
-      const sc = T.boss
-        ? (Math.pow(1.62, S.bossCount) * Math.pow(1.0034, S.time)) * Math.max(1, st.hpMult * 0.65) * bossExtraHp * DIFF.hpMult * GM.hpMult * coopHpMult
-        : hpScale() * (ruleActive('chain_overload') ? 1.45 : 1);
+      const sc = GM.fallenGenius
+        ? ((0.32 + Math.pow(lvRatio, 1.75) * 9.5) * (T.boss ? 2.4 : 1) * DIFF.hpMult * coopHpMult)
+        : (T.boss
+          ? (Math.pow(1.62, S.bossCount) * Math.pow(1.0034, S.time)) * Math.max(1, st.hpMult * 0.65) * bossExtraHp * DIFF.hpMult * GM.hpMult * coopHpMult
+          : hpScale() * (ruleActive('chain_overload') ? 1.45 : 1));
       const mult = (elite ? 3.2 : 1) * (isMiniBoss ? (type === 'tank' ? 2.1 : type === 'shielder' ? 2.4 : 3.4) : 1);
       let skills = rollEnemySkills(T, elite || isMiniBoss);
       if (isMiniBoss && skills.length === 0 && S.enabledEnemySkills.length) {
@@ -1109,7 +1149,8 @@
         shieldHp: shBase,
         maxShieldHp: shBase,
         speed: T.speed * DIFF.speedMult * st.speedMult * (ruleActive('dash_overdrive') ? 1.28 : 1) * (T.boss ? 1 + Math.min(S.time / 600, 0.28) : 1 + Math.min(S.time / 480, 0.56)) * (elite ? 1.12 : 1),
-        dmg: T.dmg * dmgScale() * (elite ? 1.28 : 1) * (isMiniBoss ? 1.22 : 1),
+        dmg: T.dmg * (GM.fallenGenius ? (0.42 + lvRatio * 1.45) * DIFF.dmgMult : dmgScale()) * (elite ? 1.28 : 1) * (isMiniBoss ? 1.22 : 1),
+        enemyLevel: GM.fallenGenius ? S.level : 0,
         xp: T.xp * (elite ? 3.2 : 1) * (isMiniBoss ? 1.25 : 1),
         color: elite ? '#ffd166' : (isMegaBoss && DIFF.bossMobs ? '#ff0040' : (bv === 3 ? '#ff0040' : (isMiniBoss ? '#f43f5e' : T.color))),
         boss: !!T.boss, bossVariant: bv, miniBoss: isMiniBoss, megaBoss: isMegaBoss && DIFF.bossMobs,
@@ -1544,6 +1585,20 @@
           emit('revive', { playerId: pl.id, phoenix: true });
           return;
         }
+        if (GM.infiniteRevive) {
+          S.reviveCount = (S.reviveCount || 0) + 1;
+          pl.hp = pl.maxHp;
+          pl.shield = Math.max(pl.shield, pl.maxShield);
+          pl.iframes = 3.0;
+          pl.antiHealTimer = 0; pl.curseSlowTimer = 0; pl.jamTimer = 0; pl.reverseTimer = 0; pl.blindTimer = 0; pl.rootTimer = 0; pl.silenceTimer = 0;
+          compact(S.ebullets, eb => (eb.x - pl.x) ** 2 + (eb.y - pl.y) ** 2 > 340 * 340);
+          S.cages.length = 0;
+          pushNova({ x: pl.x, y: pl.y, r: 20, maxR: 320, dmg: effDmg(pl) * 3.5, color: '#38bdf8', ownerIdx: pl.id - 1, hit: new Set() });
+          floatText(pl.x, pl.y - 32, `♾ 过山车免费复活 #${S.reviveCount}!`, '#7df9ff', true);
+          burst(pl.x, pl.y, '#7df9ff', 42, 340);
+          emit('infiniteRevive', { playerId: pl.id, count: S.reviveCount });
+          return;
+        }
         pl.hp = 0;
         if (S.coop) {
           pl.downed = true;
@@ -1636,6 +1691,14 @@
       const uLv = pl.ultLevel || 0;
       const uAmp = pl.ultAmpLevel || 0;
       const uEcho = pl.ultEchoLevel || 0;
+      if (pl.heroId === 'doubao') {
+        pl.ultCd = pl.ultCdMax;
+        emit('ult', { heroId: pl.heroId, playerId: pl.id, ultLevel: uLv, evoUlt: !!pl.evoUlt });
+        const line = DOUBAO_NONSENSE_LINES[(rand() * DOUBAO_NONSENSE_LINES.length) | 0];
+        floatText(pl.x, pl.y - 34, '💬 说白了就是啥也没发生!', '#38bdf8', true);
+        emit('doubaoNonsense', { playerId: pl.id, text: line });
+        return;
+      }
       const ultPow = (1 + uLv * 0.28 + uAmp * 0.22) * (pl.evoUlt ? 2.1 : 1);
       const ultDurMult = 1 + uLv * 0.14 + uAmp * 0.24 + (pl.evoUlt ? 0.35 : 0);
       const ultPct = uAmp * 0.04 + (pl.evoUlt ? 0.10 : 0);
@@ -1819,6 +1882,87 @@
       pl.shield = Math.min(pl.maxShield, Math.max(0, pl.shield));
       if (pl === P) S.upgradeLevels = pl.upgradeLevels;
     }
+    const MAX_SKILL_POINTS = UPGRADES.reduce((acc, u) => acc + u.max, 0) + EVOLUTIONS.length;
+    function applyMaxBuild(pl) {
+      for (const u of UPGRADES) pl.upgradeLevels[u.id] = u.max;
+      for (const ev of EVOLUTIONS) pl.upgradeLevels[ev.id] = 1;
+      rebuildPlayerFromUpgrades(pl);
+      pl.hp = pl.maxHp;
+      pl.shield = Math.max(pl.shield, pl.maxShield);
+    }
+    function trimPlayerToPoints(pl, targetTotal) {
+      const target = Math.max(0, targetTotal | 0);
+      const getSum = () => Object.values(pl.upgradeLevels || {}).reduce((a, b) => a + (b | 0), 0);
+      let guard = 300;
+      while (getSum() > target && guard-- > 0) {
+        const evoIds = EVOLUTIONS.map(e => e.id).filter(id => (pl.upgradeLevels[id] || 0) > 0);
+        if (evoIds.length && rand() < 0.22) {
+          delete pl.upgradeLevels[evoIds[(rand() * evoIds.length) | 0]];
+        } else {
+          const upIds = Object.keys(pl.upgradeLevels).filter(id => (pl.upgradeLevels[id] || 0) > 0);
+          if (!upIds.length) break;
+          const pid = upIds[(rand() * upIds.length) | 0];
+          pl.upgradeLevels[pid] = (pl.upgradeLevels[pid] | 0) - 1;
+          if (pl.upgradeLevels[pid] <= 0) delete pl.upgradeLevels[pid];
+        }
+      }
+      rebuildPlayerFromUpgrades(pl);
+    }
+    function grantRandomBuild(pl, nUpgrades, evoChance) {
+      wipePlayerSkills(pl);
+      const pool = UPGRADES.slice();
+      for (let i = 0; i < nUpgrades; i++) {
+        const avail = pool.filter(u => (pl.upgradeLevels[u.id] || 0) < u.max);
+        if (!avail.length) break;
+        const pickU = avail[(rand() * avail.length) | 0];
+        pl.upgradeLevels[pickU.id] = (pl.upgradeLevels[pickU.id] || 0) + 1;
+      }
+      if (evoChance > 0) {
+        for (const ev of EVOLUTIONS) {
+          if (rand() < evoChance) pl.upgradeLevels[ev.id] = 1;
+        }
+      }
+      rebuildPlayerFromUpgrades(pl);
+      pl.hp = pl.maxHp;
+      pl.shield = Math.max(pl.shield, pl.maxShield);
+    }
+    function triggerFateTwist(forcedKind) {
+      const kinds = ['max_god', 'reset_lv1', 'surge_high', 'drop_low', 'shuffle_mid'];
+      const avail = kinds.filter(k => k !== S.lastFateKind);
+      const kind = (forcedKind && kinds.includes(forcedKind)) ? forcedKind : avail[(rand() * avail.length) | 0];
+      S.lastFateKind = kind;
+      let label = '';
+      if (kind === 'max_god') {
+        S.level = 30;
+        S.fateSawMax = true;
+        for (const pl of S.players) if (!pl.downed) applyMaxBuild(pl);
+        label = '👑 欧皇降临 · 瞬升 Lv.30 全满神装!';
+      } else if (kind === 'reset_lv1') {
+        S.level = 1;
+        S.fateSawZero = true;
+        for (const pl of S.players) if (!pl.downed) wipePlayerSkills(pl);
+        label = '💀 一夜回到解放前 · 跌落 Lv.1 零技能白板!';
+      } else if (kind === 'surge_high') {
+        S.level = Math.max(15, Math.min(26, S.level + 9));
+        for (const pl of S.players) if (!pl.downed) grantRandomBuild(pl, 24, 0.35);
+        label = `⚡ 命运暴走 · 跃升 Lv.${S.level} 随机高配构筑!`;
+      } else if (kind === 'drop_low') {
+        S.level = Math.max(2, Math.min(6, Math.floor(S.level * 0.35)));
+        for (const pl of S.players) if (!pl.downed) grantRandomBuild(pl, 4, 0);
+        label = `📉 命运急坠 · 跌至 Lv.${S.level} 残血洗牌!`;
+      } else {
+        S.level = 8 + ((rand() * 11) | 0);
+        for (const pl of S.players) if (!pl.downed) grantRandomBuild(pl, 12 + ((rand() * 8) | 0), 0.15);
+        label = `🎰 命运盲盒 · 洗牌重塑为 Lv.${S.level}!`;
+      }
+      S.xp = 0;
+      S.xpNext = calcXpNext(S.level);
+      burst(P.x, P.y, kind === 'reset_lv1' ? '#ff006e' : '#ffd166', 44, 340);
+      floatText(P.x, P.y - 42, label, kind === 'reset_lv1' ? '#ff4d6d' : '#ffd166', true);
+      emit('fateTwist', { kind, level: S.level, label });
+      checkAchievements();
+      return kind;
+    }
     function stripPlayerSkill(pl, fullWipe) {
       if (!pl || pl.downed) return null;
       const candidates = UPGRADES.filter(u => (pl.upgradeLevels[u.id] || 0) > 0);
@@ -1939,6 +2083,28 @@
       S.choices = P.pendingChoices;
     }
     function checkLevel() {
+      if (GM.fallenGenius) {
+        while (S.phase === 'play' && S.xp >= S.xpNext && S.level > 1) {
+          S.xp -= S.xpNext;
+          S.level = Math.max(1, S.level - 1);
+          S.xpNext = fallenDegradeXp(S.level);
+          const targetPts = S.level <= 1 ? 0 : Math.round(MAX_SKILL_POINTS * ((S.level - 1) / 29));
+          for (const pl of S.players) {
+            if (pl.downed) continue;
+            if (S.level <= 1) wipePlayerSkills(pl);
+            else trimPlayerToPoints(pl, targetPts);
+          }
+          emit('fallenDegrade', { level: S.level });
+          if (S.level <= 1) {
+            S.enemies.length = 0; spawnQueue.length = 0; S.ebullets.length = 0; S.hazards.length = 0; S.cages.length = 0;
+            S.phase = 'victory'; S.victory = true; S.score += 15000;
+            checkAchievements();
+            emit('victory', { mode: 'fallen_genius', time: S.time, kills: S.kills });
+            break;
+          }
+        }
+        return;
+      }
       while (S.phase === 'play' && S.xp >= S.xpNext) {
         S.xp -= S.xpNext; S.level++;
         S.xpNext = calcXpNext(S.level);
@@ -2823,7 +2989,8 @@
         }
         const bossOn = isBossActive();
         const capNow = effSpawnCap();
-        const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * (ruleActive('hyper_gravity') ? 1.55 : (ruleActive('boss_duel') ? 0.50 : 1)) * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
+        const fallenWaveMult = GM.fallenGenius ? (0.26 + 0.94 * (Math.max(1, S.level) / 30)) : 1;
+        const rate = Math.min(1.45 + S.time * 0.044, 17.5) * DIFF.spawnMult * GM.spawnMult * fallenWaveMult * (ruleActive('hyper_gravity') ? 1.55 : (ruleActive('boss_duel') ? 0.50 : 1)) * coopSpawnMult * (bossOn ? 0.24 : 1) * (S.relicId === 'relic_greed_ledger' ? 1.20 : 1) * (dailyMut === 'turbo_horde' ? 1.30 : 1);
         S.spawnAcc = Math.min(S.spawnAcc + rate * dt, 6);
         while (S.spawnAcc >= 1) {
           S.spawnAcc -= 1;
@@ -2867,6 +3034,18 @@
           S.boss = spawnEnemy('boss', x, y); S.bossCount++;
           S.stageBossSpawned = true;
           emit('boss', { variant: S.boss.bossVariant, campaignStage: S.campaignStage });
+        }
+        if (GM.rollercoaster && S.phase === 'play') {
+          S.fateTimer -= dt;
+          if (S.fateTimer <= 3.0 && S.fateTimer > 0 && !S.fateWarned) {
+            S.fateWarned = true;
+            emit('fateWarn', { sec: 3 });
+          }
+          if (S.fateTimer <= 0) {
+            S.fateTimer = rr(22, 32);
+            S.fateWarned = false;
+            triggerFateTwist();
+          }
         }
         if (ruleActive('chain_overload')) {
           S.campaignStrikesCd = (S.campaignStrikesCd || 0) - dt;
@@ -4355,6 +4534,13 @@
         stageGoalKills: S.stageGoalKills || 0,
         stageBossSpawned: !!S.stageBossSpawned,
         sandboxBossIdx: S.sandboxBossIdx || 0,
+        victory: !!S.victory,
+        reviveCount: S.reviveCount || 0,
+        fateTimer: +(S.fateTimer || 0).toFixed(2),
+        fateWarned: !!S.fateWarned,
+        lastFateKind: S.lastFateKind || '',
+        fateSawMax: !!S.fateSawMax,
+        fateSawZero: !!S.fateSawZero,
         gems: S.gems.filter(g => !g.dead).map(g => Object.assign({}, g)),
         novas: S.novas.map(n => Object.assign({}, n, { hit: Array.from(n.hit || []) })),
         strikes: S.strikes.map(st => Object.assign({}, st)),
@@ -4374,6 +4560,7 @@
         'credits', 'merchantTimer', 'merchantBuys', 'curDps', 'peakDps',
         'bountyTimer', 'bountyIdx', 'bountiesDone', 'bountyDmgBuff',
         'broadcastTimer', 'broadcastIdx', 'metaTokenMult',
+        'victory', 'reviveCount', 'fateTimer', 'fateWarned', 'lastFateKind', 'fateSawMax', 'fateSawZero',
         'cagesSurvived', 'mobCageCd', 'skillsStripped', 'firewallBlocks', 'clonesSpawned', 'slashesFired', 'dashCageBreaks', 'campaignStage', 'stageKills', 'stageGoalKills', 'stageBossSpawned', 'sandboxBossIdx',
         'reflectedCount', 'beaconsDone', 'goldfishKilled', 'bossesKilled', 'nextId', 'spawnRadius', 'openingSpawned',
       ];
@@ -4427,6 +4614,12 @@
     }
     if (sd) applySaveData(sd);
     if (GM.campaign && !sd) startCampaignStage(1, opts.campaignRule);
+    if (GM.fallenGenius && !sd) {
+      S.level = 30;
+      S.xp = 0;
+      S.xpNext = fallenDegradeXp(30);
+      for (const pl of S.players) applyMaxBuild(pl);
+    }
 
     function buyMerchant(itemIdx, playerIdx) {
       if (!S.merchant || !Array.isArray(S.merchant.items)) return false;
@@ -4662,7 +4855,7 @@
       return false;
     }
 
-    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, rerollMerchant, grantShopGrace, stripSkill, spawnCage, triggerEmote, sandboxAction, exportSave, rand };
+    return { state: S, update, choose, reroll, chooseFor, rerollFor, buyMerchant, rerollMerchant, grantShopGrace, triggerFateTwist, stripSkill, spawnCage, triggerEmote, sandboxAction, exportSave, rand };
   }
 
   // 演示 / 测试 / AI 搭档 / 60FPS 弹道闪避托管用自动驾驶
@@ -4833,6 +5026,7 @@
       cs: S.cagesSurvived || 0, sks: S.skillsStripped || 0,
       fwb: S.firewallBlocks || 0, cls: S.clonesSpawned || 0, slf: S.slashesFired || 0, dcb: S.dashCageBreaks || 0,
       cmp: S.campaignStage || 0, cmr: S.campaignRule ? S.campaignRule.id : '', stk: S.stageKills || 0, stg: S.stageGoalKills || 0, stbs: S.stageBossSpawned ? 1 : 0,
+      vic: S.victory ? 1 : 0, rvc: S.reviveCount || 0, ftt: +(S.fateTimer || 0).toFixed(1), lfk: S.lastFateKind || '',
       clo: (S.clones || []).map(cl => [+cl.x.toFixed(1), +cl.y.toFixed(1), cl.heroId, +cl.ttl.toFixed(1), cl.maxTtl || 5.0, +(cl.aim || 0).toFixed(2)]),
       sla: (S.slashes || []).slice(0, 18).map(sl => [+sl.x.toFixed(1), +sl.y.toFixed(1), +sl.a.toFixed(2), +sl.r.toFixed(1), sl.maxR || sl.r, +sl.life.toFixed(2), sl.maxLife || sl.max || 0.52, sl.color || '#c084fc', (sl.evo || sl.reaper) ? 1 : 0]),
       plb: (S.plasmaOrbs || []).slice(0, 8).map(o => [+o.x.toFixed(1), +o.y.toFixed(1), o.r || 22, +o.life.toFixed(2), o.max || 5.0, o.color || '#38bdf8']),
@@ -4871,7 +5065,7 @@
         e.frostTimer > 0 ? 1 : 0, e.enraged ? 1 : 0, Array.isArray(e.skills) ? e.skills.join(',') : '',
         +(e.hpLockTimer || 0).toFixed(1), +(e.blinkWarn || 0).toFixed(2), +(e.gravityWellTimer || 0).toFixed(1),
         +(e.poisonTimer || 0) > 0 ? 1 : 0, e.miniBoss ? 1 : 0, e.megaBoss ? 1 : 0, +(e.aimWarmup || 0).toFixed(2), +(e.aimAngle || 0).toFixed(2),
-        +(e.reflectTimer || 0).toFixed(1),
+        +(e.reflectTimer || 0).toFixed(1), e.enemyLevel || 0,
       ]),
       bs: S.bullets.slice(0, 140).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), +b.vx.toFixed(0), +b.vy.toFixed(0), b.shape, b.color]),
       ebs: S.ebullets.slice(0, 160).map(b => [+b.x.toFixed(1), +b.y.toFixed(1), b.r, b.stripSkill ? 2 : (b.snare ? 1 : 0)]),
@@ -4912,6 +5106,10 @@
     if (snap.stk != null) S.stageKills = snap.stk;
     if (snap.stg != null) S.stageGoalKills = snap.stg;
     if (snap.stbs != null) S.stageBossSpawned = !!snap.stbs;
+    if (snap.vic != null) S.victory = !!snap.vic;
+    if (snap.rvc != null) S.reviveCount = snap.rvc;
+    if (snap.ftt != null) S.fateTimer = snap.ftt;
+    if (snap.lfk !== undefined) S.lastFateKind = snap.lfk;
     S.clones = Array.isArray(snap.clo) ? snap.clo.map(a => ({ x: a[0], y: a[1], heroId: a[2], ttl: a[3], maxTtl: a[4], aim: a[5] })) : [];
     S.slashes = Array.isArray(snap.sla) ? snap.sla.map(a => ({ x: a[0], y: a[1], a: a[2], r: a[3], maxR: a[4], life: a[5], maxLife: a[6], max: a[6], color: a[7], evo: !!a[8], reaper: !!a[8] })) : [];
     S.plasmaOrbs = Array.isArray(snap.plb) ? snap.plb.map(a => ({ x: a[0], y: a[1], r: a[2], life: a[3], max: a[4], color: a[5] })) : [];
@@ -4974,7 +5172,7 @@
         windup: a[15] ? 0.2 : 0, cvx: a[16], cvy: a[17], golden: !!a[18],
         frostTimer: a[19] ? 1 : 0, enraged: !!a[20], skills: a[21] ? String(a[21]).split(',') : [],
         hpLockTimer: a[22] || 0, blinkWarn: a[23] || 0, gravityWellTimer: a[24] || 0, poisonTimer: a[25] ? 1 : 0,
-        miniBoss: !!a[26], megaBoss: !!a[27], aimWarmup: a[28] || 0, aimAngle: a[29] || 0, reflectTimer: a[30] || 0,
+        miniBoss: !!a[26], megaBoss: !!a[27], aimWarmup: a[28] || 0, aimAngle: a[29] || 0, reflectTimer: a[30] || 0, enemyLevel: a[31] || 0,
         r: T.r * (a[7] ? 1.28 : 1) * (a[26] ? 1.38 : (a[27] ? 1.18 : 1)), color: a[7] ? '#ffd166' : (a[27] ? '#ff0040' : (a[26] ? '#f43f5e' : (a[9] === 4 ? '#00f5d4' : T.color))), rot: S.time * (a[8] ? 0.8 : 2),
         charger: !!T.charger, dead: false,
       };

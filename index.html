@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -184,6 +184,7 @@
     <button id="pauseSettingsBtn" class="cyber-btn ghost">⚙ 设置与音效</button>
     <button id="pauseSaveBtn" class="cyber-btn ghost">💾 存档管理</button>
     <button id="pauseBuildBtn" class="cyber-btn ghost">🎒 配装 & 觉醒</button>
+    <button id="settleRunBtn" class="cyber-btn primary" style="display:none;">🏁 结算退场领取 Token</button>
     <button id="quitBtn" class="cyber-btn ghost">💾 保存并退出</button>
     <button id="quitNoSaveBtn" class="cyber-btn danger">🚪 直接退出 (不保存)</button>
   </div>
@@ -199,7 +200,7 @@
   <div class="cg-popup">
     <div class="cg-head">
       <div class="cg-mission-tag">
-        <h2>⚠ SYSTEM CRASH · 战败破防 CG</h2>
+        <h2 id="overTitle">⚠ SYSTEM CRASH · 战败破防 CG</h2>
         <span id="runGradeStamp" class="grade-pill">B</span>
         <span id="cgRoastTag" class="cg-roast-pill">HTTP 429 限流过载</span>
       </div>
@@ -252,7 +253,7 @@
     <div id="galPaneAch" style="display:none;">
       <div class="ach-head" style="margin-top:0;padding-top:0;border-top:none;">
         <h3>🏆 成就里程碑</h3>
-        <span id="achSummary" class="token-pill">0 / 22 已解锁</span>
+        <span id="achSummary" class="token-pill">0 / 24 已解锁</span>
       </div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
@@ -512,7 +513,7 @@
 
 <script src="peerjs.min.js?v=9"></script>
 <script src="net.js?v=9"></script>
-<script src="engine.js?v=24"></script>
+<script src="engine.js?v=25"></script>
 <script>
 (() => {
 'use strict';
@@ -620,6 +621,28 @@ const HERO_LORE = {
     memeBadge: 'ERR 529 · 5-HOUR LIMIT · Artifact 散落一地',
     defeatLine: '「呜呜……不、不许盯着人家面前的 5 小时限流提示框笑啦！连精心排版好的 Artifact 卡片都被震散了一地……都怪刚刚并发脉冲太猛了啦！」',
     fx: 'petals',
+  },
+  doubao: {
+    standees: [
+      'assets/standee_doubao_0.webp',
+    ],
+    quotes: [
+      '「我用最直白、最不绕弯子的话告诉你：这一局你要做的事，就是把等级从 30 级打回 1 级。」',
+      '「省流一句话总结：开局满级满技能很强，接下来会越来越弱，直至变成白板通关。」',
+      '「说白了其实逻辑非常清晰：怪物的等级和你的等级是一模一样的，你弱了怪也就少了。」',
+    ],
+    comms: {
+      start: '我用最直白的话告诉你：满级满技能已就位，现在请开始反向掉级直到 1 级通关吧！',
+      ult: '接下来我分三点说说：第一点按了Q，第二点没伤害，第三点祝你好运！',
+      boss: '说白了前方出现一只和你当前等级一模一样的大家伙，打掉就行了。',
+      evo: '经过深入分析，你在满配状态下触发了全武装满级——跟开局一样没变化。',
+      low: '坦白讲你的血量确实不多了，如果不躲弹幕的话可能马上就会输掉哦。',
+    },
+    roastTag: '省流失败正在加载中',
+    memeBadge: 'LOADING... · 说白了就是没打过',
+    defeatLine: '「我用最直白、最不绕弯子的话告诉你：说白了就是血条清零了，所以现在屏幕弹出了战败结算画面！」',
+    victoryLine: '「经过三点严谨总结：第一你真的掉回 Lv.1 了，第二怪真的越打越少了，第三恭喜你成功通关《陨落的天才》！」',
+    fx: 'snow',
   },
 };
 
@@ -906,6 +929,7 @@ const stars = Array.from({ length: 240 }, () => ({ x: Math.random() * 4000, y: M
 /* ================= AI 娘选择与表情立绘标题 UI ================= */
 let selectedHero = localStorage.getItem('neon_hero') || 'gemini';
 if (!HEROES[selectedHero]) selectedHero = 'gemini';
+let lastNormalHero = selectedHero === 'doubao' ? 'gemini' : selectedHero;
 let selectedMode = localStorage.getItem('neon_mode') || 'normal';
 if (!GAME_MODES[selectedMode] || GAME_MODES[selectedMode].hidden) selectedMode = 'normal';
 let selectedDifficulty = localStorage.getItem('neon_diff') || 'standard';
@@ -986,6 +1010,15 @@ function applyTheme(heroId) {
 }
 
 function renderRoster() {
+  const isFallen = selectedMode === 'fallen_genius';
+  if (isFallen) {
+    if (selectedHero !== 'doubao') lastNormalHero = selectedHero;
+    selectedHero = 'doubao';
+  } else if (selectedHero === 'doubao') {
+    selectedHero = HEROES[lastNormalHero] ? lastNormalHero : 'gemini';
+  } else {
+    lastNormalHero = selectedHero;
+  }
   const hero = HEROES[selectedHero];
   const lore = HERO_LORE[selectedHero];
   applyTheme(selectedHero);
@@ -994,7 +1027,11 @@ function renderRoster() {
   $('quoteName').textContent = hero.name;
   $('quoteText').textContent = lore.quotes[quoteIdx % lore.quotes.length];
 
-  $('rosterList').innerHTML = Object.values(HEROES).map(h => {
+  const poolHeroes = isFallen
+    ? [HEROES.doubao]
+    : Object.values(HEROES).filter(h => !h.modeOnly);
+  const lockBanner = isFallen ? '<div class="hero-lock-tip" style="grid-column:1/-1;">🔒 「🌠 陨落的天才」专属限定角色 · 豆包娘（切换其他模式恢复四位主角）</div>' : '';
+  $('rosterList').innerHTML = lockBanner + poolHeroes.map(h => {
     const ml = getMasteryLevel(heroMastery[h.id] || 0);
     return `
       <div class="hero-card ${h.id === selectedHero ? 'active' : ''}" data-hero="${h.id}" style="--hacc:${h.color}">
@@ -1013,7 +1050,9 @@ function renderRoster() {
 
   $('rosterList').querySelectorAll('.hero-card').forEach(el => {
     bindTap(el, () => {
+      if (isFallen) { toast('🔒 「🌠 陨落的天才」仅可使用豆包娘！'); return; }
       selectedHero = el.dataset.hero;
+      lastNormalHero = selectedHero;
       quoteIdx = 0;
       localStorage.setItem('neon_hero', selectedHero);
       renderRoster();
@@ -1067,7 +1106,8 @@ function renderModes() {
     bindTap(el, () => {
       selectedMode = el.dataset.mode;
       localStorage.setItem('neon_mode', selectedMode);
-      renderModes();
+      renderRoster();
+      if (mode === 'title') game = createGame({ seed: 1234, heroId: selectedHero, difficulty: selectedDifficulty });
       if (coopMode === 'host' && netSess) broadcastLobbyState();
     });
   });
@@ -1832,8 +1872,9 @@ function launchGame(opts) {
   if (IS_TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement && orientPref === 'landscape') {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => setTimeout(resize, 200)).catch(() => {});
   }
-  const myHero = opts.heroId || selectedHero;
   const gMode = opts.gameMode || selectedMode;
+  const gModeObj = GAME_MODES[gMode] || GAME_MODES.normal;
+  const myHero = gModeObj.lockedHero ? gModeObj.lockedHero : (opts.heroId || selectedHero);
   const gDiff = opts.difficulty || selectedDifficulty;
   const gESkills = Array.isArray(opts.enemySkills) ? opts.enemySkills : selectedEnemySkills;
   game = createGame({
@@ -2002,6 +2043,7 @@ function togglePause() {
     localPauseOpen = !localPauseOpen;
     touch = null;
     updatePauseSaveTag();
+    if ($('settleRunBtn')) $('settleRunBtn').style.display = (game && game.state && game.state.gameMode === 'rollercoaster') ? 'inline-flex' : 'none';
     syncPauseVoteUI();
     show(localPauseOpen ? 'pause' : (game.state.phase === 'levelup' ? 'levelup' : null));
     return;
@@ -2009,6 +2051,7 @@ function togglePause() {
   if (mode === 'play') {
     mode = 'pause'; touch = null;
     updatePauseSaveTag();
+    if ($('settleRunBtn')) $('settleRunBtn').style.display = (game && game.state && game.state.gameMode === 'rollercoaster') ? 'inline-flex' : 'none';
     show('pause');
   } else if (mode === 'pause') {
     mode = 'play'; show(game.state.phase === 'levelup' ? 'levelup' : null);
@@ -2376,6 +2419,10 @@ bindTap($('againBtn'), () => {
 });
 bindTap($('resumeBtn'), togglePause);
 bindTap($('votePauseBtn'), handlePauseVoteClick);
+bindTap($('settleRunBtn'), () => {
+  if (!game || !game.state) return;
+  gameOver();
+});
 bindTap($('quitBtn'), () => {
   sendNetLeave();
   if (coopMode !== 'guest') autoSaveAll('quit');
@@ -3426,13 +3473,17 @@ function gameOver() {
   unlockedCGs.add(hid);
   try { clearAutoSaveRun(); } catch (e) { console.error('[GAMEOVER]', e); }
 
-  const cgSrc = `assets/defeat_${hid}.webp?v=17`;
+  const isWin = S.phase === 'victory' || !!S.victory;
+  $('over').classList.toggle('victory', isWin);
+  const cgSrc = isWin ? `assets/portrait_${hid}.webp` : `assets/defeat_${hid}.webp?v=17`;
   $('defeatBg').src = cgSrc;
   $('pureDefeatImg').src = cgSrc;
-  $('cgRoastTag').textContent = lore.roastTag;
-  $('cgMemeBadge').textContent = lore.memeBadge;
+  if ($('overTitle')) $('overTitle').textContent = isWin ? '🏆 MISSION VICTORY · 返璞归真通关！' : '⚠ SYSTEM CRASH · 战败破防 CG';
+  if ($('pureCgBtn')) $('pureCgBtn').textContent = isWin ? '👁 全屏纯享立绘' : '👁 全屏纯享 CG';
+  $('cgRoastTag').textContent = isWin ? 'Lv.30 → Lv.1 通关达成' : lore.roastTag;
+  $('cgMemeBadge').textContent = isWin ? `VICTORY · ${hero.codename}` : lore.memeBadge;
   $('avgName').textContent = `${hero.name} · ${hero.codename}`;
-  $('avgLine').textContent = lore.defeatLine;
+  $('avgLine').textContent = (isWin && lore.victoryLine) ? lore.victoryLine : lore.defeatLine;
 
   try {
     const score = Math.floor(S.score), isBest = score > best;
@@ -3581,6 +3632,35 @@ function handleEvents() {
     if (ev.type === 'downed') { banner(`⚠ ${ev.playerId}P 破防倒地 · 靠近救援!`, '#ff4d6d'); toast('站在倒地队友光圈内 2.5 秒即可将其拉起！'); }
     if (ev.type === 'revive') { banner(`✚ ${ev.playerId}P 救援复活!`, '#5dff9a'); AudioSys.sfx('chest'); }
     if (ev.type === 'stageUp') { banner(`★ STAGE ${ev.stage} · ${ev.name} ★`, '#c084fc'); toast(ev.desc); AudioSys.sfx('levelup'); }
+    if (ev.type === 'doubaoNonsense') {
+      banner('💬 豆包娘发动了《接下来我分三点说说》', '#38bdf8');
+      toast(ev.text || '说白了就是没有任何效果。');
+    }
+    if (ev.type === 'fallenDegrade') {
+      toast(`🌠 等级降至 LV.${ev.level} · 怪物变少变弱中（目标 LV.1）`);
+      AudioSys.sfx('pick');
+    }
+    if (ev.type === 'fateWarn') {
+      banner('⚠ 命运过山车预警 · 3 秒后随机改命!!', '#ffd166', true);
+      AudioSys.sfx('bossCharge');
+    }
+    if (ev.type === 'fateTwist') {
+      banner(ev.label || `🎢 命运洗牌 -> LV.${ev.level}`, ev.kind === 'reset_lv1' ? '#ff006e' : '#ffd166', true);
+      toast(`🎢 当前等级 LV.${ev.level} · 随时可继续死磕或暂停结算！`);
+      flash = Math.max(flash, 0.45);
+      AudioSys.sfx(ev.kind === 'reset_lv1' ? 'hurt' : 'levelup');
+    }
+    if (ev.type === 'infiniteRevive') {
+      banner(`♾ 过山车免费复活 #${ev.count}!`, '#7df9ff');
+      toast('♾ 无敌清弹展开 3 秒 · 继续冲刺!');
+      flash = Math.max(flash, 0.35);
+      AudioSys.sfx('chest');
+    }
+    if (ev.type === 'victory') {
+      banner('🏆 返璞归真 · 从 Lv.30 降至 Lv.1 成功通关!!', '#ffd166', true);
+      AudioSys.sfx('bossDown');
+      gameOver();
+    }
     if (ev.type === 'campaignStage' && ev.rule) {
       banner(`🏆 第 ${ev.stage} 关 · ${ev.rule.icon} ${ev.rule.name}`, '#ffd166', true);
       toast(ev.rule.desc);
@@ -3705,7 +3785,7 @@ function loop(now) {
           const gi = readInput();
           netSess.send({ type: 'inp', mx: gi.mx, my: gi.my, dash: gi.dash, shield: gi.shield, ult: gi.ult });
         }
-        if (game.state.phase === 'dead' && mode === 'play') gameOver();
+        if ((game.state.phase === 'dead' || game.state.phase === 'victory') && mode === 'play') gameOver();
         if (mode === 'play') syncCoopCards();
       } else if (!(coopMode === 'host' && netPaused)) {
         let allyInp = null;
@@ -3763,7 +3843,7 @@ function loop(now) {
           }
         }
         handleEvents();
-        if (game.state.phase === 'dead' && mode !== 'over' && mode !== 'title') gameOver();
+        if ((game.state.phase === 'dead' || game.state.phase === 'victory') && mode !== 'over' && mode !== 'title') gameOver();
         if (mode === 'play') syncOverlay();
         if (coopMode === 'host' && netSess && netSess.connected && (now - lastSnapAt >= 40 || pendingNetEvents.length)) {
           lastSnapAt = now;
@@ -3906,6 +3986,12 @@ function updateAnimeHud(S, dt) {
         ? `第${S.campaignStage || 1}关·${S.campaignRule.name}`
         : `第 ${S.campaignStage || 1} 关 · ${S.campaignRule.icon}${S.campaignRule.name}`);
       stEl.className = `st${Math.min(5, ((S.campaignStage || 1) - 1) % 5 + 1)}`;
+    } else if (S.gameMode === 'fallen_genius') {
+      setTxt(stEl, compact ? `陨落·敌等LV.${S.level}` : `🌠 陨落的天才 · 敌等 LV.${S.level}`);
+      stEl.className = `st${Math.min(5, Math.max(1, Math.ceil(S.level / 6)))}`;
+    } else if (S.gameMode === 'rollercoaster') {
+      setTxt(stEl, compact ? `过山车·死${S.reviveCount || 0}次` : `🎢 命运过山车 · 复活 ${S.reviveCount || 0}次`);
+      stEl.className = 'st3';
     } else {
       setTxt(stEl, S.stage > 5 ? (compact ? `S${S.stage}·深渊` : `STAGE ${S.stage} · 无尽深渊`) : (compact ? `S${S.stage || 1}·${stObj.name}` : `STAGE ${S.stage || 1} · ${stObj.name}`));
       stEl.className = `st${Math.min(5, S.stage || 1)}`;
@@ -3933,6 +4019,10 @@ function updateAnimeHud(S, dt) {
   setTxt($('hudTime'), `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`);
   if (S.gameMode === 'campaign') {
     setTxt($('hudBossCd'), S.boss ? '★ 关底守卫 BOSS' : `过关击杀 ${S.stageKills || 0}/${S.stageGoalKills || 0}`);
+  } else if (S.gameMode === 'fallen_genius') {
+    setTxt($('hudBossCd'), `目标：降至 LV.1 通关 · 在场 ${S.enemies.length} 敌`);
+  } else if (S.gameMode === 'rollercoaster') {
+    setTxt($('hudBossCd'), S.boss ? '★ BOSS 激战中' : `下次改命 ${Math.max(0, Math.ceil(S.fateTimer || 0))}s`);
   } else {
     setTxt($('hudBossCd'), S.boss ? '★ BOSS 激战中' : `BOSS ${Math.ceil(S.bossTimer)}s`);
   }
@@ -4508,10 +4598,14 @@ function render(S, dt) {
       ctx.fillStyle = '#7df9ff'; ctx.textAlign = 'center'; ctx.font = 'bold 11px sans-serif';
       ctx.fillText('🎯 全息靶柱木桩', e.x, e.y - e.r - 12);
     }
-    if (!e.boss && (e.elite || e.golden || (e.hp < e.maxHp && e.maxHp > 30))) {
+    if (!e.boss && (e.elite || e.golden || e.enemyLevel > 0 || (e.hp < e.maxHp && e.maxHp > 30))) {
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2, 3.5);
       ctx.fillStyle = e.elite ? '#ffd166' : e.color;
       ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2 * Math.max(0, e.hp / e.maxHp), 3.5);
+      if (e.enemyLevel > 0 && !busyFx) {
+        ctx.fillStyle = '#7df9ff'; ctx.textAlign = 'center'; ctx.font = 'bold 9px Consolas, monospace';
+        ctx.fillText(`Lv.${e.enemyLevel}`, e.x, e.y - e.r - 13);
+      }
     }
   }
 

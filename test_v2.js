@@ -1568,9 +1568,9 @@ for (const heroId of Object.keys(HEROES)) {
 {
   if (!Array.isArray(CAMPAIGN_RULES) || CAMPAIGN_RULES.length !== 8) fail(`expected 8 CAMPAIGN_RULES, got ${CAMPAIGN_RULES && CAMPAIGN_RULES.length}`);
   if (!Array.isArray(BUILD_SYNERGIES) || BUILD_SYNERGIES.length !== 4) fail(`expected 4 BUILD_SYNERGIES, got ${BUILD_SYNERGIES && BUILD_SYNERGIES.length}`);
-  if (ACHIEVEMENTS.length !== 22) fail(`expected 22 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
+  if (ACHIEVEMENTS.length < 22) fail(`expected >=22 ACHIEVEMENTS, got ${ACHIEVEMENTS.length}`);
   const visibleModes = Object.values(GAME_MODES).filter(m => !m.hidden);
-  if (visibleModes.length !== 6 || !GAME_MODES.campaign) fail(`expected 6 visible modes + campaign, got ${visibleModes.length}`);
+  if (visibleModes.length < 6 || !GAME_MODES.campaign) fail(`expected >=6 visible modes + campaign, got ${visibleModes.length}`);
 
   // 27a. mecha_only campaign rule: player main weapon fires 0 bullets, free mechas fight & deal damage
   const gMc = createGame({ heroId: 'gemini', gameMode: 'campaign', campaignRule: 'mecha_only', difficulty: 'standard', seed: 2001 });
@@ -1794,6 +1794,101 @@ for (const heroId of Object.keys(HEROES)) {
   const err23 = checkInvariants(SMk, 'v23_merchant_exclusives_safezone');
   if (err23) fail(err23);
   console.log(`v23 ok: mercItems=${MERCHANT_ITEMS.length} ex=${exItems.length} r=${SMk.merchant.r} safe=${SMk.merchant.safeTimer.toFixed(1)}s evoRail=${PMk.evoRail} fw=${PMk.firewallCharges}`);
+}
+
+// 30. V24: Fallen Genius (Doubao-chan reverse leveling + zero-effect ult) & Fate Rollercoaster (random fate spikes + infinite revive)
+{
+  if (ACHIEVEMENTS.length !== 24) fail(`expected 24 ACHIEVEMENTS in V24, got ${ACHIEVEMENTS.length}`);
+  const visModes = Object.values(GAME_MODES).filter(m => !m.hidden);
+  if (visModes.length !== 8 || !GAME_MODES.fallen_genius || !GAME_MODES.rollercoaster) {
+    fail(`expected 8 visible modes incl. fallen_genius & rollercoaster, got ${visModes.length}`);
+  }
+  if (!HEROES.doubao || HEROES.doubao.modeOnly !== 'fallen_genius') fail('HEROES.doubao missing or wrong modeOnly');
+  if (!Array.isArray(HERO_PERKS.doubao) || HERO_PERKS.doubao.length !== 2) fail('HERO_PERKS.doubao must have 2 perks');
+
+  // 30a. fallen_genius locks any requested hero to doubao, starts Lv.30 max build, enemies mirror S.level
+  const gFg = createGame({ heroId: 'gemini', gameMode: 'fallen_genius', difficulty: 'standard', seed: 2401 });
+  const SFg = gFg.state;
+  const PFg = SFg.player;
+  if (PFg.heroId !== 'doubao') fail(`fallen_genius failed to lock heroId to doubao: got ${PFg.heroId}`);
+  if (SFg.level !== 30) fail(`fallen_genius should start at Lv.30, got Lv.${SFg.level}`);
+  if (!PFg.evoStorm || !PFg.evoRail) fail('fallen_genius failed to pre-learn max evolutions at Lv.30');
+
+  // Enemy mirror level + Doubao [Q] ult deals 0 damage and clears 0 enemy bullets
+  SFg.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 92401, type: 'tank', elite: false,
+    x: PFg.x + 900, y: PFg.y, r: 22, hp: 100000, maxHp: 100000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, skills: [], skillCd: 9, dead: false,
+    enemyLevel: SFg.level,
+  });
+  SFg.ebullets.push({ x: PFg.x + 950, y: PFg.y, vx: 0, vy: 0, r: 5, life: 5, dmg: 10 });
+  PFg.ultCd = 0;
+  gFg.update(DT, { ult: true });
+  const hasNonsenseEv = SFg.events.some(ev => ev.type === 'doubaoNonsense');
+  const dummyMob = SFg.enemies.find(e => e.id === 92401);
+  if (!hasNonsenseEv) fail('doubao [Q] ult did not emit doubaoNonsense');
+  if (!dummyMob || dummyMob.hp !== 100000) fail(`doubao [Q] ult must deal 0 damage, hp became ${dummyMob && dummyMob.hp}`);
+  if (!SFg.ebullets.some(b => b.life > 0)) fail('doubao [Q] ult should not clear enemy bullets');
+
+  // Natural spawn carries enemyLevel === S.level
+  for (let f = 0; f < 150 && SFg.enemies.filter(e => e.id !== 92401).length < 1; f++) gFg.update(DT, {});
+  const spMob = SFg.enemies.find(e => e.id !== 92401 && !e.dead);
+  if (!spMob || spMob.enemyLevel !== SFg.level) fail(`expected spawned enemyLevel=${SFg.level}, got ${spMob && spMob.enemyLevel}`);
+  const snapLv30 = serializeSnapshot(SFg);
+  const gFgLv30 = createGame({ heroId: 'doubao', gameMode: 'fallen_genius', seed: 2403 });
+  applySnapshot(gFgLv30.state, snapLv30);
+  if (!gFgLv30.state.enemies.some(e => e.enemyLevel === 30)) fail('v24 snapshot failed to preserve enemyLevel=30');
+
+  // Degrade all the way from Lv.30 down to Lv.1 -> triggers victory + ach_fallen_genius + calcTokens bonus
+  while (SFg.level > 1 && SFg.phase === 'play') {
+    SFg.xp += SFg.xpNext;
+    gFg.update(DT, {});
+  }
+  if (SFg.level !== 1 || SFg.phase !== 'victory' || !SFg.victory) {
+    fail(`fallen_genius did not trigger victory at Lv.1: lv=${SFg.level} phase=${SFg.phase} vic=${SFg.victory}`);
+  }
+  if (!SFg.newAchievements.some(a => a.id === 'ach_fallen_genius')) fail('fallen_genius victory did not unlock ach_fallen_genius');
+  const fgTokens = calcTokens(SFg);
+  if (fgTokens < 120) fail(`fallen_genius victory should award >=120 tokens, got ${fgTokens}`);
+
+  // 30b. rollercoaster: random fate spikes (max_god & reset_lv1), ach_rollercoaster & infinite revive
+  const gRc = createGame({ heroId: 'gemini', gameMode: 'rollercoaster', difficulty: 'standard', seed: 2402 });
+  const SRc = gRc.state;
+  const PRc = SRc.player;
+  gRc.triggerFateTwist('max_god');
+  if (SRc.level !== 30 || !SRc.fateSawMax || !PRc.evoStorm) {
+    fail(`rollercoaster max_god failed: lv=${SRc.level} sawMax=${SRc.fateSawMax}`);
+  }
+  gRc.triggerFateTwist('reset_lv1');
+  const ptsAfterReset = Object.values(PRc.upgradeLevels || {}).reduce((s, n) => s + (n || 0), 0);
+  if (SRc.level !== 1 || !SRc.fateSawZero || ptsAfterReset !== 0) {
+    fail(`rollercoaster reset_lv1 failed: lv=${SRc.level} pts=${ptsAfterReset} sawZero=${SRc.fateSawZero}`);
+  }
+  if (!SRc.newAchievements.some(a => a.id === 'ach_rollercoaster')) fail('rollercoaster did not unlock ach_rollercoaster');
+
+  // Lethal enemy bullet triggers infinite free revive rather than gameover
+  PRc.iframes = 0; PRc.shield = 0; PRc.aegisTimer = 0; PRc.firewallCharges = 0; PRc.phoenix = 0; PRc.hp = 1;
+  SRc.ebullets.push({ x: PRc.x, y: PRc.y, vx: 0, vy: 0, r: 16, life: 2, dmg: 999 });
+  gRc.update(DT, {});
+  if (SRc.phase !== 'play' || SRc.reviveCount < 1 || PRc.hp !== PRc.maxHp) {
+    fail(`rollercoaster infiniteRevive failed: phase=${SRc.phase} rev=${SRc.reviveCount} hp=${PRc.hp}/${PRc.maxHp}`);
+  }
+
+  // Save & snapshot roundtrip preserves victory & reviveCount
+  const snap24 = serializeSnapshot(SFg);
+  const gFgB = createGame({ heroId: 'doubao', gameMode: 'fallen_genius', seed: 2404 });
+  applySnapshot(gFgB.state, snap24);
+  if (!gFgB.state.victory) fail('v24 snapshot failed to preserve victory');
+  const sdRc = gRc.exportSave();
+  const gRcB = createGame({ heroId: 'gemini', gameMode: 'rollercoaster', saveData: sdRc, seed: 2405 });
+  if (gRcB.state.reviveCount !== SRc.reviveCount) fail(`saveData lost reviveCount: ${gRcB.state.reviveCount}`);
+
+  const errFg = checkInvariants(SFg, 'v24_fallen_genius');
+  const errRc = checkInvariants(SRc, 'v24_rollercoaster');
+  if (errFg) fail(errFg);
+  if (errRc) fail(errRc);
+  console.log(`v24 ok: ach=${ACHIEVEMENTS.length} modes=${visModes.length} fgVic=${SFg.victory} tokens=${fgTokens} rcRev=${SRc.reviveCount}`);
 }
 
 if (failures.length) {
