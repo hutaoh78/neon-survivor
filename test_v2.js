@@ -1399,14 +1399,33 @@ for (const heroId of Object.keys(HEROES)) {
     fail('phase_dash or blink_counter missing from UPGRADES');
   }
 
-  // 26a. Early-game non-boss jailer exclusion & mob cage nerf (3.6s, cooldown >= 9.5s) while Boss keeps 5.4s
+  // 26a. V20.1 cage probability drop & -1s control duration nerf (mob 2.6s cd>=15s cap 1, boss 4.4s cd>=9.5s)
   const gEarly = createGame({ heroId: 'gemini', difficulty: 'standard', seed: 1901 });
   for (let i = 0; i < 60 * 30; i++) {
     if (gEarly.state.phase === 'levelup') { autoChoose(gEarly); continue; }
     gEarly.update(DT, autopilot(gEarly.state));
   }
   const earlyJailer = gEarly.state.enemies.find(e => !e.boss && e.skills && e.skills.includes('jailer'));
-  if (earlyJailer) fail('early standard (<75s) non-boss rolled jailer skill');
+  if (earlyJailer) fail('early standard (<120s) non-boss rolled jailer skill');
+
+  // Late-game non-boss jailer roll rate must remain low
+  const gLateMob = createGame({ heroId: 'gemini', difficulty: 'hard', seed: 1910 });
+  let lateSkilled = 0, lateJailers = 0;
+  for (let w = 0; w < 24; w++) {
+    gLateMob.state.time = 300;
+    gLateMob.state.enemies.length = 0;
+    gLateMob.state.spawnAcc = 12;
+    for (let f = 0; f < 25; f++) gLateMob.update(DT, {});
+    for (const e of gLateMob.state.enemies) {
+      if (!e.boss && e.skills && e.skills.length) {
+        lateSkilled++;
+        if (e.skills.includes('jailer')) lateJailers++;
+      }
+    }
+  }
+  if (lateSkilled >= 20 && lateJailers / lateSkilled > 0.12) {
+    fail(`late non-boss jailer rate too high: ${lateJailers}/${lateSkilled}`);
+  }
 
   const gMobCage = createGame({ heroId: 'gemini', difficulty: 'hard', seed: 1902 });
   const PMc = gMobCage.state.player;
@@ -1417,11 +1436,36 @@ for (const heroId of Object.keys(HEROES)) {
     frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0,
     skills: ['jailer'], skillCd: 0.01, dead: false,
   });
+  gMobCage.state.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 90002, type: 'tank', elite: true,
+    x: PMc.x - 120, y: PMc.y, r: 22, hp: 9000, maxHp: 9000, speed: 0, dmg: 0, xp: 1,
+    color: '#fff', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0,
+    skills: ['jailer'], skillCd: 0.02, dead: false,
+  });
+  gMobCage.update(DT, {});
   gMobCage.update(DT, {});
   const mobCg = gMobCage.state.cages[0];
   const mobE = gMobCage.state.enemies.find(e => e.id === 90001);
-  if (!mobCg || Math.abs(mobCg.maxTimer - 3.6) > 0.05) fail(`mob cage maxTimer=${mobCg && mobCg.maxTimer} != 3.6`);
-  if (!mobE || mobE.skillCd < 9.0) fail(`mob jailer cooldown too fast: ${mobE && mobE.skillCd}`);
+  if (!mobCg || Math.abs(mobCg.maxTimer - 2.6) > 0.05) fail(`mob cage maxTimer=${mobCg && mobCg.maxTimer} != 2.6`);
+  if (gMobCage.state.cages.length !== 1) fail(`mob cage simultaneous cap expected 1, got ${gMobCage.state.cages.length}`);
+  if (!mobE || mobE.skillCd < 14.5) fail(`mob jailer cooldown too fast: ${mobE && mobE.skillCd}`);
+
+  // Boss jailer skill cage duration reduced by 1s -> 4.4s & cd >= 9.0s
+  const gBossCage = createGame({ heroId: 'gemini', difficulty: 'hard', seed: 1911 });
+  const PBc = gBossCage.state.player;
+  gBossCage.state.enemies.push({
+    shieldHp: 0, maxShieldHp: 0, id: 90003, type: 'boss', boss: true, elite: false,
+    x: PBc.x + 140, y: PBc.y, r: 34, hp: 90000, maxHp: 90000, speed: 0, dmg: 0, xp: 1,
+    color: '#ff006e', kx: 0, ky: 0, rot: 0, cd: 9, flash: 0, orbCd: 0, aegisTick: 0, aegisHitCd: 0,
+    frostTimer: 0, poisonTimer: 0, poisonDmg: 0, poisonTick: 0, lockThresholds: [], hpLockTimer: 0, nastyCd: 9,
+    skills: ['jailer'], skillCd: 0.01, dead: false,
+  });
+  gBossCage.update(DT, {});
+  const bossCg = gBossCage.state.cages[0];
+  const bossE = gBossCage.state.enemies.find(e => e.id === 90003);
+  if (!bossCg || Math.abs(bossCg.maxTimer - 4.4) > 0.05) fail(`boss cage maxTimer=${bossCg && bossCg.maxTimer} != 4.4`);
+  if (!bossE || bossE.skillCd < 9.0) fail(`boss jailer cooldown too fast: ${bossE && bossE.skillCd}`);
 
   // 26b. Map jackpot_orb does not auto-magnetize & stepping onto it runs applyJackpot
   const gJp = createGame({ heroId: 'gemini', seed: 1903 });

@@ -1011,9 +1011,14 @@
       const ch = st.skillChance * (DIFF.skillMult != null ? DIFF.skillMult : 1) * (GM.torment ? 1.6 : 1) * (T.boss ? 2.5 : elite ? 1.8 : 1);
       if (ch <= 0 || rand() >= ch) return [];
       let pool = S.enabledEnemySkills;
-      if (!T.boss && !GM.torment) {
-        if (S.time < 75) pool = pool.filter(id => id !== 'jailer');
-        else if (S.time < 180 && rand() < 0.70) pool = pool.filter(id => id !== 'jailer');
+      if (!T.boss) {
+        if (GM.torment) {
+          if (S.time < 90 || rand() < 0.80) pool = pool.filter(id => id !== 'jailer');
+        } else {
+          if (S.time < 120) pool = pool.filter(id => id !== 'jailer');
+          else if (S.time < 240 && rand() < 0.88) pool = pool.filter(id => id !== 'jailer');
+          else if (rand() < 0.78) pool = pool.filter(id => id !== 'jailer');
+        }
       }
       if (!pool.length) return [];
       const maxSlots = (T.boss || elite) ? (st.stage >= 5 ? 3 : (st.stage >= 3 ? 2 : 1)) : (st.stage >= 4 ? 2 : 1);
@@ -1044,7 +1049,7 @@
       const mult = (elite ? 3.2 : 1) * (isMiniBoss ? (type === 'tank' ? 2.1 : type === 'shielder' ? 2.4 : 3.4) : 1);
       let skills = rollEnemySkills(T, elite || isMiniBoss);
       if (isMiniBoss && skills.length === 0 && S.enabledEnemySkills.length) {
-        const fbPool = (!GM.torment && S.time < 90) ? S.enabledEnemySkills.filter(id => id !== 'jailer') : S.enabledEnemySkills;
+        const fbPool = (S.time < 150 || rand() < 0.85) ? S.enabledEnemySkills.filter(id => id !== 'jailer') : S.enabledEnemySkills;
         if (fbPool.length) skills = [fbPool[(rand() * fbPool.length) | 0]];
       }
       const bv = T.boss
@@ -2863,15 +2868,15 @@
               burst(e.x, e.y, '#c084fc', 8, 160);
               e.skillCd = 5.5;
             } else if (e.skills.includes('jailer') && d < 460) {
-              if ((e.boss || e.elite) && S.cages.length < (e.boss ? 3 : 2)) {
-                const dur = e.boss ? 5.4 : 3.6;
+              if ((e.boss || e.elite) && S.cages.length < (e.boss ? 2 : 1)) {
+                const dur = e.boss ? 4.4 : 2.6;
                 spawnCage(tgtP.x, tgtP.y, 106, dur, Math.round(e.maxHp * 0.14 + 180), '#c084fc');
                 floatText(tgtP.x, tgtP.y - 34, '⛓ 量子囚笼封锁!', '#e879f9', true);
               } else {
                 const a = Math.atan2(dy, dx);
-                pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 290 * eProjSpd, vy: Math.sin(a) * 290 * eProjSpd, r: 7.5, life: 3.8, dmg: 13 * dmgScale(), snare: e.boss ? 1.6 : 0.6, color: '#c084fc', pierceShield: latePierce });
+                pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 290 * eProjSpd, vy: Math.sin(a) * 290 * eProjSpd, r: 7.5, life: 3.8, dmg: 13 * dmgScale(), snare: e.boss ? 0.6 : 0.4, color: '#c084fc', pierceShield: latePierce });
               }
-              e.skillCd = e.boss ? 5.4 : (e.elite ? 9.5 : 11.0);
+              e.skillCd = e.boss ? 9.5 : (e.elite ? 15.0 : 16.5);
             } else if (e.skills.includes('stripper') && d < 480) {
               const a = Math.atan2(dy, dx);
               pushEBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 225 * eProjSpd, vy: Math.sin(a) * 225 * eProjSpd, r: 9, life: 4.4, dmg: 14 * dmgScale(), stripSkill: e.boss ? 'full' : 'one', silence: 2.8, color: '#f0abfc', pierceShield: latePierce }, true);
@@ -3057,12 +3062,17 @@
                 }
                 floatText(tgtP.x, tgtP.y - 36, '🚫 禁疗诅咒 + 封锁雷环!', '#ff4d6d', true);
               } else if (pickN === 3) {
-                spawnCage(tgtP.x, tgtP.y, 112, 5.4, Math.round(e.maxHp * 0.08 + 260), '#ff006e');
-                for (let k = 0; k < 3 && S.hazards.length < 40; k++) {
-                  const ha = k / 3 * Math.PI * 2 + rr(-0.2, 0.2);
+                if (S.cages.length === 0 && rand() < 0.55) {
+                  spawnCage(tgtP.x, tgtP.y, 112, 4.4, Math.round(e.maxHp * 0.08 + 260), '#ff006e');
+                  floatText(tgtP.x, tgtP.y - 42, '⛓ Boss 量子死牢 · 击破或破围!', '#ff006e', true);
+                } else {
+                  floatText(tgtP.x, tgtP.y - 42, '⚡ 虚空雷环封锁!', '#ff006e', true);
+                }
+                const nHz = S.cages.length ? 3 : 4;
+                for (let k = 0; k < nHz && S.hazards.length < 40; k++) {
+                  const ha = k / nHz * Math.PI * 2 + rr(-0.2, 0.2);
                   pushHazard({ x: tgtP.x + Math.cos(ha) * 58, y: tgtP.y + Math.sin(ha) * 58, r: 44, timer: 0.95, max: 0.95, dmg: 14 * dmgScale(), color: '#e879f9' });
                 }
-                floatText(tgtP.x, tgtP.y - 42, '⛓ Boss 量子死牢 · 击破或破围!', '#ff006e', true);
               } else if (pickN === 4) {
                 const ba = Math.atan2(tgtP.y - e.y, tgtP.x - e.x);
                 for (let k = -1; k <= 1; k++) {
