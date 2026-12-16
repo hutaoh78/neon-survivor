@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AI娘幸存者">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <title>NEON SURVIVOR · AI 娘赛博幸存者</title>
 </head>
 <body>
@@ -68,6 +68,7 @@
 <!-- 右上角独立控制按钮（多指触控优先响应，支持聊天、连麦、横竖屏、音量与暂停） -->
 <div id="topBtns" class="hud-tr">
   <div id="btnBuild" class="icon-pill" role="button" tabindex="0" title="实时配装与觉醒合成表 [Tab]">🎒</div>
+  <div id="btnSpeed" class="icon-pill speed-pill" role="button" tabindex="0" title="游戏倍速切换 1× / 2× / 3× [X]">1×</div>
   <div id="btnAuto" class="icon-pill" role="button" tabindex="0" title="60FPS AI 实时弹道闪避托管 [G]">🤖</div>
   <div id="btnMic" class="icon-pill" role="button" tabindex="0" title="实时语音开关 [V]" style="display:none;">🎙️</div>
   <div id="btnChat" class="icon-pill" role="button" tabindex="0" title="聊天与历史记录 [T / Enter]">💬<span id="chatBadge" class="chat-badge"></span></div>
@@ -450,6 +451,10 @@
       <div class="set-row">
         <div><b>✨ 特效画质 / 残影粒子</b><small>关闭可进一步省电稳帧（同步影响残影渲染）</small></div>
         <div class="set-seg" id="setFxSeg"><button type="button" class="set-seg-btn" data-fx="1">高画质</button><button type="button" class="set-seg-btn" data-fx="0">流畅省电</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>⏩ 战斗倍速预设 (1× / 2× / 3×)</b><small>1× 整体放慢清晰体验机制 · 2×/3× 加速刷怪（任务与提示保持原速清晰可读）</small></div>
+        <div class="set-seg" id="setSpeedSeg"><button type="button" class="set-seg-btn" data-spd="1">1× 清晰</button><button type="button" class="set-seg-btn" data-spd="2">2× 加速</button><button type="button" class="set-seg-btn" data-spd="3">3× 极速</button></div>
       </div>
       <div class="set-row">
         <div><b>💥 屏幕震动反馈</b><small>爆发终极技、Boss 降临或受击时的镜头震颤</small></div>
@@ -1177,6 +1182,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB' && (mode === 'play' || mode === 'merchant')) { e.preventDefault(); toggleMerchantModal(); return; }
   if (e.code === 'Escape' && mode === 'merchant') { e.preventDefault(); toggleMerchantModal(false); return; }
   if (e.code === 'KeyG' && mode === 'play') toggleAutoDemo();
+  if (e.code === 'KeyX' && mode === 'play') { e.preventDefault(); cycleGameSpeed(); return; }
   if ((e.code === 'KeyP' || e.code === 'Escape') && (mode === 'play' || mode === 'pause')) togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (mode === 'play' && (game.state.phase === 'levelup' || (game.state.coop && localPlayer().pendingChoices))) {
@@ -1191,7 +1197,7 @@ function enableTouchMode() {
 }
 
 const btnDash = $('btnDash'), btnShield = $('btnShield'), btnUlt = $('btnUlt');
-const btnBuildEl = $('btnBuild'), btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
+const btnBuildEl = $('btnBuild'), btnSpeedEl = $('btnSpeed'), btnAutoEl = $('btnAuto'), btnMuteEl = $('btnMute'), btnPauseEl = $('btnPause'), btnChatEl = $('btnChat'), btnMicEl = $('btnMic'), btnOrientEl = $('btnOrient'), topBtnsEl = $('topBtns');
 const consumedTouches = new Set();
 const tapDedup = {};
 
@@ -1223,7 +1229,17 @@ window.addEventListener('touchstart', e => {
       consumedTouches.add(t.identifier);
       return;
     }
+    if ($('bountyHud') && $('bountyHud').classList.contains('show') && hitTestEl($('bountyHud'), x, y, 4)) {
+      consumedTouches.add(t.identifier);
+      fireBtnOnce('bounty', $('bountyHud'), toggleBountyCompact, true);
+      intercepted = true; continue;
+    }
     if (topBtnsEl.classList.contains('show')) {
+      if (hitTestEl(btnSpeedEl, x, y, 10)) {
+        consumedTouches.add(t.identifier);
+        fireBtnOnce('speed', btnSpeedEl, () => cycleGameSpeed(), true);
+        intercepted = true; continue;
+      }
       if (hitTestEl(btnMicEl, x, y, 10)) {
         consumedTouches.add(t.identifier);
         fireBtnOnce('mic', btnMicEl, () => toggleLiveVoice(), true);
@@ -1410,12 +1426,14 @@ function toggleMute() {
 AudioSys.applyVol();
 updateVolUI();
 bindInstantTap(btnBuildEl, () => toggleBuildModal());
+bindInstantTap(btnSpeedEl, () => cycleGameSpeed());
 bindInstantTap(btnAutoEl, () => toggleAutoDemo());
 bindInstantTap(btnPauseEl, () => togglePause());
 bindInstantTap(btnMuteEl, () => toggleMute());
 bindInstantTap(btnChatEl, () => toggleChat());
 bindInstantTap(btnMicEl, () => toggleLiveVoice());
 bindInstantTap(btnOrientEl, () => toggleOrientation());
+if ($('bountyHud')) bindInstantTap($('bountyHud'), () => toggleBountyCompact());
 bindTap($('titleOrientBtn'), () => toggleOrientation());
 bindTap($('pauseOrientBtn'), () => toggleOrientation());
 bindTap($('volPauseBtn'), () => toggleMute());
@@ -1462,6 +1480,55 @@ let hpGhostPct = 100, lowCommCool = 0, commTimer = 0, hurtFaceTimer = 0, curHudE
 
 const HERO_ORDER = Object.keys(HEROES);
 let coopMode = null; // null | 'bot' | 'squad4' | 'local2p' | 'host' | 'guest'
+const BASE_PACE = 0.72;
+let gameSpeed = (() => {
+  const v = Number(localStorage.getItem('neon_speed_v1') || '1');
+  return (v === 2 || v === 3) ? v : 1;
+})();
+let bountyKey = '', bountyExpandTimer = 0, bountyPinned = false, bountyForceCompact = false;
+function updateSpeedUI() {
+  const online = coopMode === 'host' || coopMode === 'guest';
+  const spd = online ? 1 : gameSpeed;
+  if (btnSpeedEl) {
+    btnSpeedEl.textContent = `${spd}×`;
+    btnSpeedEl.classList.toggle('speed-2', spd === 2);
+    btnSpeedEl.classList.toggle('speed-3', spd === 3);
+    btnSpeedEl.style.opacity = online ? '0.6' : '1';
+  }
+  const seg = $('setSpeedSeg');
+  if (seg) seg.querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', Number(b.dataset.spd) === spd));
+}
+function setGameSpeed(v, silent) {
+  const nv = (v === 2 || v === 3) ? v : 1;
+  if ((coopMode === 'host' || coopMode === 'guest') && nv !== 1) {
+    if (!silent) toast('🌐 联机模式固定 1× 同步倍速');
+    updateSpeedUI();
+    return;
+  }
+  gameSpeed = nv;
+  localStorage.setItem('neon_speed_v1', String(nv));
+  updateSpeedUI();
+  if (!silent) toast(`⏩ 战斗倍速：${nv}×（${nv === 1 ? '清晰体验' : (nv === 2 ? '激战加速' : '极速狂潮')}）`);
+}
+function cycleGameSpeed() {
+  setGameSpeed(gameSpeed === 1 ? 2 : (gameSpeed === 2 ? 3 : 1));
+  AudioSys.sfx('pick');
+}
+function toggleBountyCompact() {
+  const bh = $('bountyHud');
+  if (!bh || !bh.classList.contains('show')) return;
+  const isComp = bh.classList.contains('compact');
+  if (isComp) {
+    bountyPinned = true; bountyForceCompact = false;
+  } else {
+    bountyPinned = false; bountyForceCompact = true; bountyExpandTimer = 0;
+  }
+  const nextComp = !isComp;
+  bh.classList.toggle('compact', nextComp);
+  $('hud').classList.toggle('has-bounty', !nextComp);
+  AudioSys.sfx('pick');
+}
+updateSpeedUI();
 let coopAllyHero = HERO_ORDER.find(id => id !== selectedHero) || 'gpt';
 let guestSlot = 1, guestPlayerIdx = 1, netSess = null, netPingMs = 0;
 let slotToPlayerIdx = {};
@@ -1770,6 +1837,9 @@ function launchGame(opts) {
   $('lvAvatar').src = curHudExpr;
   $('hudHeroName').textContent = SLabelName(lp);
   hpGhostPct = 100; lowCommCool = 0; hurtFaceTimer = 0; lastCoopChoicesRef = null;
+  bountyKey = ''; bountyExpandTimer = 0; bountyPinned = false; bountyForceCompact = false;
+  resetBanners();
+  updateSpeedUI();
   netPaused = false; localPauseOpen = false; pauseVotes = new Set(); pauseVoteNeeded = 1; pauseVoteTotal = 1;
   syncPauseVoteUI();
   $('coopCards').classList.remove('show');
@@ -1805,6 +1875,9 @@ function backToTitle() {
   netPaused = false; localPauseOpen = false; pauseVotes = new Set(); pauseVoteNeeded = 1; pauseVoteTotal = 1;
   if (netSess) { netSess.close(); netSess = null; }
   coopMode = null; netPingMs = 0; guestPlayerIdx = 1; voiceStates = {};
+  bountyKey = ''; bountyExpandTimer = 0; bountyPinned = false; bountyForceCompact = false;
+  resetBanners();
+  updateSpeedUI();
   updateVoiceUI(); syncPauseVoteUI();
   $('hud').classList.remove('show', 'has-ally');
   $('allyHudList').classList.remove('show');
@@ -2893,6 +2966,7 @@ function syncSettingsUI() {
   $('setSfxSlider').value = String(settings.sfx);
   $('setSfxVal').textContent = `${settings.sfx}%`;
   $('setFxSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.fx === '0') === lowFx));
+  $('setSpeedSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', Number(b.dataset.spd) === ((coopMode === 'host' || coopMode === 'guest') ? 1 : gameSpeed)));
   $('setShakeSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.screenShake));
   $('setDmgSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.showDmgNum));
   $('setAimSeg').querySelectorAll('.set-seg-btn').forEach(b => b.classList.toggle('on', (b.dataset.val === '1') === !!settings.showAimLine));
@@ -2924,6 +2998,10 @@ $('setFxSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => {
   lowFx = b.dataset.fx === '0';
   localStorage.setItem('neon_lowfx', lowFx ? '1' : '0');
   updateFxBtn(); syncSettingsUI();
+}));
+$('setSpeedSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => {
+  setGameSpeed(Number(b.dataset.spd) || 1);
+  syncSettingsUI();
 }));
 $('setShakeSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => { settings.screenShake = b.dataset.val === '1'; saveMeta(); syncSettingsUI(); }));
 $('setDmgSeg').querySelectorAll('.set-seg-btn').forEach(b => bindTap(b, () => { settings.showDmgNum = b.dataset.val === '1'; saveMeta(); syncSettingsUI(); }));
@@ -3171,10 +3249,33 @@ function renderGallery() {
   }
 }
 
-function toast(msg) { toastMsg = { msg, t: 1.6 }; }
+const bannerQueue = [];
+let bannerBusyUntil = 0, bannerTimerId = null;
+function resetBanners() {
+  bannerQueue.length = 0; bannerBusyUntil = 0;
+  if (bannerTimerId) { clearTimeout(bannerTimerId); bannerTimerId = null; }
+  const b = $('banner');
+  if (b) b.classList.remove('go', 'glitch');
+}
+function flushBannerQueue() {
+  const now = performance.now();
+  if (now < bannerBusyUntil || !bannerQueue.length) return;
+  const item = bannerQueue.shift();
+  const b = $('banner'); if (!b) return;
+  b.textContent = item.txt; b.style.color = item.color; b.style.textShadow = `0 0 24px ${item.color}`;
+  b.classList.remove('go', 'glitch'); void b.offsetWidth; b.classList.add(item.glitch ? 'glitch' : 'go');
+  const durMs = item.glitch ? 2550 : 2300;
+  bannerBusyUntil = now + durMs;
+  if (bannerQueue.length) bannerTimerId = setTimeout(flushBannerQueue, durMs + 60);
+}
+function toast(msg) { toastMsg = { msg, t: gameSpeed >= 2 ? 3.0 : 2.4 }; }
 function banner(txt, color, glitch) {
-  const b = $('banner'); b.textContent = txt; b.style.color = color; b.style.textShadow = `0 0 24px ${color}`;
-  b.classList.remove('go', 'glitch'); void b.offsetWidth; b.classList.add(glitch ? 'glitch' : 'go');
+  const lastQ = bannerQueue[bannerQueue.length - 1];
+  if (lastQ && lastQ.txt === txt) return;
+  if (bannerQueue.length >= 4) bannerQueue.shift();
+  bannerQueue.push({ txt, color: color || '#7df9ff', glitch: !!glitch });
+  if (performance.now() >= bannerBusyUntil) flushBannerQueue();
+  else if (!bannerTimerId) bannerTimerId = setTimeout(flushBannerQueue, Math.max(80, bannerBusyUntil - performance.now()));
 }
 
 function renderCards() {
@@ -3553,6 +3654,7 @@ function handleEvents() {
     }
     if (ev.type === 'dead') gameOver();
   }
+  game.state.events.length = 0;
 }
 
 /* ================= 主循环 ================= */
@@ -3568,8 +3670,9 @@ function loop(now) {
     if (!autoLowFx && fpsEma > 24) autoLowFx = true;
     else if (autoLowFx && fpsEma < 18) autoLowFx = false;
 
+    const effSpeed = (coopMode === 'host' || coopMode === 'guest') ? 1 : gameSpeed;
     if (mode === 'title') {
-      game.update(dt, autopilot(game.state));
+      game.update(dt * BASE_PACE, autopilot(game.state));
       if (game.state.phase === 'levelup') autoChoose(game);
       if (game.state.phase === 'dead' && game.state.particles.length === 0) {
         game = createGame({ seed: (Math.random() * 1e9) | 0, heroId: selectedHero });
@@ -3605,7 +3708,18 @@ function loop(now) {
         }
         const aiDrive = mode === 'play' && autoDemo && coopMode !== 'guest';
         const pInp = mode === 'play' ? (aiDrive ? autopilotFor(game.state, localPlayer()) : readInput()) : {};
-        game.update(dt, pInp, allyInp);
+        const simTotal = mode === 'play' ? dt * BASE_PACE * effSpeed : dt * BASE_PACE;
+        const subN = mode === 'play' ? Math.min(6, Math.max(1, Math.ceil(simTotal / (1 / 60)))) : 1;
+        const subDt = simTotal / subN;
+        for (let si = 0; si < subN; si++) {
+          const stepInp = si === 0 ? pInp : { mx: pInp.mx || 0, my: pInp.my || 0, dash: false, shield: false, ult: false };
+          const stepAlly = si === 0 ? allyInp : (Array.isArray(allyInp)
+            ? allyInp.map(a => a ? { mx: a.mx || 0, my: a.my || 0, dash: false, shield: false, ult: false } : null)
+            : (allyInp ? { mx: allyInp.mx || 0, my: allyInp.my || 0, dash: false, shield: false, ult: false } : null));
+          game.update(subDt, stepInp, stepAlly);
+          handleEvents();
+          if (mode === 'play' && game.state.phase !== 'play') break;
+        }
         if (aiDrive && game.state.phase === 'levelup') {
           autoPickTimer += dt;
           if (autoPickTimer >= 0.32) {
@@ -3816,20 +3930,34 @@ function updateAnimeHud(S, dt) {
   const bhEl = $('bountyHud');
   if (bhEl) {
     const bt = S.bounty;
-    $('hud').classList.toggle('has-bounty', !!bt);
     bhEl.classList.toggle('show', !!bt);
     if (bt) {
+      const key = `${S.bountyIdx || 0}:${bt.kind}:${bt.title}`;
+      if (key !== bountyKey) {
+        bountyKey = key;
+        bountyExpandTimer = 3.8;
+        bountyPinned = false;
+        bountyForceCompact = false;
+      } else if (bountyExpandTimer > 0) {
+        bountyExpandTimer = Math.max(0, bountyExpandTimer - dt);
+      }
+      const isCompact = bountyForceCompact || (!bountyPinned && bountyExpandTimer <= 0);
+      bhEl.classList.toggle('compact', isCompact);
+      $('hud').classList.toggle('has-bounty', !isCompact);
       const pct = bt.kind === 'untouchable'
         ? Math.min(100, Math.max(0, (1 - bt.ttl / (bt.maxTtl || 20)) * 100))
         : Math.min(100, Math.max(0, (bt.progress / Math.max(1, bt.need)) * 100));
       const pTxt = bt.kind === 'untouchable' ? `${Math.max(0, Math.ceil(bt.ttl))}s` : `${Math.min(bt.need, Math.floor(bt.progress))}/${bt.need}`;
-      bhEl.innerHTML = `
-        <div class="bounty-top"><span>🎯 ${bt.title}</span><b>${pTxt} · ${Math.max(0, Math.ceil(bt.ttl))}s</b></div>
+      const togIcon = isCompact ? '▾' : '▴';
+      setHtml(bhEl, `
+        <div class="bounty-top"><span>🎯 ${bt.title}</span><b>${pTxt} · ${Math.max(0, Math.ceil(bt.ttl))}s ${togIcon}</b></div>
         <div class="bounty-bar"><div class="bounty-fill" style="width:${pct.toFixed(1)}%"></div></div>
         <div class="bounty-sub"><span>${bt.desc}</span><span style="color:#ffd166;">${bt.rewardText}</span></div>
-      `;
-    } else if (bhEl.innerHTML) {
-      bhEl.innerHTML = '';
+      `);
+    } else {
+      bountyKey = ''; bountyExpandTimer = 0; bountyPinned = false; bountyForceCompact = false;
+      $('hud').classList.remove('has-bounty');
+      if (bhEl.innerHTML) bhEl.innerHTML = '';
     }
   }
 
@@ -4957,13 +5085,28 @@ function render(S, dt) {
       ctx.fillText('按住屏幕任意位置拖动移动', W / 2, H * 0.72); ctx.globalAlpha = 1;
     }
     if (toastMsg) {
-      toastMsg.t -= dt; ctx.globalAlpha = Math.min(1, toastMsg.t * 2); ctx.textAlign = 'center';
-      ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff';
-      ctx.fillText(toastMsg.msg, W / 2, H - SAFE.b - (isLandTouch ? 58 : (IS_TOUCH ? 222 : (hasCoopDrawer ? 142 : 76))));
-      ctx.globalAlpha = 1; if (toastMsg.t <= 0) toastMsg = null;
+      toastMsg.t -= dt;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, toastMsg.t * 2);
+      ctx.font = 'bold 14px "Segoe UI", sans-serif';
+      const ty = H - SAFE.b - (isLandTouch ? 56 : (IS_TOUCH ? 222 : (hasCoopDrawer ? 142 : 76)));
+      const tw = Math.min(W - 28, Math.max(140, ctx.measureText(toastMsg.msg).width + 26));
+      ctx.fillStyle = 'rgba(8, 12, 30, 0.84)';
+      ctx.strokeStyle = 'rgba(125, 249, 255, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(W / 2 - tw / 2, ty - 14, tw, 28, 14);
+      else ctx.rect(W / 2 - tw / 2, ty - 14, tw, 28);
+      ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(toastMsg.msg, W / 2, ty);
+      ctx.restore();
+      if (toastMsg.t <= 0) toastMsg = null;
     }
-    ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.42)';
-    ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length}`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
+    const effSpdDisp = (coopMode === 'host' || coopMode === 'guest') ? 1 : gameSpeed;
+    ctx.textAlign = IS_TOUCH ? 'left' : 'right'; ctx.font = '11px Consolas, monospace'; ctx.fillStyle = 'rgba(255,255,255,.48)';
+    ctx.fillText(`${fps.toFixed(0)} FPS · 敌 ${S.enemies.length} · ${effSpdDisp}×`, IS_TOUCH ? 12 + SAFE.l : W - 12 - SAFE.r, H - 12 - SAFE.b);
     if (autoDemo) {
       const compactMob = W < 560;
       ctx.textAlign = compactMob ? 'left' : 'center';
